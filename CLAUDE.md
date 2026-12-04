@@ -4,6 +4,13 @@ This file (also `AGENTS.md`) holds the repo-wide rules: Global Standards, Archit
 
 Most rules here are enforced by a `check:*` audit or biome. When one fails, its message and its script's header say what the rule protects and how to fix it: fix the code, never the check, and never add an annotation (`// boundary-raw-fetch:`, `// double-cast-allowed:`, …) to silence a fixable finding.
 
+## Flow distribution
+
+Flow extends Sim using the native architecture. All Flow-owned changes follow
+[Flow architecture](docs/flow/ARCHITECTURE.md) and the
+[upstream synchronization contract](docs/flow/UPSTREAM_SYNC.md), in addition to
+the repository-wide and area-specific Sim rules below.
+
 ## Global Standards
 
 - **Package manager**: `bun` and `bunx`, never `npm` and `npx`.
