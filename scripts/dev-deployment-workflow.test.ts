@@ -20,6 +20,10 @@ const publishSetup = readFileSync(
 )
 const tasks = readFileSync(new URL('../.github/workflows/trigger-dev.yml', import.meta.url), 'utf8')
 const diskGc = readFileSync(new URL('../.github/workflows/disk-gc.yml', import.meta.url), 'utf8')
+const docsNegotiation = readFileSync(
+  new URL('../.github/workflows/docs-negotiation.yml', import.meta.url),
+  'utf8'
+)
 const helm = readFileSync(new URL('../.github/workflows/helm.yml', import.meta.url), 'utf8')
 
 type EligibilityOptions = {
@@ -170,6 +174,30 @@ describe('fork publication and deployment isolation', () => {
     ).toBe(false)
     expect(
       eligible(desktopRelease, 'publish', { repository: canonical, inputs: { publish: true } })
+    ).toBe(true)
+  })
+
+  it('keeps local docs benchmarks available in forks but blocks production probes', () => {
+    expect(
+      eligible(docsNegotiation, 'benchmark', {
+        eventName: 'workflow_dispatch',
+        repository: fork,
+        inputs: { benchmark: true, benchmark_production: false },
+      })
+    ).toBe(true)
+    expect(
+      eligible(docsNegotiation, 'benchmark', {
+        eventName: 'workflow_dispatch',
+        repository: fork,
+        inputs: { benchmark: true, benchmark_production: true },
+      })
+    ).toBe(false)
+    expect(
+      eligible(docsNegotiation, 'benchmark', {
+        eventName: 'workflow_dispatch',
+        repository: canonical,
+        inputs: { benchmark: true, benchmark_production: true },
+      })
     ).toBe(true)
   })
 
