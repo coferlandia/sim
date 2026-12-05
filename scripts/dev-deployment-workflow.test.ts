@@ -100,7 +100,9 @@ function eligible(
       ?.split(',')
       .map((name) => name.trim())
       .filter(Boolean) ?? (scalarNeed ? [scalarNeed] : [])
-  const implicitSuccess = requiredNeeds.every((name) => (needs[name]?.result ?? 'success') === 'success')
+  const implicitSuccess = requiredNeeds.every(
+    (name) => (needs[name]?.result ?? 'success') === 'success'
+  )
   if (!/\b(?:always|cancelled|failure|success)\s*\(/.test(expression)) {
     expression = `success() && (${expression})`
   }
