@@ -176,6 +176,7 @@ jobs:
   # is attached automatically.
   publish:
     name: publish
+    if: github.repository == 'simstudioai/sim'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
