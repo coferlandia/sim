@@ -151,9 +151,12 @@ describe('fork publication and deployment isolation', () => {
     expect(eligible(ci, job, { branch, repository: fork })).toBe(false)
   })
 
-  it.each(effectfulCiJobs)('keeps ci job %s eligible in the canonical repository', (job, branch) => {
-    expect(eligible(ci, job, { branch, repository: canonical })).toBe(true)
-  })
+  it.each(effectfulCiJobs)(
+    'keeps ci job %s eligible in the canonical repository',
+    (job, branch) => {
+      expect(eligible(ci, job, { branch, repository: canonical })).toBe(true)
+    }
+  )
 
   it('keeps unsigned desktop builds available in a fork but blocks signing and publication', () => {
     expect(eligible(desktopRelease, 'build', { repository: fork, inputs: { sign: false } })).toBe(
