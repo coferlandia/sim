@@ -30,7 +30,7 @@ type EligibilityOptions = {
   results?: Record<string, string>
 }
 
-/** Evaluate the checked-in job condition for concrete GitHub job outcomes. */
+/** Evaluate the checked-in job condition for concrete GitHub job outcomes and repositories. */
 function eligible(
   workflow: string,
   job: string,
