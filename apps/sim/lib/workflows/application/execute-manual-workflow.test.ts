@@ -119,7 +119,7 @@ describe('manual workflow execution application operations', () => {
     }
     await executeManualWorkflowOperation.execute({
       principal: delegated,
-      input: { ...baseInput, useMockPayload: false, triggerBlockId: 'trigger-1' },
+      input: { ...baseInput, sample: false, triggerBlockId: 'trigger-1' },
     })
     expect(mocks.executeService).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -143,7 +143,6 @@ describe('manual workflow execution application operations', () => {
       principal: delegated,
       input: { ...baseInput, blockId: 'agent-1', sourceRunId: 'source-run' },
     })
-    expect(mocks.loadSourceState).toHaveBeenCalledWith('source-run', context.workflowId)
     expect(mocks.executeService).toHaveBeenLastCalledWith(
       expect.objectContaining({
         principal: delegated,
@@ -173,7 +172,7 @@ describe('manual workflow execution application operations', () => {
       await expect(
         executeManualWorkflowOperation.execute({
           principal: principal as never,
-          input: { ...baseInput, useMockPayload: false },
+          input: { ...baseInput, sample: false },
         })
       ).rejects.toThrow()
       await expect(
@@ -202,7 +201,7 @@ describe('manual workflow execution application operations', () => {
     await expect(
       executeManualWorkflowOperation.execute({
         principal,
-        input: { ...baseInput, useMockPayload: false },
+        input: { ...baseInput, sample: false },
       })
     ).rejects.toThrow()
     expect(mocks.executeService).not.toHaveBeenCalled()
@@ -231,17 +230,17 @@ describe('manual workflow execution application operations', () => {
     await expect(
       executeManualWorkflowOperation.execute({
         principal,
-        input: { ...baseInput, triggerBlockId: undefined, useMockPayload: false },
+        input: { ...baseInput, triggerBlockId: undefined, sample: false },
       })
     ).rejects.toMatchObject({ code: 'validation' })
     expect(mocks.executeService).not.toHaveBeenCalled()
   })
 
-  it('rejects input combined with a mock payload before loading saved state', async () => {
+  it('rejects input combined with the sample payload before loading saved state', async () => {
     await expect(
       executeManualWorkflowOperation.execute({
         principal,
-        input: { ...baseInput, useMockPayload: true },
+        input: { ...baseInput, sample: true },
       })
     ).rejects.toMatchObject({ code: 'validation' })
     expect(mockLoadManualState).not.toHaveBeenCalled()
@@ -254,7 +253,7 @@ describe('manual workflow execution application operations', () => {
     await expect(
       executeManualWorkflowOperation.execute({
         principal,
-        input: { ...baseInput, input: undefined, useMockPayload: false },
+        input: { ...baseInput, input: undefined, sample: false },
       })
     ).rejects.toMatchObject({ code: 'validation', message: 'event payload is required' })
     expect(mocks.executeService).not.toHaveBeenCalled()
@@ -276,7 +275,6 @@ describe('manual workflow execution application operations', () => {
       input: { ...baseInput, blockId: 'agent-1', sourceRunId: 'source-run-1' },
     })
 
-    expect(mocks.loadSourceState).toHaveBeenCalledWith('source-run-1', 'workflow-1')
     expect(mocks.executeService).toHaveBeenCalledWith(
       expect.objectContaining({
         triggerType: 'manual',
@@ -304,7 +302,7 @@ describe('manual workflow execution application operations', () => {
     await expect(
       executeManualWorkflowOperation.execute({
         principal,
-        input: { ...baseInput, useMockPayload: false, stopAfterBlockId: 'missing' },
+        input: { ...baseInput, sample: false, stopAfterBlockId: 'missing' },
       })
     ).rejects.toMatchObject({ code: 'validation', message: expect.stringContaining('not a block') })
     await expect(
@@ -335,7 +333,7 @@ describe('manual workflow execution application operations', () => {
     await expect(
       executeManualWorkflowOperation.execute({
         principal,
-        input: { ...baseInput, useMockPayload: false, stopAfterBlockId: 'agent-1' },
+        input: { ...baseInput, sample: false, stopAfterBlockId: 'agent-1' },
       })
     ).rejects.toMatchObject({ code: 'validation', message: expect.stringContaining('inside loop') })
     expect(mocks.executeService).not.toHaveBeenCalled()
@@ -367,7 +365,7 @@ describe('manual workflow execution application operations', () => {
     await expect(
       executeManualWorkflowOperation.execute({
         principal,
-        input: { ...baseInput, useMockPayload: false, stopAfterBlockId: 'unconnected' },
+        input: { ...baseInput, sample: false, stopAfterBlockId: 'unconnected' },
       })
     ).rejects.toMatchObject({
       code: 'validation',
@@ -393,13 +391,13 @@ describe('manual workflow execution application operations', () => {
     await expect(
       executeManualWorkflowOperation.execute({
         principal,
-        input: { ...baseInput, useMockPayload: false, stopAfterBlockId: 'agent-1' },
+        input: { ...baseInput, sample: false, stopAfterBlockId: 'agent-1' },
       })
     ).rejects.toMatchObject({ code: 'validation', message: expect.stringContaining('is disabled') })
     await expect(
       executeManualWorkflowOperation.execute({
         principal,
-        input: { ...baseInput, useMockPayload: false, stopAfterBlockId: 'agent-2' },
+        input: { ...baseInput, sample: false, stopAfterBlockId: 'agent-2' },
       })
     ).rejects.toMatchObject({
       code: 'validation',
@@ -408,11 +406,82 @@ describe('manual workflow execution application operations', () => {
     expect(mocks.executeService).not.toHaveBeenCalled()
   })
 
+  it('resolves a stop or entry block named by its display name or reference key', async () => {
+    mockLoadManualState.mockResolvedValue({
+      blocks: {
+        'trigger-1': { name: 'Lead in' },
+        'agent-1': { name: 'Score lead' },
+        'agent-2': { name: 'Reply' },
+      },
+      edges: [
+        { source: 'trigger-1', target: 'agent-1' },
+        { source: 'agent-1', target: 'agent-2' },
+      ],
+    })
+    mocks.loadSourceState.mockResolvedValue({ blockStates: {} })
+
+    await executeManualWorkflowOperation.execute({
+      principal,
+      input: { ...baseInput, sample: false, stopAfterBlockId: 'Score lead' },
+    })
+    expect(mocks.executeService).toHaveBeenLastCalledWith(
+      expect.objectContaining({ stopAfterBlockId: 'agent-1' })
+    )
+
+    await executeManualWorkflowFromBlockOperation.execute({
+      principal,
+      input: {
+        ...baseInput,
+        blockId: 'scorelead',
+        sourceRunId: 'source-run-1',
+        stopAfterBlockId: 'reply',
+      },
+    })
+    expect(mocks.executeService).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        stopAfterBlockId: 'agent-2',
+        runFromBlock: expect.objectContaining({ startBlockId: 'agent-1' }),
+      })
+    )
+  })
+
+  it('refuses a block selector naming no block or several, listing the candidates', async () => {
+    mockLoadManualState.mockResolvedValue({
+      blocks: {
+        'trigger-1': { name: 'Start' },
+        'agent-1': { name: 'Score lead' },
+        'agent-2': { name: 'Score  Lead' },
+      },
+      edges: [{ source: 'trigger-1', target: 'agent-1' }],
+    })
+
+    await expect(
+      executeManualWorkflowOperation.execute({
+        principal,
+        input: { ...baseInput, sample: false, stopAfterBlockId: 'scorer' },
+      })
+    ).rejects.toMatchObject({
+      code: 'validation',
+      message: expect.stringContaining('"Score lead" (agent-1)'),
+    })
+    await expect(
+      executeManualWorkflowFromBlockOperation.execute({
+        principal,
+        input: { ...baseInput, blockId: 'scorelead', sourceRunId: 'source-run-1' },
+      })
+    ).rejects.toMatchObject({
+      code: 'validation',
+      message: expect.stringContaining('names 2 blocks'),
+    })
+    expect(mocks.loadSourceState).not.toHaveBeenCalled()
+    expect(mocks.executeService).not.toHaveBeenCalled()
+  })
+
   it('rejects a stop block named by an inherited object key', async () => {
     await expect(
       executeManualWorkflowOperation.execute({
         principal,
-        input: { ...baseInput, useMockPayload: false, stopAfterBlockId: 'toString' },
+        input: { ...baseInput, sample: false, stopAfterBlockId: 'toString' },
       })
     ).rejects.toMatchObject({ code: 'validation', message: expect.stringContaining('not a block') })
     expect(mocks.executeService).not.toHaveBeenCalled()

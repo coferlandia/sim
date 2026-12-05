@@ -275,7 +275,7 @@ const EMAIL_SUBJECTS: Record<string, string> = {
  *
  * - Every `render*Email` is a bare `vi.fn()` (returns `undefined`); set the rendered HTML per test.
  * - Every email/layout component is `vi.fn(() => null)`.
- * - The subject helpers port the real logic with the default brand name `Sim` (no whitelabeling):
+ * - The subject helpers port the real logic with the brand name `Sim`:
  *   `mockGetEmailSubject`, `mockGetLimitEmailSubject`, `mockGetPlanWelcomeSubject`,
  *   `mockGetRequestConfirmationSubject`, `mockGetOtpSubject`,
  *   `mockGetCredentialGroupInvitationSubject`.
@@ -301,6 +301,8 @@ export const emailTemplatesMockFns = {
   mockLimitThresholdEmail: vi.fn((_props?: unknown): null => null),
   mockPaymentFailedEmail: vi.fn((_props?: unknown): null => null),
   mockPlanWelcomeEmail: vi.fn((_props?: unknown): null => null),
+  mockPlanEndedEmail: vi.fn((_props?: unknown): null => null),
+  mockTrialEndingEmail: vi.fn((_props?: unknown): null => null),
   mockUsageLimitReachedEmail: vi.fn((_props?: unknown): null => null),
   mockUsageThresholdEmail: vi.fn((_props?: unknown): null => null),
   mockEmailButton: vi.fn((_props?: unknown): null => null),
@@ -332,6 +334,8 @@ export const emailTemplatesMockFns = {
   mockRenderFreeTierUpgradeEmail: vi.fn(),
   mockRenderLimitThresholdEmail: vi.fn(),
   mockRenderPlanWelcomeEmail: vi.fn(),
+  mockRenderPlanEndedEmail: vi.fn(),
+  mockRenderTrialEndingEmail: vi.fn(),
   mockRenderWelcomeEmail: vi.fn(),
   mockRenderOnboardingFollowupEmail: vi.fn(),
   mockRenderAbandonedCheckoutEmail: vi.fn(),
@@ -352,6 +356,13 @@ export const emailTemplatesMockFns = {
     (planDisplayName: string): string =>
       `Your ${planDisplayName} plan is now active on ${BRAND_NAME}`
   ),
+  mockGetTrialEndingSubject: vi.fn(
+    (planDisplayName: string, endsOn: string): string =>
+      `Your ${planDisplayName} free trial ends ${endsOn}`
+  ),
+  mockGetPlanEndedSubject: vi.fn(
+    (planDisplayName: string): string => `Your ${planDisplayName} plan has ended on ${BRAND_NAME}`
+  ),
   mockGetRequestConfirmationSubject: vi.fn((userSubject: string, requestType?: string): string =>
     requestType
       ? `Your ${requestType} request has been received: ${userSubject}`
@@ -370,8 +381,7 @@ export const emailTemplatesMockFns = {
 
 /**
  * Static mock module for `@/components/emails`. The style tokens (`baseStyles`, `colors`,
- * `fontWeight`, `plainEmailStyles`, `spacing`, `typography`) carry the real non-whitelabeled
- * values.
+ * `fontWeight`, `plainEmailStyles`, `spacing`, `typography`) carry the real values.
  *
  * @example
  * ```ts
@@ -398,6 +408,8 @@ export const emailTemplatesMock = {
   LimitThresholdEmail: emailTemplatesMockFns.mockLimitThresholdEmail,
   PaymentFailedEmail: emailTemplatesMockFns.mockPaymentFailedEmail,
   PlanWelcomeEmail: emailTemplatesMockFns.mockPlanWelcomeEmail,
+  PlanEndedEmail: emailTemplatesMockFns.mockPlanEndedEmail,
+  TrialEndingEmail: emailTemplatesMockFns.mockTrialEndingEmail,
   UsageLimitReachedEmail: emailTemplatesMockFns.mockUsageLimitReachedEmail,
   UsageThresholdEmail: emailTemplatesMockFns.mockUsageThresholdEmail,
   EmailButton: emailTemplatesMockFns.mockEmailButton,
@@ -430,6 +442,8 @@ export const emailTemplatesMock = {
   renderFreeTierUpgradeEmail: emailTemplatesMockFns.mockRenderFreeTierUpgradeEmail,
   renderLimitThresholdEmail: emailTemplatesMockFns.mockRenderLimitThresholdEmail,
   renderPlanWelcomeEmail: emailTemplatesMockFns.mockRenderPlanWelcomeEmail,
+  renderPlanEndedEmail: emailTemplatesMockFns.mockRenderPlanEndedEmail,
+  renderTrialEndingEmail: emailTemplatesMockFns.mockRenderTrialEndingEmail,
   renderWelcomeEmail: emailTemplatesMockFns.mockRenderWelcomeEmail,
   renderOnboardingFollowupEmail: emailTemplatesMockFns.mockRenderOnboardingFollowupEmail,
   renderAbandonedCheckoutEmail: emailTemplatesMockFns.mockRenderAbandonedCheckoutEmail,
@@ -443,6 +457,8 @@ export const emailTemplatesMock = {
   getEmailSubject: emailTemplatesMockFns.mockGetEmailSubject,
   getLimitEmailSubject: emailTemplatesMockFns.mockGetLimitEmailSubject,
   getPlanWelcomeSubject: emailTemplatesMockFns.mockGetPlanWelcomeSubject,
+  getTrialEndingSubject: emailTemplatesMockFns.mockGetTrialEndingSubject,
+  getPlanEndedSubject: emailTemplatesMockFns.mockGetPlanEndedSubject,
   getRequestConfirmationSubject: emailTemplatesMockFns.mockGetRequestConfirmationSubject,
   getOtpSubject: emailTemplatesMockFns.mockGetOtpSubject,
   getCredentialGroupInvitationSubject:

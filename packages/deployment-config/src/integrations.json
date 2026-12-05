@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-12",
+  "updatedAt": "2026-11-18",
   "integrations": [
     {
       "type": "onepassword",
@@ -4038,7 +4038,7 @@
       "operations": [
         {
           "name": "List Bookings",
-          "description": "List all bookings with optional status filter"
+          "description": "List bookings, optionally filtered by status, attendee email, or time range"
         },
         {
           "name": "Create Booking",
@@ -4167,14 +4167,14 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["scheduling", "calendar", "meeting"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-11-16"
     },
     {
       "type": "calendly_v2",
       "slug": "calendly",
       "name": "Calendly",
       "description": "Manage Calendly scheduling and events",
-      "longDescription": "Manage event types, scheduled events, invitees, and webhooks. Trigger workflows based on Calendly webhook events (invitee scheduled, invitee canceled, routing form submitted).",
+      "longDescription": "Manage event types, scheduled events, invitees, bookings, availability, and routing forms. Trigger workflows based on Calendly webhook events (invitee scheduled, invitee canceled, routing form submitted).",
       "bgColor": "#FFFFFF",
       "iconName": "CalendlyIcon",
       "docsUrl": "https://docs.sim.ai/integrations/calendly",
@@ -4285,7 +4285,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["scheduling", "calendar", "meeting"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-11-16"
     },
     {
       "type": "cbinsights_v2",
@@ -5394,7 +5394,7 @@
         },
         {
           "name": "Get Tasks",
-          "description": "List the tasks in a ClickUp list (100 tasks per page; increment page until an empty result to paginate)"
+          "description": "List the tasks in a ClickUp list (100 tasks per page; increment page until lastPage is true to paginate)"
         },
         {
           "name": "Search Tasks",
@@ -5683,7 +5683,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing", "automation"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-11-14"
     },
     {
       "type": "cloudflare_v2",
@@ -7644,7 +7644,7 @@
         },
         {
           "name": "Create Event",
-          "description": "Post an event to the Datadog event stream. Use for deployment notifications, alerts, or any significant occurrences."
+          "description": "Post an event to the Datadog event stream. Use for deployment notifications, alerts, or any significant occurrences. Uses the v1 events endpoint, which Datadog has deprecated and serves only to organizations that have used it before."
         },
         {
           "name": "Create Monitor",
@@ -7807,7 +7807,7 @@
       "category": "tools",
       "integrationType": "observability",
       "tags": ["monitoring", "incident-management", "error-tracking"],
-      "updatedAt": "2026-11-11"
+      "updatedAt": "2026-11-16"
     },
     {
       "type": "datagma",
@@ -10397,7 +10397,7 @@
         },
         {
           "name": "Get commit",
-          "description": "Get detailed information about a specific commit including files changed and stats"
+          "description": "Get detailed information about a specific commit including files changed and stats. GitHub returns at most the first 300 changed files of a larger commit."
         },
         {
           "name": "Compare commits",
@@ -10560,7 +10560,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "ci-cd"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-11-16"
     },
     {
       "type": "gitlab_v2",
@@ -13044,15 +13044,15 @@
       "type": "greptile",
       "slug": "greptile",
       "name": "Greptile",
-      "description": "AI-powered codebase search and Q&A",
-      "longDescription": "Query and search codebases using natural language with Greptile. Get AI-generated answers about your code, find relevant files, and understand complex codebases.",
+      "description": "Index repositories and check indexing status with Greptile",
+      "longDescription": "Index repositories with Greptile and check their indexing status. Greptile has retired its natural-language query and search endpoints, so the Query operation is no longer offered.",
       "bgColor": "#181C1E",
       "iconName": "GreptileIcon",
       "docsUrl": "https://docs.sim.ai/integrations/greptile",
       "operations": [
         {
           "name": "Query",
-          "description": "Query repositories in natural language and get answers with relevant code references. Greptile uses AI to understand your codebase and answer questions."
+          "description": "Retired: Greptile removed the POST /v2/query endpoint (it returns 404) with no documented replacement, so this call fails. Kept so saved workflows still load."
         },
         {
           "name": "Index Repository",
@@ -13070,7 +13070,7 @@
       "category": "tools",
       "integrationType": "devops",
       "tags": ["version-control", "knowledge-base"],
-      "updatedAt": "2026-10-02"
+      "updatedAt": "2026-11-18"
     },
     {
       "type": "harmonic",
@@ -13399,7 +13399,7 @@
         },
         {
           "name": "Get Project Runs",
-          "description": "Retrieve API-triggered runs for a Hex project with optional filtering by status and pagination."
+          "description": "Retrieve runs for a Hex project (API-triggered, scheduled, and app refresh runs) with optional filtering by status and trigger, and offset pagination."
         },
         {
           "name": "Cancel Run",
@@ -13427,7 +13427,7 @@
         },
         {
           "name": "List Groups",
-          "description": "List all groups in the Hex workspace with optional sorting."
+          "description": "List all groups in the Hex workspace with optional sorting, or only the groups a user belongs to."
         },
         {
           "name": "Get Group",
@@ -13482,7 +13482,7 @@
       "category": "tools",
       "integrationType": "analytics",
       "tags": ["data-analytics"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-11-13"
     },
     {
       "type": "higgsfield",
@@ -13880,7 +13880,7 @@
         },
         {
           "name": "Create Incident",
-          "description": "Create a new incident in incident.io. Requires idempotency_key, severity_id, and visibility. Optionally accepts name, summary, type, and status."
+          "description": "Create a new incident in incident.io. Requires idempotency_key and visibility. Optionally accepts name, summary, severity_id, incident_type_id, and incident_status_id."
         },
         {
           "name": "Show Incident",
@@ -13888,11 +13888,11 @@
         },
         {
           "name": "Update Incident",
-          "description": "Update an existing incident in incident.io. Can update name, summary, severity, status, or type."
+          "description": "Update an existing incident in incident.io. Can update name, summary, severity, or status."
         },
         {
           "name": "List Actions",
-          "description": "List actions from incident.io. Optionally filter by incident ID."
+          "description": "List actions from incident.io, optionally filtered by incident ID. Without page_size or after, follows pages automatically and returns up to 2,500 actions, oldest first; if more remain, pagination_meta.after is set. Pass page_size or after to fetch a single page."
         },
         {
           "name": "Show Action",
@@ -13900,7 +13900,7 @@
         },
         {
           "name": "List Follow-ups",
-          "description": "List follow-ups from incident.io. Optionally filter by incident ID."
+          "description": "List follow-ups from incident.io, optionally filtered by incident ID. Without page_size or after, follows pages automatically and returns up to 2,500 follow-ups, oldest first; if more remain, pagination_meta.after is set. Pass page_size or after to fetch a single page."
         },
         {
           "name": "Show Follow-up",
@@ -13956,15 +13956,15 @@
         },
         {
           "name": "List Escalations",
-          "description": "List all escalation policies in incident.io"
+          "description": "List escalations (pages sent to people) in incident.io. For escalation policies, use List Escalation Paths."
         },
         {
           "name": "Create Escalation",
-          "description": "Create a new escalation policy in incident.io"
+          "description": "Page users or an escalation path (create an escalation) in incident.io. Provide either escalation_path_id or user_ids, not both. To create a reusable escalation policy, use Create Escalation Path instead."
         },
         {
           "name": "Show Escalation",
-          "description": "Get details of a specific escalation policy in incident.io"
+          "description": "Get an escalation (a page sent to people) in incident.io. For an escalation policy, use Show Escalation Path."
         },
         {
           "name": "List Custom Fields",
@@ -14164,7 +14164,7 @@
       "category": "tools",
       "integrationType": "observability",
       "tags": ["incident-management", "monitoring"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-11-16"
     },
     {
       "type": "infisical_v2",
@@ -16265,7 +16265,7 @@
         },
         {
           "name": "Archive Label",
-          "description": "Archive a label in Linear"
+          "description": "Archive (retire) a label in Linear. A retired label can no longer be newly assigned but stays on issues that already use it."
         },
         {
           "name": "List Workflow States",
@@ -16289,7 +16289,7 @@
         },
         {
           "name": "Create Cycle",
-          "description": "Create a new cycle (sprint/iteration) in Linear"
+          "description": "Deprecated: Linear no longer supports creating cycles through its API (they are generated from the team cycle settings), so this always returns an error from Linear."
         },
         {
           "name": "Get Active Cycle",
@@ -16357,7 +16357,7 @@
         },
         {
           "name": "Create Customer Request",
-          "description": "Create a customer request (need) in Linear. Assign to customer, set urgency (priority: 0 = Not important, 1 = Important), and optionally link to an issue."
+          "description": "Create a customer request (need) in Linear. Assign to customer, set urgency (priority: 0 = Not important, 1 = Important), and link it to an issue (required for API calls)."
         },
         {
           "name": "Update Customer Request",
@@ -16468,8 +16468,8 @@
           "description": "Update a project status in Linear"
         },
         {
-          "name": "Delete Project Status",
-          "description": "Delete a project status in Linear"
+          "name": "Archive Project Status",
+          "description": "Archive a project status in Linear (Linear does not support deleting one). The status must have no active projects and must not be the last status of its type."
         },
         {
           "name": "List Project Statuses",
@@ -16560,7 +16560,7 @@
       "category": "tools",
       "integrationType": "productivity",
       "tags": ["project-management", "ticketing"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-11-16"
     },
     {
       "type": "linkedin",
@@ -17118,8 +17118,12 @@
           "description": "Archive a member from a Mailchimp audience without permanently deleting their data."
         },
         {
+          "name": "Permanently Delete Member",
+          "description": "Permanently delete a member and their personally identifiable data from a Mailchimp audience. This cannot be undone, and the address cannot be re-imported."
+        },
+        {
           "name": "Archive Member",
-          "description": "Request permanent deletion of a member and their identifying data. This targets delete-permanent, despite the Archive Member label; provider acceptance of the current HTTP method is unverified."
+          "description": "Archive a member in a Mailchimp audience. Archived contacts keep their data and can be restored with Unarchive Member."
         },
         {
           "name": "Unarchive Member",
@@ -17366,7 +17370,7 @@
           "description": "Delete a batch operation from Mailchimp"
         }
       ],
-      "operationCount": 73,
+      "operationCount": 74,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -17374,7 +17378,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["email-marketing", "marketing", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-11-14"
     },
     {
       "type": "mailgun_v2",
@@ -18427,6 +18431,210 @@
       "updatedAt": "2026-10-14"
     },
     {
+      "type": "monaco",
+      "slug": "monaco",
+      "name": "Monaco",
+      "description": "Manage Monaco CRM records, tasks, meetings, and outreach",
+      "longDescription": "Connect a Monaco API key to read and write contacts, accounts, and opportunities, manage tasks and tags, read meetings, transcripts, and email or LinkedIn conversations, and run outreach by building audiences, enrolling contacts in campaigns, and controlling sequences.",
+      "bgColor": "#000000",
+      "iconName": "MonacoIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/monaco",
+      "operations": [
+        {
+          "name": "List Contacts",
+          "description": "List Monaco contacts with optional filters, sorting, and pagination."
+        },
+        {
+          "name": "Get Contact",
+          "description": "Get one Monaco contact by ID, including scoring, heat score explanations, and custom fields."
+        },
+        {
+          "name": "Create Contact",
+          "description": "Create a Monaco contact from an email or LinkedIn URL. Monaco enriches the contact and resolves or creates its account, which can take several seconds. A duplicate email or LinkedIn URL is rejected; use Upsert Contact to update a match instead."
+        },
+        {
+          "name": "Update Contact",
+          "description": "Update fields on an existing Monaco contact by ID. Only the fields sent change."
+        },
+        {
+          "name": "Upsert Contact",
+          "description": "Create a Monaco contact or update the one matching its email (case-insensitive), then LinkedIn URL. Pass a contact ID instead to update that contact by ID, which is how to change its email. Creating a contact enriches it and can take several seconds."
+        },
+        {
+          "name": "Delete Contact",
+          "description": "Permanently delete a Monaco contact. This cannot be undone."
+        },
+        {
+          "name": "List Accounts",
+          "description": "List Monaco accounts with optional filters, sorting, and pagination."
+        },
+        {
+          "name": "Get Account",
+          "description": "Get one Monaco account by ID, including enriched company information, scoring, heat score explanations, and custom fields."
+        },
+        {
+          "name": "Upsert Account",
+          "description": "Create a Monaco account or update the one whose domain exactly matches the domain lookup. Pass an account ID instead to update that account by ID, or only a name to create an account without a domain where the workspace allows it. Creating an account enriches it with firmographic data and can take several seconds."
+        },
+        {
+          "name": "Update Account",
+          "description": "Update fields on an existing Monaco account by ID. Only the fields sent change. Domains replace the account's whole domain list, and a domain another account already uses fails the request."
+        },
+        {
+          "name": "Delete Account",
+          "description": "Permanently delete a Monaco account. This cannot be undone. Its contacts and opportunities are not deleted but may become unlinked."
+        },
+        {
+          "name": "List Opportunities",
+          "description": "List Monaco opportunities with optional filters, sorting, pagination, and a pipeline scope."
+        },
+        {
+          "name": "Get Opportunity",
+          "description": "Get one Monaco opportunity by ID, including its AI-generated summary, identified risks, stage, pipeline, and custom fields."
+        },
+        {
+          "name": "Create Opportunity",
+          "description": "Create a Monaco opportunity on an existing account, optionally setting its pipeline, stage, owner, estimated value, close date, tags, and custom fields."
+        },
+        {
+          "name": "Update Opportunity",
+          "description": "Update a Monaco opportunity: rename it, change its owner, move it to another stage or pipeline, or set its estimated value, close dates, notes, or tags. Only the fields you set are changed."
+        },
+        {
+          "name": "Delete Opportunity",
+          "description": "Permanently delete a Monaco opportunity. This cannot be undone."
+        },
+        {
+          "name": "List Opportunity Contacts",
+          "description": "List the contacts linked to a Monaco opportunity, with their email, name, title, and how each link was created."
+        },
+        {
+          "name": "Link Contacts to Opportunity",
+          "description": "Link one or more contacts to a Monaco opportunity. Contacts that are already linked are left as they are, and previously unlinked contacts are restored."
+        },
+        {
+          "name": "Unlink Contacts from Opportunity",
+          "description": "Unlink one or more contacts from a Monaco opportunity. Contacts that are not currently linked are recorded as removed so they stay off the opportunity."
+        },
+        {
+          "name": "List Pipelines",
+          "description": "List the organization's Monaco opportunity pipelines, default first, each with its stages in display order. Use the stage keys and IDs to set an opportunity's stage."
+        },
+        {
+          "name": "List Tasks",
+          "description": "List Monaco tasks with optional filters, sorting, and pagination. Email drafts are omitted from list results; use Get Task for them."
+        },
+        {
+          "name": "Get Task",
+          "description": "Get one Monaco task by ID, including the email draft for EMAIL tasks."
+        },
+        {
+          "name": "Create Task",
+          "description": "Create a Monaco task, optionally linked to an account and/or opportunity. Without an assignee, the task is assigned to the API key owner."
+        },
+        {
+          "name": "Update Task",
+          "description": "Update a Monaco task. Only the fields you set are changed; setting status to DONE or CANCELLED marks it completed."
+        },
+        {
+          "name": "List Meetings",
+          "description": "List Monaco meetings with optional filters, sorting, and pagination. Use Get Meeting for the transcript, summary, and recording."
+        },
+        {
+          "name": "Get Meeting",
+          "description": "Get one Monaco meeting by ID, including AI pre-meeting notes, the AI summary, a presigned recording URL, and the full speaker-attributed transcript with word-level timestamps. The transcript is returned untruncated and can be very large for long meetings."
+        },
+        {
+          "name": "List Messages",
+          "description": "List the email and LinkedIn conversation history for a contact or account as one recency-ordered feed, one row per conversation. Pass a row's conversation_id and channel to Get Conversation for the full thread. Paginates with a cursor."
+        },
+        {
+          "name": "Get Conversation",
+          "description": "Get the full ordered thread of one Monaco email or LinkedIn conversation, with participants and paginated messages. Bodies are plain text and truncated past 20,000 characters."
+        },
+        {
+          "name": "List Tags",
+          "description": "List every Monaco tag defined for contacts, accounts, or opportunities."
+        },
+        {
+          "name": "Create Tag",
+          "description": "Create a Monaco tag for contacts, accounts, or opportunities."
+        },
+        {
+          "name": "List Users",
+          "description": "List the users in the Monaco organization, optionally filtered by name or email. Each user's role says whether they are a workspace ADMIN."
+        },
+        {
+          "name": "Get Current User",
+          "description": "Get the Monaco user and organization the API key belongs to."
+        },
+        {
+          "name": "Get Field Schemas",
+          "description": "List the filterable and sortable fields for a Monaco entity, with each field's key, type, allowed filter operators, whether it is updatable, custom-field settings, and allowed enum values. Use it to build list filters and to interpret custom_field_<id> keys."
+        },
+        {
+          "name": "List Sequences",
+          "description": "List Monaco outreach sequences with optional filters, sorting, and pagination."
+        },
+        {
+          "name": "Get Sequence",
+          "description": "Get one Monaco sequence by ID, including its ordered list of tasks."
+        },
+        {
+          "name": "Update Sequence",
+          "description": "Apply a state transition (enqueue, pause, resume, stop, or exclude) to a Monaco sequence and return the refreshed sequence with its tasks. Enqueuing or resuming a sequence lets it send real emails and LinkedIn messages to the contact; stopping ends the sequence as failed."
+        },
+        {
+          "name": "List Audiences",
+          "description": "List Monaco audiences, the reusable contact lists that campaigns enroll. The default page size returns every audience in one page."
+        },
+        {
+          "name": "Get Audience",
+          "description": "Get one Monaco audience by ID."
+        },
+        {
+          "name": "List Audience Contacts",
+          "description": "List the contacts in a Monaco audience, one page at a time."
+        },
+        {
+          "name": "Create Audience",
+          "description": "Create a Monaco audience, optionally seeded with contacts: either an explicit list of contact IDs, or a filters query over the contact field schemas (optionally narrowed by excluded IDs or a source audience). Audiences can be shared across campaigns."
+        },
+        {
+          "name": "Add Contacts to Audience",
+          "description": "Add contacts to a Monaco audience by ID. Audiences can be attached to multiple campaigns, so adding a contact here enrolls them in every campaign that uses this audience, which can start real email and LinkedIn outreach."
+        },
+        {
+          "name": "Remove Contacts from Audience",
+          "description": "Remove contacts from a Monaco audience by ID. Idempotent: IDs not in the audience are ignored. Per-contact failures are returned in failures."
+        },
+        {
+          "name": "List Campaigns",
+          "description": "List Monaco campaigns with optional filters, sorting, and pagination."
+        },
+        {
+          "name": "Get Campaign",
+          "description": "Get one Monaco campaign by ID, including its attached audiences, sender distribution, rules of engagement, and autopilot settings."
+        },
+        {
+          "name": "Enroll Contacts in Campaign",
+          "description": "Enroll contacts in a Monaco campaign. This sends real outreach: enrolled contacts are placed on the campaign sequence, which sends real emails and LinkedIn messages. Monaco always creates a new audience with the given name, attaches it to the campaign, and adds the contacts to it. The campaign must be active or paused. Sequences are created asynchronously, so contacts already enrolled are deduplicated later and still count as successes."
+        },
+        {
+          "name": "Add Audiences to Campaign",
+          "description": "Attach audiences to a Monaco campaign, keeping its existing ones, and return the refreshed campaign. This sends real outreach: every contact in the attached audiences is enrolled asynchronously and the campaign sequence sends them real emails and LinkedIn messages. Audiences already attached are ignored, so retries are safe."
+        }
+      ],
+      "operationCount": 46,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "api-key",
+      "category": "tools",
+      "integrationType": "sales",
+      "tags": ["sales-engagement", "automation", "agentic"],
+      "updatedAt": "2026-11-13"
+    },
+    {
       "type": "monday",
       "slug": "monday",
       "name": "Monday",
@@ -19029,6 +19237,10 @@
           "description": "Unsuspend a previously suspended user in your Okta organization. Returns the user to ACTIVE status."
         },
         {
+          "name": "Unlock User",
+          "description": "Unlock a LOCKED_OUT user, or an ACTIVE user blocked from unknown devices, so they can sign in with their current password. Works only for Okta-sourced users, not directory-sourced accounts such as Active Directory."
+        },
+        {
           "name": "Reset Password",
           "description": "Generate a one-time token to reset a user password. Can email the reset link to the user or return it directly. Transitions the user to RECOVERY status."
         },
@@ -19067,6 +19279,10 @@
         {
           "name": "List Group Members",
           "description": "List all members of a specific group in your Okta organization"
+        },
+        {
+          "name": "List User Groups",
+          "description": "List the groups a user is a member of, one page at a time (pass nextCursor back as after while hasMore is true). Use it for access reviews and offboarding instead of scanning the members of each group."
         },
         {
           "name": "List Group Rules",
@@ -19173,7 +19389,7 @@
           "description": "Query the Okta System Log for sign-ins, admin changes, and security events. Supports a time window, SCIM filter expressions, keyword search, and cursor pagination for audit and investigation workflows."
         }
       ],
-      "operationCount": 44,
+      "operationCount": 46,
       "triggers": [],
       "triggerCount": 0,
       "authType": "oauth",
@@ -19181,7 +19397,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["identity", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-11-16"
     },
     {
       "type": "onedrive",
@@ -19302,7 +19518,7 @@
       "name": "Oracle Fusion Financials",
       "description": "Manage receivables and expenses, and report on payables and ledgers",
       "longDescription": "Connect your Oracle Fusion Applications integration user through a reusable saved credential. Read payables invoices and payments; create and update receivables invoices, read their lines and installments, create credit memos, and create and apply receipts. Create, update, and submit expense reports and their expense lines. Read ledgers, journal batches, and ledger balances. Lists return one bounded page at a time. Oracle roles, business-unit access, and business validation still apply.",
-      "bgColor": "#C74634",
+      "bgColor": "#FFFFFF",
       "iconName": "OracleIcon",
       "docsUrl": "https://docs.sim.ai/integrations/oracle_fusion_financials",
       "operations": [
@@ -21763,12 +21979,12 @@
           "description": "Query human referral traffic report with hourly granularity for a domain in Profound"
         },
         {
-          "name": "Raw Logs",
-          "description": "Get raw traffic logs with filters for a domain in Profound"
+          "name": "Raw Logs (Retired)",
+          "description": "Get raw traffic logs with filters for a domain in Profound. Profound retired this endpoint on 2026-06-10; use the Referrals Report instead."
         },
         {
-          "name": "Bot Logs",
-          "description": "Get identified bot visit logs with filters for a domain in Profound"
+          "name": "Bot Logs (Retired)",
+          "description": "Get identified bot visit logs with filters for a domain in Profound. Profound retired this endpoint on 2026-06-10; use the Bots Report instead."
         },
         {
           "name": "List Optimizations",
@@ -21795,7 +22011,7 @@
       "category": "tools",
       "integrationType": "analytics",
       "tags": ["seo", "data-analytics"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-11-18"
     },
     {
       "type": "prospeo",
@@ -23149,7 +23365,7 @@
         },
         {
           "name": "Create Broadcast",
-          "description": "Create a broadcast email for an audience in Resend"
+          "description": "Create a broadcast email for a segment (or legacy audience) in Resend"
         },
         {
           "name": "Send Broadcast",
@@ -23213,7 +23429,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["email-marketing", "messaging"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-11-16"
     },
     {
       "type": "revenuecat",
@@ -25395,7 +25611,7 @@
         },
         {
           "name": "List Templates",
-          "description": "Get all email templates from SendGrid"
+          "description": "List email templates from SendGrid. Returns legacy templates only unless generations includes dynamic"
         },
         {
           "name": "Delete Template",
@@ -25414,7 +25630,7 @@
       "category": "tools",
       "integrationType": "email",
       "tags": ["email-marketing", "messaging"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-11-16"
     },
     {
       "type": "sentry_v2",
@@ -25527,7 +25743,7 @@
       "operations": [
         {
           "name": "Web Search",
-          "description": "Search Google through the Serper.dev API for web, news, places, images, videos, shopping, scholar, or patent results. Available response sections include organic results, a knowledge graph, an answer box, related questions, related searches, and top stories."
+          "description": "Search Google through the Serper.dev API for web, news, places, images, videos, shopping, scholar, or patent results. Returns the ranked results for the chosen search type."
         }
       ],
       "operationCount": 1,
@@ -25537,7 +25753,7 @@
       "category": "tools",
       "integrationType": "search",
       "tags": ["web-scraping", "seo"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-11-18"
     },
     {
       "type": "servicenow_v3",
@@ -26126,7 +26342,7 @@
         },
         {
           "name": "Set Assistant Suggested Prompts",
-          "description": "Set the clickable suggested prompts shown in a Slack assistant thread (the prompt chips in an AI app)."
+          "description": "Set the clickable suggested prompts shown in a Slack assistant thread (the prompt chips in an AI app). For apps on the legacy assistant experience (assistant_view) only. Slack silently fails this call for agent apps (agent_view); use Set Agent Suggested Prompts instead."
         },
         {
           "name": "Set Agent Suggested Prompts",
@@ -26330,11 +26546,11 @@
         },
         {
           "name": "Unarchive Conversation",
-          "description": "Restore an archived Slack channel."
+          "description": "Restore an archived Slack channel. Slack does not currently let bot tokens unarchive conversations, so this fails with the Sim app or a custom bot until Slack lifts that limit."
         },
         {
           "name": "Close Conversation",
-          "description": "Close a direct message or group direct message for the authenticated identity."
+          "description": "Close a direct message or group direct message for the authenticated identity. The Sim app can close 1:1 direct messages only; closing a group direct message needs a custom bot with the mpim:write scope."
         },
         {
           "name": "Mark Conversation Read",
@@ -26504,7 +26720,7 @@
         },
         "aiDisclaimer": "A paid Slack plan is required to use Sim's AI agent in Slack's app container. Other Sim features continue to work on free Slack plans. Sim agents use AI models to generate messages and responses sent to Slack. AI-generated content can be inaccurate or incomplete, so review automated outputs before relying on them, especially for important communications."
       },
-      "updatedAt": "2026-09-24"
+      "updatedAt": "2026-11-16"
     },
     {
       "type": "smartlead_v2",
@@ -26855,7 +27071,7 @@
         },
         {
           "name": "List Query History",
-          "description": "List queries that completed in the last seven days, optionally filtered."
+          "description": "List queries from the last seven days, optionally filtered. Queries still running are included unless an end time is set."
         },
         {
           "name": "List Copy History",
@@ -26885,7 +27101,7 @@
       "category": "tools",
       "integrationType": "databases",
       "tags": ["data-warehouse", "data-analytics", "cloud"],
-      "updatedAt": "2026-09-26"
+      "updatedAt": "2026-11-16"
     },
     {
       "type": "splunk_v2",
@@ -28401,7 +28617,7 @@
         },
         {
           "name": "Introspect Schema",
-          "description": "Introspect Supabase database schema from its OpenAPI spec to get table and column structures (best-effort primary/foreign key detection)"
+          "description": "Introspect Supabase database schema from its OpenAPI spec to get table and column structures, primary keys, and foreign keys"
         },
         {
           "name": "Storage: Upload File",
@@ -28468,7 +28684,7 @@
       "category": "tools",
       "integrationType": "databases",
       "tags": ["cloud", "data-warehouse", "vector-search"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-11-14"
     },
     {
       "type": "tailscale_v2",
@@ -29591,7 +29807,7 @@
       "operations": [
         {
           "name": "Twilio Send SMS",
-          "description": "Send text messages to single or multiple recipients using the Twilio API."
+          "description": "Send a text message to one recipient using the Twilio API. Call once per recipient to reach several numbers."
         }
       ],
       "operationCount": 1,
@@ -29613,7 +29829,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "automation"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-11-16"
     },
     {
       "type": "twilio_voice_v2",
@@ -30370,7 +30586,7 @@
         },
         {
           "name": "Write Task",
-          "description": "Create or update a Wealthbox task"
+          "description": "Create a Wealthbox task"
         }
       ],
       "operationCount": 6,
@@ -30381,7 +30597,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["sales-engagement"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-11-18"
     },
     {
       "type": "webflow",
@@ -31424,7 +31640,7 @@
         },
         {
           "name": "List Threads",
-          "description": "List conversation threads on a Zoho Desk ticket, newest first (Zoho sorts by sendDateTime descending by default). Returns a list projection: message bodies (content, summary, to/cc/bcc) come back only from Get Thread."
+          "description": "List conversation threads on a Zoho Desk ticket, newest first (Zoho sorts by sendDateTime descending by default). Returns a list projection: message bodies (content) come back only from Get Thread."
         },
         {
           "name": "Get Thread",
@@ -31537,7 +31753,7 @@
       "category": "tools",
       "integrationType": "support",
       "tags": ["customer-support", "ticketing", "automation"],
-      "updatedAt": "2026-10-18"
+      "updatedAt": "2026-11-16"
     },
     {
       "type": "zoom",

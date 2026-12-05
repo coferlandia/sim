@@ -56,6 +56,11 @@ declare global {
       observedRoots: WeakSet<ParentNode>
     }>
     __simAgentNextElementId?: number
+    /** When the document last changed structurally (nodes or text), for settling before an observation. */
+    __simAgentDomChangedAt?: number
+    __simAgentDomWatcher?: MutationObserver
+    /** Adds a document or open shadow root to the settle watcher, once. */
+    __simAgentWatchDom: (root: Node) => void
     /** Every ref this document issued, resolvable while its element keeps that identity. */
     __simAgentIssuedRefs?: Map<
       number,
@@ -85,12 +90,37 @@ export function serializePageCall(fn: (...args: never[]) => unknown, args: unkno
   return `((${String(installPageHelpers)})(), (${String(fn)}).apply(null, ${JSON.stringify(args)}))`
 }
 
+/** How long the document has gone without a structural change, and whether it is still loading. */
+export function readDomQuiet(): unknown {
+  return {
+    quietMs: performance.now() - (window.__simAgentDomChangedAt ?? 0),
+    loading: document.readyState !== 'complete',
+  }
+}
+
 /**
  * Installs the helpers page functions share. Page functions are serialized and run standalone,
  * so the driver runs this installer before each one instead of inlining shared code into every
  * function.
  */
 export function installPageHelpers(): void {
+  // Structural changes only: attribute churn (animations, hover styles) would keep a page "busy".
+  // Snapshots add the same-origin frames and open shadow roots they walk, which a document-level
+  // observer cannot see into.
+  if (!window.__simAgentDomWatcher) {
+    window.__simAgentDomChangedAt = performance.now()
+    window.__simAgentDomWatcher = new MutationObserver(() => {
+      window.__simAgentDomChangedAt = performance.now()
+    })
+  }
+  const watcher = window.__simAgentDomWatcher
+  const watched = new WeakSet<Node>()
+  window.__simAgentWatchDom = (root: Node): void => {
+    if (watched.has(root)) return
+    watched.add(root)
+    watcher.observe(root, { subtree: true, childList: true, characterData: true })
+  }
+  if (document.documentElement) window.__simAgentWatchDom(document.documentElement)
   /**
    * The open modal each document aria-hid together with everything else. MUI's ModalManager
    * aria-hides every <body> child except the modal's mount node, and a `disablePortal` modal
@@ -889,6 +919,7 @@ export function collectSnapshot(
         try {
           const innerDoc = (el as HTMLIFrameElement).contentDocument
           if (innerDoc?.body && isVisible(el)) {
+            window.__simAgentWatchDom(innerDoc.documentElement)
             if (!push(`${indent}- iframe:`)) return
             walk(innerDoc.body.childNodes, childDepth + 1, coveredText)
           } else if (scopedRoot && !innerDoc && visible) {
@@ -901,7 +932,10 @@ export function collectSnapshot(
       }
 
       const shadow = (el as HTMLElement).shadowRoot
-      if (shadow) walk(shadow.childNodes, childDepth, coveredText)
+      if (shadow) {
+        window.__simAgentWatchDom(shadow)
+        walk(shadow.childNodes, childDepth, coveredText)
+      }
       walk(el.childNodes, childDepth, coveredText)
     }
   }
@@ -2006,11 +2040,12 @@ export function focusElementForTyping(id: number, moveFocus = true): unknown {
       coveredByRelatedPopup = true
     }
   }
-  // Top-page typing goes through keyboard focus, so a non-modal overlay does not block it; a modal
-  // or dialog cover still refuses, and framed fields keep the check for their mapped point.
+  // Top-page typing goes through keyboard focus, so a non-modal overlay does not block it. A modal
+  // still does: a dialog, or an unmarked backdrop, which paints above the field and under every
+  // corner of the viewport. Framed fields keep the check for their mapped point.
   const topPageField = view === window && window.top === window
-  const insideModal = (node: Element | null): boolean => {
-    for (let current = node; current; current = composedParent(current)) {
+  const insideDialog = (node: Element): boolean => {
+    for (let current: Element | null = node; current; current = composedParent(current)) {
       const role = current.getAttribute('role')
       if (
         current.getAttribute('aria-modal') === 'true' ||
@@ -2023,12 +2058,43 @@ export function focusElementForTyping(id: number, moveFocus = true): unknown {
     }
     return false
   }
+  const behindBackdrop = (): boolean => {
+    const stackRoot = root as ParentNode & {
+      elementsFromPoint?: (x: number, y: number) => Element[]
+    }
+    if (typeof stackRoot.elementsFromPoint !== 'function') return false
+    const stackAt = stackRoot.elementsFromPoint.bind(stackRoot)
+    const aboveField = new Set<Element>()
+    for (const point of blockedPoints) {
+      for (const element of stackAt(point.x, point.y)) {
+        if (element === editable || editable.contains(element) || element.contains(editable)) break
+        aboveField.add(element)
+      }
+    }
+    if (aboveField.size === 0) return false
+    const width = editable.ownerDocument.documentElement.clientWidth || view.innerWidth
+    const height = editable.ownerDocument.documentElement.clientHeight || view.innerHeight
+    const inset = 4
+    for (const [x, y] of [
+      [inset, inset],
+      [width - inset, inset],
+      [inset, height - inset],
+      [width - inset, height - inset],
+    ]) {
+      const corner = new Set(stackAt(x, y))
+      for (const element of aboveField) if (!corner.has(element)) aboveField.delete(element)
+      if (aboveField.size === 0) return false
+    }
+    return true
+  }
+  const hits = Array.from(new Set(blockedPoints.flatMap((point) => (point.hit ? [point.hit] : []))))
   let coveredBy: string | undefined
   if (
     !chosenPoint &&
     topPageField &&
-    blockedPoints.length > 0 &&
-    !blockedPoints.some((point) => insideModal(point.hit))
+    hits.length > 0 &&
+    !hits.some(insideDialog) &&
+    !behindBackdrop()
   ) {
     chosenPoint = { x: blockedPoints[0].x, y: blockedPoints[0].y }
     coveredBy = blockerLabel(firstBlocker)

@@ -1,6 +1,8 @@
 import { getErrorMessage } from '@sim/utils/errors'
 import { parseRetryAfter } from '@sim/utils/retry'
 import { truncate } from '@sim/utils/string'
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import {
   DEFAULT_MAX_ERROR_BODY_BYTES,
   readResponseTextWithLimit,
@@ -40,6 +42,8 @@ export type TokenServiceAccountValidationCode =
   | 'grant_not_permitted'
 
 export interface TokenServiceAccountValidationErrorOptions {
+  /** See {@link TokenServiceAccountValidationError.userMessage}. */
+  message?: string
   /** See {@link TokenServiceAccountValidationError.retryAfterMs}. */
   retryAfterMs?: number
   /** See {@link TokenServiceAccountValidationError.replayForMs}. */
@@ -54,12 +58,18 @@ export class TokenServiceAccountValidationError extends Error {
   public readonly retryAfterMs?: number
 
   /**
-   * Set when this is a remembered failure being replayed rather than a fresh provider answer: how
-   * much longer, in milliseconds, it is replayed before the provider is asked again. It says when
-   * the provider will next be asked, not that asking will then succeed (a replayed refusal of the
-   * credentials carries it too).
+   * How much longer, in milliseconds, this failure is replayed to later callers before the provider
+   * is asked again, whether it was just answered or is itself a replay. It says when the provider
+   * will next be asked, not that asking will then succeed (a refusal of the credentials carries it
+   * too).
    */
   public readonly replayForMs?: number
+
+  /**
+   * A message for the user naming what the credential refused and what to change. Absent when the
+   * code alone says enough; the error's `message` is then just its code.
+   */
+  public readonly userMessage?: string
 
   constructor(
     public readonly code: TokenServiceAccountValidationCode,
@@ -67,14 +77,25 @@ export class TokenServiceAccountValidationError extends Error {
     public readonly logDetail?: Record<string, unknown>,
     options: TokenServiceAccountValidationErrorOptions = {}
   ) {
-    super(code)
+    super(options.message ?? code)
     this.name = 'TokenServiceAccountValidationError'
+    if (options.message !== undefined) this.userMessage = options.message
     if (options.retryAfterMs !== undefined) this.retryAfterMs = options.retryAfterMs
     if (options.replayForMs !== undefined) this.replayForMs = options.replayForMs
   }
 }
 
-const ERROR_SNIPPET_MAX_LENGTH = 500
+const ERROR_SNIPPET_MAX_LENGTH = 200
+const CONTROL_CHARACTERS_GLOBAL = /[\u0000-\u001f\u007f]+/g
+
+/**
+ * Bounds a provider error body for server logs. Validators reach hosts the user typed, so the
+ * text is attacker-controlled: keep enough to diagnose a real provider failure, with control
+ * characters collapsed so it cannot forge log structure.
+ */
+export function toProviderErrorLogSnippet(text: string): string {
+  return truncate(text.replace(CONTROL_CHARACTERS_GLOBAL, ' '), ERROR_SNIPPET_MAX_LENGTH)
+}
 
 /**
  * Narrows the optional `clientSecret` for the single-grant client-credential
@@ -197,7 +218,8 @@ export function isHostNotFound(error: unknown): boolean {
  * (DNS, TLS, connection reset) to `provider_unavailable` so they never escape
  * as raw undici errors — whose `cause` can carry connection details — and are
  * never blamed on the pasted token. DNS-resolution failures can optionally be
- * mapped to a different code via {@link FetchProviderOptions}.
+ * mapped to a different code via {@link FetchProviderOptions}. A blocked or unavailable
+ * organization egress route is Sim's outage, not the provider's, so it propagates unchanged.
  *
  * Redirects are refused (`redirect: 'error'`) unless `init` names another mode:
  * every caller sends a secret, and fetch replays custom headers and 307/308
@@ -213,9 +235,10 @@ export async function fetchProvider(
   try {
     const timeout = AbortSignal.timeout(PROVIDER_FETCH_TIMEOUT_MS)
     const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
-    return await fetch(url, { ...init, redirect: init.redirect ?? 'error', signal })
+    return await outboundFetch(url, { ...init, redirect: init.redirect ?? 'error', signal })
   } catch (error) {
     init.signal?.throwIfAborted()
+    if (isUnavailableFailure(error)) throw error
     // Only ENOTFOUND proves the host doesn't exist; EAI_AGAIN is a transient
     // resolver failure and stays provider_unavailable.
     if (options?.dnsFailureCode && isHostNotFound(error)) {
@@ -277,7 +300,7 @@ export async function readProviderErrorSnippet(res: ProviderResponse): Promise<s
       maxBytes: DEFAULT_MAX_ERROR_BODY_BYTES,
       label: 'provider error response',
     })
-    return truncate(text, ERROR_SNIPPET_MAX_LENGTH)
+    return toProviderErrorLogSnippet(text)
   } catch {
     return ''
   }

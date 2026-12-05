@@ -1,3 +1,4 @@
+import { githubRepoPath } from '@/tools/github/request-path'
 import type { CreateReleaseParams, ReleaseResponse } from '@/tools/github/types'
 import {
   RELEASE_ASSET_OUTPUT_PROPERTIES,
@@ -13,6 +14,7 @@ export const createReleaseTool: ToolConfig<CreateReleaseParams, ReleaseResponse>
   description:
     'Create a new release for a GitHub repository. Specify tag name, target commit, title, description, and whether it should be a draft or prerelease.',
   version: '1.0.0',
+  effect: 'write',
   oauth: GITHUB_CREDENTIAL_OAUTH,
 
   params: {
@@ -77,7 +79,8 @@ export const createReleaseTool: ToolConfig<CreateReleaseParams, ReleaseResponse>
   },
 
   request: {
-    url: (params) => `https://api.github.com/repos/${params.owner}/${params.repo}/releases`,
+    url: (params) =>
+      `https://api.github.com/repos/${githubRepoPath(params.owner, params.repo)}/releases`,
     method: 'POST',
     headers: (params) => ({
       Accept: 'application/vnd.github+json',
@@ -168,6 +171,7 @@ export const createReleaseV2Tool: ToolConfig = {
   name: createReleaseTool.name,
   description: createReleaseTool.description,
   version: '2.0.0',
+  effect: 'write',
   params: createReleaseTool.params,
   request: createReleaseTool.request,
   oauth: createReleaseTool.oauth,

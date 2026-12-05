@@ -7,22 +7,28 @@ import {
 } from '@sim/deployment-config/integration-docs'
 import integrationsJson from '@sim/deployment-config/integrations.json'
 import { createLogger } from '@sim/logger'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
+import { SIM_SITE_URL } from '@sim/utils/site'
+import { load } from 'cheerio'
 import matter from 'gray-matter'
 import {
+  difyProfile,
   dustProfile,
   gumloopProfile,
   langflowProfile,
+  makeProfile,
   microsoftCopilotProfile,
   n8nProfile,
   openaiAgentkitProfile,
   openClawProfile,
   type Prose,
   pipedreamProfile,
+  relevanceAiProfile,
   vellumProfile,
 } from '@/lib/compare/data'
 import { ContentFrontmatterSchema } from '@/lib/content/schema'
-import { mapWithConcurrency } from '@/lib/core/utils/concurrency'
+import { HOME_FAQS } from '@/app/(landing)/components/home-faq/faqs'
 import { INTEGRATION_SEO } from '@/app/(landing)/integrations/data/seo-content'
 
 /**
@@ -33,6 +39,7 @@ import { INTEGRATION_SEO } from '@/app/(landing)/integrations/data/seo-content'
  * deployed origin to compare.
  *
  * Requires LANDING_SEO_E2E_BASE_URL and LANDING_SEO_E2E_REPORT_PATH.
+ * Pass --live to check only the sitemap and priority pages after production cutover.
  */
 const logger = createLogger('LandingSeoE2E')
 
@@ -42,6 +49,7 @@ function requiredEnvironment(name: string): string {
   return value
 }
 
+const live = process.argv.includes('--live')
 const baseUrl = new URL(requiredEnvironment('LANDING_SEO_E2E_BASE_URL'))
 const reportPath = resolve(requiredEnvironment('LANDING_SEO_E2E_REPORT_PATH'))
 assert.equal(baseUrl.pathname, '/', 'The base URL must be an origin without a path')
@@ -164,6 +172,40 @@ async function run() {
   await check('sitemap.xml is served', async () => {
     sitemap = await readSitemap()
   })
+  if (live) {
+    const priorityPaths = [
+      '/workflows',
+      '/comparisons/n8n',
+      '/library/best-ai-agent-marketplaces-template-libraries',
+      '/library/open-source-ai-agent-platforms',
+      '/library/best-self-hosted-ai-workflow-automation-platforms-2026',
+    ]
+
+    for (const path of priorityPaths) {
+      await check(`priority page ${path} is indexable and present in the sitemap`, async () => {
+        const { status, body, headers } = await get(path, 'text/html')
+        assert.equal(status, 200)
+        assert.match(headers.get('content-type') ?? '', /^text\/html/)
+        assert(sitemap.has(path), 'sitemap does not list the page')
+        assert(pageTitle(body).trim(), 'HTML has no title')
+        const canonicals = [...body.matchAll(/<link rel="canonical" href="([^"]+)"/g)]
+        assert.deepEqual(
+          canonicals.map((match) => match[1]),
+          [new URL(path, SIM_SITE_URL).href]
+        )
+        for (const directive of [...robotsDirectives(body), headers.get('x-robots-tag') ?? '']) {
+          assert.doesNotMatch(directive, /\b(?:noindex|none)\b/i)
+        }
+        const $ = load(body)
+        $('template').remove()
+        const headings = $('h1')
+        assert.equal(headings.length, 1, 'HTML does not have exactly one H1')
+        assert(headings.prop('innerText')?.trim(), 'H1 has no text')
+      })
+    }
+    return
+  }
+
   const sitemapPaths = [...sitemap.keys()]
   const firstPath = (pattern: RegExp) => {
     const path = sitemapPaths.find((candidate) => pattern.test(candidate))
@@ -415,6 +457,32 @@ async function run() {
     }
   )
 
+  await check('home FAQPage pairs each visible question with its answer', async () => {
+    const { body } = await get(HOME_PATH)
+    const faqPage = jsonLdNodes(body).find((node) => node['@type'] === 'FAQPage')
+    const entries = (faqPage?.mainEntity ?? []) as {
+      name?: string
+      acceptedAnswer?: { text?: string }
+    }[]
+    const expected = HOME_FAQS.map(({ question, answer }) => ({ question, answer }))
+    assert.deepEqual(
+      entries.map((entry) => ({ question: entry.name, answer: entry.acceptedAnswer?.text })),
+      expected,
+      'Home FAQPage does not match the home FAQ'
+    )
+    const $ = load(body)
+    assert.deepEqual(
+      $('#faq details')
+        .toArray()
+        .map((el) => ({
+          question: $(el).find('summary h3').text().trim(),
+          answer: $(el).children('p').text().trim(),
+        })),
+      expected,
+      'Rendered home FAQ does not match the FAQPage'
+    )
+  })
+
   await check('pricing declares its offers on the canonical product node', async () => {
     const { body } = await get('/pricing')
     const product = jsonLdNodes(body).find((node) => Array.isArray(node.offers))
@@ -456,6 +524,9 @@ async function run() {
       pipedreamProfile,
       openClawProfile,
       openaiAgentkitProfile,
+      difyProfile,
+      relevanceAiProfile,
+      makeProfile,
     ]) {
       const { status, body } = await get(`/comparisons/${profile.id}`)
       if (status !== 200) {
@@ -463,9 +534,15 @@ async function run() {
         continue
       }
       const text = decodeHtml(body)
-      const lead = profile.leadAnswer?.map((part) => (typeof part === 'string' ? part : part.text))
-      const firstSection = text.indexOf('<h2')
-      const leadAt = lead ? text.indexOf(lead.join('')) : -1
+      const lead = profile.leadAnswer
+        ?.map((part) => (typeof part === 'string' ? part : part.text))
+        .join('')
+      const $ = load(body)
+      const blocks = $('p, h2').toArray()
+      const leadAt = lead
+        ? blocks.findIndex((el) => el.tagName === 'p' && $(el).text().includes(lead))
+        : -1
+      const firstSection = blocks.findIndex((el) => el.tagName === 'h2')
       if (leadAt < 0 || leadAt > firstSection) {
         failures.push(`${profile.id}: lead answer missing or below the first section`)
       }
@@ -491,6 +568,24 @@ async function run() {
     }
     assert.deepEqual(failures, [])
   })
+
+  await check(
+    'a comparison section outro renders after its table and before the next section',
+    async () => {
+      const profile = makeProfile
+      const outro = profile.sectionOutros?.pricing
+      assert(outro, 'profile no longer exercises a section outro')
+      const { status, body } = await get(`/comparisons/${profile.id}`)
+      assert.equal(status, 200)
+      const $ = load(body)
+      const section = $('#comparison-section-pricing-heading').closest('section')
+      assert.equal(section.length, 1, 'pricing comparison section missing')
+      const expected = outro.map((part) => (typeof part === 'string' ? part : part.text)).join('')
+      const paragraph = section.children('p').last()
+      assert.equal(paragraph.text(), expected, 'pricing outro missing from its section')
+      assert(paragraph.prevAll('table, div').length > 0, 'pricing outro renders above its table')
+    }
+  )
 
   await check(
     'a comparison page answering its buyer questions in place keeps their order',

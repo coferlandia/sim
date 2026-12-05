@@ -172,6 +172,69 @@ afterEach(() => {
   for (const repo of fixtures.splice(0)) rmSync(repo, { recursive: true, force: true })
 })
 describe('CI task attribution through real Turborepo', () => {
+  describe('reviewed root audits', () => {
+    it.each([
+      { files: ['scripts/check-library-content.ts', 'scripts/check-library-content.test.ts'] },
+      { files: ['scripts/check-utils-enforcement.test.ts'] },
+    ])('runs audits and script tests without app infrastructure for $files', ({ files }) => {
+      const plan = classifyFiles(files)
+      expect(plan.fallback).toBeUndefined()
+      expect(plan.flags).toEqual({
+        docs: false,
+        docs_site: false,
+        docs_platform: false,
+        integration: false,
+        http: false,
+        production: false,
+        e2e_build: false,
+        desktop_live: false,
+        test: true,
+        test_app: false,
+        build: false,
+      })
+      expect(groups(plan)).toEqual([])
+      expect(plan.testPackages).toEqual([])
+      expect(plan.typecheckPackages).toEqual([])
+      expect(plan.docsGroups).toEqual([])
+    })
+    it.each(['apps/sim/lib/server.ts', 'scripts/check-example.ts', 'AGENTS.md'])(
+      'runs everything when a reviewed audit changes alongside %s',
+      (file) => {
+        const plan = classifyFiles(['scripts/check-library-content.ts', file])
+        expect(plan.fallback).toBeDefined()
+        expect(Object.values(plan.flags).every(Boolean)).toBe(true)
+      }
+    )
+    it.each(['delete', 'move'])('runs everything for a reviewed audit %s', (operation) => {
+      const { repo } = fixture()
+      const file = 'scripts/check-library-content.ts'
+      write(repo, file, 'export const audit = true\n')
+      git(repo, 'add', '-A')
+      git(repo, 'commit', '--quiet', '-m', 'audit owner')
+      const base = git(repo, 'rev-parse', 'HEAD')
+      if (operation === 'delete') git(repo, 'rm', file)
+      else git(repo, 'mv', file, 'scripts/unknown-audit.ts')
+      git(repo, 'commit', '--quiet', '-am', 'remove audit owner')
+      const plan = classify(repo, base)
+      expect(plan.fallback).toBeDefined()
+      expect(Object.values(plan.flags).every(Boolean)).toBe(true)
+    })
+    it('requires PR merge provenance even for a reviewed audit', () => {
+      const { repo, base, environment } = pullRequestFixture(['scripts/check-library-content.ts'])
+      const plan = classify(repo, base, { ...environment, GITHUB_REF: 'refs/heads/staging' })
+      expect(plan.fallback).toBeDefined()
+      expect(Object.values(plan.flags).every(Boolean)).toBe(true)
+    })
+    it('keeps unscoped pushes full even for a reviewed audit', () => {
+      const { repo } = fixture()
+      write(repo, 'scripts/check-library-content.ts', 'export const audit = true\n')
+      git(repo, 'add', '-A')
+      git(repo, 'commit', '--quiet', '-m', 'audit change')
+      const plan = classify(repo, '', { GITHUB_EVENT_NAME: 'push' })
+      expect(plan.fallback).toBeDefined()
+      expect(Object.values(plan.flags).every(Boolean)).toBe(true)
+    })
+  })
   it('scopes a shallow multi-commit PR against its tested target after the event base goes stale', () => {
     const files = ['packages/sim-setup/src/index.ts', 'packages/sim-setup/src/second.ts']
     const { repo, base, target, environment } = pullRequestFixture(files)
@@ -263,9 +326,11 @@ describe('CI task attribution through real Turborepo', () => {
       'browser-extension-access',
       'browser-extension-composer',
       'browser-extension-navigation',
+      'markdown-viewer',
       'mobile',
       'organization-search',
       'seo',
+      'workflow-code-ui',
     ])
     expect(plan.flags).toMatchObject({
       desktop_live: true,
@@ -432,6 +497,7 @@ describe('CI task attribution through real Turborepo', () => {
     ['test-desktop-inbox-e2e.ts', 'desktop-inbox'],
     ['test-assistant-actions-e2e.ts', 'assistant-actions'],
     ['test-organization-search-e2e.ts', 'organization-search'],
+    ['test-gitlab-csv-permissions-e2e.ts', 'search-permissions'],
   ])('selects the owning organization acceptance job for %s', (file, group) => {
     const plan = classifyFiles([`apps/sim/scripts/${file}`])
     expect(plan.fallback).toBeUndefined()
@@ -445,6 +511,8 @@ describe('CI task attribution through real Turborepo', () => {
   })
   it.each([
     ['test-mobile-e2e.ts', 'mobile'],
+    ['test-markdown-viewer-e2e.ts', 'markdown-viewer'],
+    ['test-workflow-code-ui-e2e.ts', 'workflow-code-ui'],
     ['test-project-file-sharing-e2e.ts', 'project-files'],
     ['test-scim-e2e.ts', 'scim'],
     ['test-landing-seo-e2e.ts', 'seo'],
@@ -488,12 +556,15 @@ describe('CI task attribution through real Turborepo', () => {
       'browser-extension-navigation',
       'cli',
       'desktop-inbox',
+      'markdown-viewer',
       'mobile',
       'organization-search',
       'project-files',
       'scim',
+      'search-permissions',
       'seo',
       'stop-after',
+      'workflow-code-ui',
     ])
     expect(plan.typecheckPackages).toContain('@sim/app')
     expect(plan.typecheckPackages).toContain('@sim/realtime')
@@ -524,10 +595,10 @@ describe('CI task attribution through real Turborepo', () => {
     expect(plan.fallback).toBeTruthy()
     expect(Object.values(plan.flags).every(Boolean)).toBe(true)
   })
-  it('keeps the implicit CLI embed dependency in HTTP acceptance', () => {
+  it('keeps the implicit CLI embed dependency in every acceptance group that runs the CLI', () => {
     const plan = classifyFiles(['packages/sim-cli/src/embed.ts'])
     expect(plan.fallback).toBeUndefined()
-    expect(groups(plan)).toEqual(['cli'])
+    expect(groups(plan)).toEqual(['cli', 'search-permissions'])
     expect(plan.testPackages).toEqual(['sim'])
     expect(plan.flags).toMatchObject({ e2e_build: true, integration: false, desktop_live: false })
   })

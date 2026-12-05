@@ -2,7 +2,7 @@ import type {
   ApolloSequenceAddContactsParams,
   ApolloSequenceAddContactsResponse,
 } from '@/tools/apollo/types'
-import { getApolloAuthHeaders } from '@/tools/apollo/utils'
+import { APOLLO_CREDENTIAL_TYPE_PARAM, getApolloAuthHeaders } from '@/tools/apollo/utils'
 import { APOLLO_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
 
@@ -14,15 +14,11 @@ export const apolloSequenceAddContactsTool: ToolConfig<
   name: 'Apollo Add Contacts to Sequence',
   description: 'Add contacts to an Apollo sequence',
   version: '1.0.0',
+  effect: 'write',
   oauth: APOLLO_CREDENTIAL_OAUTH,
 
   params: {
-    credentialType: {
-      type: 'string',
-      required: false,
-      visibility: 'hidden',
-      description: 'Stored credential type supplied by credential resolution',
-    },
+    ...APOLLO_CREDENTIAL_TYPE_PARAM,
     apiKey: {
       type: 'string',
       required: true,

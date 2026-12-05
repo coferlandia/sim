@@ -205,7 +205,7 @@ Approved native reads can return bounded text, directory listings, images, or PD
 - `electron-updater` reads the deployment's `/api/desktop/update` feed; production resolves stable releases from `simstudioai/sim`, while dev/staging resolve prereleases from `simstudioai/sim-desktop-releases`. Artifact downloads go directly to GitHub and deltas use `.zip.blockmap`. Sim validates every candidate before starting its download. Developer ID builds installed under `/Applications` use a prompt (Restart and update / Later; Later installs on quit); other packaged builds offer a validated installer download — never forced mid-session. A staged or offered update keeps being re-checked on the normal cadence, and a newer release replaces it, so a shell left running across several releases installs the latest build in one restart instead of the stale one followed by another prompt.
 - Streams: production follows stable `X.Y.Z` releases, dev follows `-dev.N`, and staging follows `-staging.N`. The feed still recognizes legacy `-alpha.N`/`-beta.N` releases during migration.
 - Restart becomes available only after Squirrel confirms native staging. Replacing a staged update returns the UI to downloading; a failed transfer can retain the previous staged build, but a failure after the native feed is replaced requires a retry. Diagnostics record `update_downloaded` after native staging, `update_install` when an explicit restart is committed, and `update_install_result` on the next launch with the expected and installed versions. The staging checkpoint also covers updates installed on a normal quit.
-- `bun run test:e2e e2e/updater.spec.ts` exercises the real Electron process, MacUpdater, downloads, retries, and installation checkpoints. Native verification and bundle replacement are simulated. Set `DESKTOP_UPDATER_REPORT_PATH` to choose the JSON report path; by default it is included in Playwright's test results and uploaded by CI on failure.
+- `bun run test:e2e e2e/updater.spec.ts` exercises the real Electron process, MacUpdater, downloads, retries, and installation checkpoints. Native verification and bundle replacement are simulated. Each check is a Playwright step, so it appears in the run's JSON report and in the results CI uploads on failure.
 - Staged rollout: after publishing, edit `stagingPercentage: 10` into the release's `latest-mac.yml`, then raise as crash metrics stay clean.
 - Rollback: a pulled release must be superseded by a **higher** version — users on the broken build will not reinstall an equal one. (A blocked-versions kill-switch was removed as unwired dead code; reintroduce it in `updater.ts` if a remote config source ever exists to feed it.)
 - Ship the DMG and tell users to install to `/Applications` — App Translocation breaks Squirrel.Mac updates from quarantined paths.
@@ -239,10 +239,14 @@ Mothership's `computer` tool is available on macOS 14+ once the user opts in und
 group with the **Computer Use** restriction. Older desktop builds omit this optional bridge and
 continue to work.
 
-The user grants Accessibility and Screen Recording through macOS, then approves each app for the
-current task or persistently. Persistent app approvals are listed in Settings and can be revoked.
-Sign-out and deployment changes clear computer-use approval and opt-in. The conversation shows the
-active app/action and a Stop button; **⌘⇧Esc** also stops active work when the shortcut is available.
+The user grants Accessibility and Screen Recording through macOS; every app is then available except
+Sim, System Settings, password managers, terminals and scripting apps (shell access has its own
+Terminal control),
+which the helper refuses. With **Ask before using a new
+app** on, each app's first use is approved for the task or persistently, and persistent approvals are
+listed in Settings and can be revoked. Sign-out and deployment changes clear opt-in, the ask choice
+and approvals. Stopping the chat response, or **⌘⇧Esc** when the shortcut is available, stops active
+work; Settings shows the action in progress.
 Stop cancels queued actions, in-flight authorization, approval prompts and the native helper.
 Already completed input cannot be undone.
 

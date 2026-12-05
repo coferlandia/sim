@@ -8,6 +8,7 @@ export const linearGetIssueTool: ToolConfig<LinearGetIssueParams, LinearGetIssue
   name: 'Linear Get Issue',
   description: 'Get a single issue by ID from Linear with full details',
   version: '1.0.0',
+  effect: 'read',
 
   oauth: {
     required: true,
@@ -45,6 +46,7 @@ export const linearGetIssueTool: ToolConfig<LinearGetIssueParams, LinearGetIssue
             priority
             estimate
             url
+            dueDate
             createdAt
             updatedAt
             completedAt
@@ -106,6 +108,7 @@ export const linearGetIssueTool: ToolConfig<LinearGetIssueParams, LinearGetIssue
           priority: issue.priority,
           estimate: issue.estimate,
           url: issue.url,
+          dueDate: issue.dueDate ?? null,
           createdAt: issue.createdAt,
           updatedAt: issue.updatedAt,
           completedAt: issue.completedAt,

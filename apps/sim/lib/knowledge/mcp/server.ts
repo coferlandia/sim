@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { isPlainRecord } from '@sim/utils/object'
 import { parseRetryAfter } from '@sim/utils/retry'
 import type { NextRequest } from 'next/server'
@@ -15,23 +16,24 @@ import type { WorkspaceKnowledgeSearchData } from '@/lib/api/contracts/mothershi
 import type { V2ApiKeyAuthContext } from '@/lib/api/server/routes/v2-api-key-auth'
 import { v2RateLimits } from '@/lib/api/server/routes/v2-json-route'
 import { afterResponse } from '@/lib/core/utils/after-response'
-import { mapWithConcurrency } from '@/lib/core/utils/concurrency'
 import { organizationSearchChatOperation } from '@/lib/knowledge/application/chat-operations'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import {
   recordOrganizationSearchMcpActivity,
   type SearchMcpActivityInput,
 } from '@/lib/knowledge/mcp/activity'
+import { registerSearchPeopleTool } from '@/lib/knowledge/mcp/people'
+import { shareReadBudget } from '@/lib/knowledge/mcp/read-budget'
 import {
   KNOWLEDGE_MCP_READ_ONLY,
   type KnowledgeMcpToolRunner,
   projectResult,
 } from '@/lib/knowledge/mcp/tool-runner'
-import { liveCitationId } from '@/lib/knowledge/search/citation'
 import { toolError } from '@/lib/mcp/tool-result'
 import {
   LIVE_DATE_ORDER_MESSAGE,
   LIVE_MORE_RANKED_BELOW_MESSAGE,
+  LIVE_NO_PERSON_FILTER_MESSAGE,
   LIVE_NOT_STARTED_MESSAGE,
   LIVE_OVER_ACCOUNT_LIMIT_MESSAGE,
   readLiveDocument,
@@ -92,6 +94,7 @@ const LIVE_ACCOUNT_NOTES = {
   dateOrderPartial: LIVE_DATE_ORDER_MESSAGE,
   notSearchedByDeadline: LIVE_NOT_STARTED_MESSAGE,
   notSearchedOverLimit: LIVE_OVER_ACCOUNT_LIMIT_MESSAGE,
+  notFilteredByPerson: LIVE_NO_PERSON_FILTER_MESSAGE,
 }
 
 /**
@@ -143,11 +146,7 @@ function projectReadResult(result: Awaited<ReturnType<typeof readLiveDocument.ex
     sourceContainerName: _sourceContainerName,
     ...document
   } = result
-  return {
-    ...document,
-    citationId: liveCitationId(result.documentId),
-    ...sourceFacts(result),
-  }
+  return { ...document, ...sourceFacts(result) }
 }
 
 /** Characters of text a tool result hands the client. */
@@ -162,6 +161,8 @@ interface KnowledgeMcpContext {
   organizationId: string
   request: NextRequest
   auth: V2ApiKeyAuthContext
+  /** Registers search_people, which its use cases authorize on every call. */
+  searchPeople?: boolean
 }
 
 /** A request owns its server; no credential or principal survives into another HTTP request. */
@@ -238,7 +239,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
     async (input: unknown, extra: { signal: AbortSignal }) =>
       execute('search', knowledgeOperations.search, extra.signal, async (registry, signal) => {
         const parsed = liveSearchMcpSchema.parse(input)
-        const { query, topK, nativeQueries, ...filters } = parsed
+        const { query, topK, nativeQueries, involving, ...filters } = parsed
         const result = await searchLiveKnowledge.execute({
           principal,
           input: {
@@ -247,6 +248,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
             query,
             topK: topK ?? liveSearchMcpDefaultTopK(parsed),
             nativeQueries,
+            involving,
             filters,
             resultSecretRegistry: registry,
             signal,
@@ -257,12 +259,12 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
           {
             results: result.results.map((row) => ({
               documentId: row.documentId,
-              citationId: liveCitationId(row.documentId),
               ...sourceFacts(row),
               sourceContainerUrl: row.sourceContainerUrl,
+              ...(row.author ? { author: row.author } : {}),
               ...(row.queryIndexes ? { queryIndexes: row.queryIndexes } : {}),
               connectorType: row.connectorType,
-              content: row.content,
+              ...(row.content && row.content !== row.documentName ? { content: row.content } : {}),
             })),
             retrieval: projectRetrieval(result.retrieval),
             ...(result.live ? { live: projectLiveCoverage(result.live) } : {}),
@@ -276,7 +278,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
     {
       title: 'Read document',
       description:
-        'Read live documents using the exact document IDs returned by search: documentId for one, or documentIds to read several in one call rather than one call each. Access and the admin’s source settings are checked again on every read. When a document’s hasMore is true, pass its next.startChunkIndex and next.startOffset with the same documentId to continue. Cite citationUrl when available.',
+        'Read live documents using the exact document IDs returned by search: documentId for one, or documentIds to read several in one call rather than one call each. A link the user shares to a Google Drive, Gmail, Calendar, Slack, Jira, Confluence, GitHub, GitLab, Linear, Notion or Fireflies item reads the same way, without searching for it first. Access and the admin’s source settings are checked again on every read. When a document’s hasMore is true, pass its next.startChunkIndex and next.startOffset with the returned documentId to continue. Cite citationUrl when available.',
       inputSchema: readLiveDocumentMcpSchema,
       annotations: KNOWLEDGE_MCP_READ_ONLY,
     },
@@ -296,9 +298,10 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
               principal,
               input: {
                 ...options,
+                surface: 'mcp',
                 documentId: id,
                 organizationId,
-                scaledWindow: { documentsInCall: documentId ? 1 : batch.length },
+                scaledWindow: true,
                 resultSecretRegistry: registry,
                 signal,
               },
@@ -315,7 +318,12 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
               } catch (error) {
                 signal.throwIfAborted()
                 const message = await callerErrorMessage(error)
-                if (!message)
+                if (message)
+                  logger.info('Knowledge MCP batched read returned an error', {
+                    operation: knowledgeOperations.readDocument.id,
+                    reason: message,
+                  })
+                else
                   logger.error('Knowledge MCP batched read failed', {
                     operation: knowledgeOperations.readDocument.id,
                     error,
@@ -327,7 +335,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
               }
             }
           )
-          return projectResult({ documents }, registry)
+          return projectResult({ documents: shareReadBudget(documents) }, registry)
         },
         Math.max(1, batch.length)
       )
@@ -339,7 +347,7 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
     {
       title: 'Chat',
       description:
-        'Ask the Sim Assistant to research a question in your accessible organization sources and write a cited answer. It runs its own multi-step search, so it usually takes 30 to 60 seconds and returns a synthesized answer rather than the sources. To answer a question yourself, use search and read_document, which return sources in seconds; use chat only when the user asks for the Sim Assistant’s answer. Starts a new private conversation. Use source, modifiedAfter, or documentIds to narrow the evidence. It searches the public web only when your sources lack the answer, and makes no source changes.',
+        'Ask the Sim Assistant to research a question in your accessible organization sources and write a cited answer. It runs its own multi-step search, so it usually takes 30 to 60 seconds and returns a synthesized answer rather than the sources. To answer a question yourself, use search and read_document, which return sources in seconds; use chat only when the user asks for the Sim Assistant’s answer. Starts a new private conversation and returns its chatId; pass that chatId with the next question to ask a follow-up that builds on the earlier answers. Use source, modifiedAfter, or documentIds to narrow the evidence. It searches the public web only when your sources lack the answer, and makes no source changes.',
       inputSchema: chatSearchMcpSchema,
       annotations: {
         readOnlyHint: false,
@@ -348,16 +356,19 @@ export function createKnowledgeMcpServer(context: KnowledgeMcpContext): McpServe
         openWorldHint: true,
       },
     },
-    async ({ query, ...filters }, extra) =>
+    async ({ query, chatId, ...filters }, extra) =>
       execute('chat', organizationSearchChatOperation, extra.signal, async (registry, signal) => {
         const { organizationSearchChat } = await import('@/lib/knowledge/application/chat')
         const result = await organizationSearchChat.execute({
           principal,
-          input: { organizationId, query, filters, resultSecretRegistry: registry, signal },
+          input: { organizationId, query, chatId, filters, resultSecretRegistry: registry, signal },
         })
         return projectResult(result, registry)
       })
   )
+
+  if (context.searchPeople)
+    registerSearchPeopleTool(server, { execute, principal, organizationId, request })
 
   return server
 }

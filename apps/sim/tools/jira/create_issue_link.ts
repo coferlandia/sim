@@ -1,3 +1,4 @@
+import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import type { JiraCreateIssueLinkParams, JiraCreateIssueLinkResponse } from '@/tools/jira/types'
 import { SUCCESS_OUTPUT, TIMESTAMP_OUTPUT } from '@/tools/jira/types'
 import { getJiraCloudId, toAdf } from '@/tools/jira/utils'
@@ -11,6 +12,7 @@ export const jiraCreateIssueLinkTool: ToolConfig<
   name: 'Jira Create Issue Link',
   description: 'Create a link relationship between two Jira issues',
   version: '1.0.0',
+  effect: 'write',
 
   oauth: {
     required: true,
@@ -81,7 +83,7 @@ export const jiraCreateIssueLinkTool: ToolConfig<
   transformResponse: async (_response: Response, params?: JiraCreateIssueLinkParams) => {
     const cloudId = params?.cloudId || (await getJiraCloudId(params!.domain, params!.accessToken))
 
-    const typesResp = await fetch(
+    const typesResp = await outboundFetch(
       `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/issueLinkType`,
       {
         method: 'GET',
@@ -115,7 +117,7 @@ export const jiraCreateIssueLinkTool: ToolConfig<
     }
 
     const linkUrl = `https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/issueLink`
-    const linkResponse = await fetch(linkUrl, {
+    const linkResponse = await outboundFetch(linkUrl, {
       method: 'POST',
       headers: {
         Accept: 'application/json',

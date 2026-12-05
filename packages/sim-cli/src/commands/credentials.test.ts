@@ -114,6 +114,97 @@ describe('credential connection commands', () => {
     expect(mockRequest).toHaveBeenCalledTimes(1)
   })
 
+  describe('token provider with a client-credentials mode', () => {
+    const servicenow = {
+      type: 'service_account',
+      serviceId: 'servicenow-service-account',
+      providerId: 'servicenow-service-account',
+      available: true,
+      requiresClientGeneratedCredentialId: false,
+      fields: [
+        { id: 'apiToken', required: true, secret: true, requiredForAuthMethods: ['token'] },
+        {
+          id: 'providerWorkspaceId',
+          required: true,
+          secret: false,
+          requiredForAuthMethods: ['token'],
+        },
+        { id: 'domain', required: true, secret: false },
+        {
+          id: 'authMethod',
+          required: false,
+          secret: false,
+          defaultValue: 'token',
+          options: [
+            { value: 'token', label: 'Username and password' },
+            { value: 'client_credentials', label: 'OAuth client credentials' },
+          ],
+        },
+        {
+          id: 'clientId',
+          required: false,
+          secret: false,
+          requiredForAuthMethods: ['client_credentials'],
+        },
+        {
+          id: 'clientSecret',
+          required: false,
+          secret: true,
+          requiredForAuthMethods: ['client_credentials'],
+        },
+      ],
+    }
+    const createWith = (credentials: string) => [
+      'node',
+      'sim',
+      'credentials',
+      'create',
+      'servicenow-service-account',
+      '--name',
+      'ServiceNow',
+      '--credentials',
+      credentials,
+    ]
+
+    it('creates the client-credentials mode without the password sign-in fields', async () => {
+      const credentials =
+        '{"authMethod":"client_credentials","clientId":"client","clientSecret":"secret","domain":"acme.service-now.com"}'
+      mockRequest
+        .mockReset()
+        .mockResolvedValueOnce({ data: [servicenow], nextCursor: null })
+        .mockResolvedValueOnce({ data: { id: 'credential-1' } })
+
+      await program().parseAsync(createWith(credentials))
+
+      const [, createRequest] = mockRequest.mock.calls[1]
+      expect(createRequest.body.credentials).toBe(credentials)
+    })
+
+    it('still names the client credentials a client-credentials create leaves out', async () => {
+      mockRequest.mockReset().mockResolvedValueOnce({ data: [servicenow], nextCursor: null })
+
+      await expect(
+        program().parseAsync(
+          createWith('{"authMethod":"client_credentials","domain":"acme.service-now.com"}')
+        )
+      ).rejects.toThrow(
+        'missing required fields for servicenow-service-account: clientId, clientSecret'
+      )
+      expect(mockRequest).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps requiring the password sign-in fields when no method is chosen', async () => {
+      mockRequest.mockReset().mockResolvedValueOnce({ data: [servicenow], nextCursor: null })
+
+      await expect(
+        program().parseAsync(createWith('{"domain":"acme.service-now.com"}'))
+      ).rejects.toThrow(
+        'missing required fields for servicenow-service-account: apiToken, providerWorkspaceId'
+      )
+      expect(mockRequest).toHaveBeenCalledTimes(1)
+    })
+  })
+
   describe('native Claude Platform service account', () => {
     const claude = {
       type: 'service_account',
@@ -432,16 +523,11 @@ describe('keyless credentials', () => {
     expect(mockRequest).toHaveBeenCalledTimes(1)
   })
 
-  it('names the command that issues a new subject when a proof is refused', async () => {
+  function createRefusedWith(code: string) {
     mockRequest
       .mockResolvedValueOnce({ data: [snowflake], nextCursor: null })
-      .mockRejectedValueOnce(
-        new SimApiError('This trust setup has expired.', 400, 'BAD_REQUEST', {
-          code: 'WORKLOAD_IDENTITY_PROOF_EXPIRED',
-        })
-      )
-
-    const failure = program().parseAsync([
+      .mockRejectedValueOnce(new SimApiError('Refused.', 400, 'BAD_REQUEST', { code }))
+    return program().parseAsync([
       'node',
       'sim',
       'credentials',
@@ -452,11 +538,87 @@ describe('keyless credentials', () => {
       '--credentials',
       JSON.stringify(keylessConfig),
     ])
+  }
 
-    await expect(failure).rejects.toMatchObject({
-      message: expect.stringContaining('sim credentials keyless-subject snowflake-service-account'),
+  it('names the renewal command when only the proof expired, so the trusted subject is kept', async () => {
+    await expect(createRefusedWith('WORKLOAD_IDENTITY_PROOF_EXPIRED')).rejects.toMatchObject({
+      message: expect.stringContaining(
+        'sim credentials keyless-subject snowflake-service-account --subject <subject>'
+      ),
       code: 'BAD_REQUEST',
       details: { code: 'WORKLOAD_IDENTITY_PROOF_EXPIRED' },
+    })
+  })
+
+  it('names the command that issues a new subject when the proof belongs to someone else', async () => {
+    const failure = createRefusedWith('WORKLOAD_IDENTITY_PROOF_INVALID')
+
+    await expect(failure).rejects.toMatchObject({
+      message: expect.stringContaining(
+        'Run `sim credentials keyless-subject snowflake-service-account` for a new subject'
+      ),
+      details: { code: 'WORKLOAD_IDENTITY_PROOF_INVALID' },
+    })
+  })
+
+  it('names the command that issues a new subject when Sim no longer holds the one to renew', async () => {
+    mockRequest.mockRejectedValueOnce(
+      new SimApiError('Sim is not holding this subject for you.', 400, 'BAD_REQUEST', {
+        code: 'WORKLOAD_IDENTITY_SUBJECT_NOT_PENDING',
+      })
+    )
+
+    const failure = program().parseAsync([
+      'node',
+      'sim',
+      'credentials',
+      'keyless-subject',
+      'snowflake-service-account',
+      '--subject',
+      subject,
+    ])
+
+    await expect(failure).rejects.toMatchObject({
+      message: expect.stringContaining('without --subject for a new subject'),
+      details: { code: 'WORKLOAD_IDENTITY_SUBJECT_NOT_PENDING' },
+    })
+  })
+
+  it('sends an empty --subject for the API to refuse instead of issuing a new subject', async () => {
+    mockRequest.mockResolvedValue({ data: issued })
+
+    await program().parseAsync([
+      'node',
+      'sim',
+      'credentials',
+      'keyless-subject',
+      'snowflake-service-account',
+      '--subject',
+      '',
+    ])
+
+    expect(mockRequest).toHaveBeenCalledWith('/api/v2/credentials/workload-identity/subjects', {
+      method: 'POST',
+      body: { workspaceId: 'ws_local', providerId: 'snowflake-service-account', subject: '' },
+    })
+  })
+
+  it('renews the proof for a held subject instead of issuing a new one', async () => {
+    mockRequest.mockResolvedValue({ data: issued })
+
+    await program().parseAsync([
+      'node',
+      'sim',
+      'credentials',
+      'keyless-subject',
+      'snowflake-service-account',
+      '--subject',
+      subject,
+    ])
+
+    expect(mockRequest).toHaveBeenCalledWith('/api/v2/credentials/workload-identity/subjects', {
+      method: 'POST',
+      body: { workspaceId: 'ws_local', providerId: 'snowflake-service-account', subject },
     })
   })
 })
