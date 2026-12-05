@@ -42,7 +42,6 @@ import {
   sourceIdentityBinding,
 } from '@/lib/knowledge/connectors/member-provisioning'
 import { assertConnectorMirrorsSourceAcls } from '@/lib/knowledge/connectors/mirrored-access'
-import { requireConnectorSavedCredentialSetup } from '@/lib/knowledge/connectors/saved-credential-rollout'
 import {
   type ConnectorAccessTarget,
   performUpdateKnowledgeConnectorAccess,
@@ -293,6 +292,7 @@ export const updateKnowledgeConnectorAccess = defineAuthorizedKnowledgeUseCase({
           accessMode: 'members',
         })
         const rejection = await validateConnectorSourceConfig({
+          isSearchIndex: context.knowledgeBase.isSearchIndex === true,
           principal,
           connector: { ...connector, accessMode: 'members', credentialId },
           sourceConfig,
@@ -325,6 +325,7 @@ export const updateKnowledgeConnectorAccess = defineAuthorizedKnowledgeUseCase({
         }),
       }
       const rejection = await validateConnectorSourceConfig({
+        isSearchIndex: context.knowledgeBase.isSearchIndex === true,
         principal,
         connector: {
           ...connector,
@@ -348,7 +349,12 @@ export const updateKnowledgeConnectorAccess = defineAuthorizedKnowledgeUseCase({
     }
 
     const outcome = await performUpdateKnowledgeConnectorAccess({
-      knowledgeBase: { id: context.knowledgeBaseId, name: context.knowledgeBase.name, ...owner },
+      knowledgeBase: {
+        id: context.knowledgeBaseId,
+        name: context.knowledgeBase.name,
+        isSearchIndex: context.knowledgeBase.isSearchIndex === true,
+        ...owner,
+      },
       connectorId: context.connectorId,
       target,
       sourceConfig: input.sourceConfig === undefined ? undefined : sourceConfig,
@@ -434,7 +440,6 @@ async function requireUsableCredential(input: {
       `This ${input.connectorMeta.name} connector signs with its stored key. Create a new connector to use a saved credential.`
     )
   }
-  await requireConnectorSavedCredentialSetup(auth, input.credentialId)
   const service = requireConnectorCredentialService(input.connectorMeta)
   const token = await resolveConnectorCredentialAccessToken({
     principal: input.principal,

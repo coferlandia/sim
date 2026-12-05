@@ -2,9 +2,12 @@ import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { safeCompare } from '@sim/security/compare'
 import { hmacSha256Hex } from '@sim/security/hmac'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
+import { canonicalJson } from '@sim/utils/object'
 import { compareStrings } from '@sim/utils/string'
 import { z } from 'zod'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
+import { liveSearchInvolvingSchema } from '@/lib/api/contracts/knowledge/search'
 import type {
   WorkspaceKnowledgeSearchData,
   WorkspaceKnowledgeSearchResult,
@@ -15,7 +18,7 @@ import {
   nativeSearchQueriesSchema,
   workspaceSearchFiltersSchema,
 } from '@/lib/api/contracts/mothership-assistant-tools'
-import { canonicalJson, fingerprint, instantScopePart } from '@/lib/api/cursor-binding'
+import { fingerprint, instantScopePart } from '@/lib/api/cursor-binding'
 import { admitContent } from '@/lib/core/application'
 import { env } from '@/lib/core/config/env'
 import { isRetryableNetworkError } from '@/lib/core/errors/retryable-infrastructure'
@@ -26,11 +29,7 @@ import {
   resourceScopeKey,
 } from '@/lib/core/resource-scope'
 import { createPinnedConnectionPool } from '@/lib/core/security/input-validation.server'
-import {
-  createConcurrencyLimit,
-  mapWithConcurrency,
-  waitWithAbort,
-} from '@/lib/core/utils/concurrency'
+import { createConcurrencyLimit, waitWithAbort } from '@/lib/core/utils/concurrency'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { MANAGED_MCP_CONNECTORS } from '@/lib/credential-groups/managed-mcp-connectors'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
@@ -38,9 +37,14 @@ import { defineAuthorizedKnowledgeUseCase } from '@/lib/knowledge/application/au
 import { resolveKnowledgeOwnerContext } from '@/lib/knowledge/application/contexts'
 import { knowledgeOperations } from '@/lib/knowledge/application/operations'
 import type { SearchKnowledgeInput } from '@/lib/knowledge/application/search'
-import { instrumentSearchUseCase } from '@/lib/knowledge/application/search-diagnostics'
+import {
+  instrumentReadUseCase,
+  instrumentSearchUseCase,
+} from '@/lib/knowledge/application/search-diagnostics'
 import {
   annotateSearchDiagnostics,
+  describeSearchRequest,
+  documentKindLabel,
   measureSearchStage,
   recordSearchProviderResult,
   withSearchProviderDiagnostics,
@@ -57,6 +61,7 @@ import {
 } from '@/lib/sim-search/live/account-session'
 import {
   listLiveAccounts,
+  type ResolvedLiveAccount,
   resolveListedLiveAccount,
   resolveLiveAccount,
 } from '@/lib/sim-search/live/accounts'
@@ -69,12 +74,18 @@ import {
   withImpliedListingBound,
 } from '@/lib/sim-search/live/dates'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
+import {
+  type DocumentLink,
+  LINKABLE_SOURCES,
+  parseDocumentLinks,
+} from '@/lib/sim-search/live/links'
 import { isManagedSearchMcpProvider } from '@/lib/sim-search/live/managed-mcp-config'
 import { joinMessages } from '@/lib/sim-search/live/pages'
 import { loadLiveSearchPolicies } from '@/lib/sim-search/live/policy-store'
 import { LIVE_SEARCH_PROVIDER_IDS } from '@/lib/sim-search/live/provider-catalog'
-import { liveSearchGuidance } from '@/lib/sim-search/live/providers'
+import { filtersByPerson, liveSearchGuidance } from '@/lib/sim-search/live/providers'
 import { LiveReadError } from '@/lib/sim-search/live/read-error'
+import { encodedWindowEnd, READ_WINDOW_CHARACTERS } from '@/lib/sim-search/live/read-window'
 import {
   encodeLiveReference,
   includesLiveDocument,
@@ -152,6 +163,8 @@ interface LiveSearchOptions {
   topK: number
   filters?: WorkspaceSearchFilters
   nativeQueries?: NativeSearchQuery[]
+  /** Only items this person took part in: `me` or another person's lowercase email. */
+  involving?: string
   signal?: AbortSignal
   resultSecretRegistry?: ResolvedSecretTraceRegistry
 }
@@ -285,46 +298,30 @@ export const LIVE_NOT_STARTED_MESSAGE =
   'Not searched before the search deadline. Search this account alone or narrow the query.'
 /** Account status for each eligible account beyond {@link MAX_ACCOUNTS}. */
 export const LIVE_OVER_ACCOUNT_LIMIT_MESSAGE = `Not searched: one search covers at most ${MAX_ACCOUNTS} accounts. Search this source or account alone.`
+/** Account status when a search filtered by person reaches a provider that cannot apply it. */
+export const LIVE_NO_PERSON_FILTER_MESSAGE =
+  'Not searched: this source cannot filter by this person. Search it without involving.'
 /** Previews center on the query's longest matching term, like indexed passages. */
 const PREVIEW_CHARACTERS = 1800
-/** Characters one read returns at the default limit, the page budget indexed document reads use. */
-const READ_WINDOW_CHARACTERS = 8000
-/** The read limit {@link READ_WINDOW_CHARACTERS} is sized for, which is the default limit. */
-const READ_WINDOW_LIMIT = 3
 /**
- * Characters the documents of one scaled read call share. Through four documents it keeps the
- * call's result, with about a thousand characters of metadata per document, under the
- * 50,000-character size at which MCP clients such as Claude Code save a tool result to a file
- * rather than show it. From five documents the standard page per document is the larger, so
- * those calls read exactly what they read without scaling.
+ * Characters a scaled read returns for one document. Two documents at this size, with about a
+ * thousand characters of metadata each, stay under the 50,000-character size at which MCP clients
+ * such as Claude Code save a tool result to a file rather than show it; a call of more documents
+ * shares that budget, as the MCP server's batched read sizes it.
  */
-const SCALED_READ_CALL_CHARACTERS = 40_000
+const SCALED_READ_DOCUMENT_CHARACTERS = 20_000
 
 /**
- * Where one read's window ends. A live document is one chunk, so a caller that scales the window
- * gets a longer one when it asks for more chunks than the default, bounded by an even share of the
- * call's budget across the documents it reads. The share counts the window as the result encodes
- * it, since JSON escapes quotes, backslashes and line breaks, so a longer window is shortened until
- * its encoded text fits. The window is never shorter than the standard page, which is also what a
- * read at or below the default limit, or from any other caller, returns.
+ * Where one read's window ends: the standard page, or for a caller that scales its window, up to
+ * {@link SCALED_READ_DOCUMENT_CHARACTERS} as the result encodes it. A live document is one chunk,
+ * so its window is sized by characters, not by the chunk limit. The window is never shorter than
+ * the standard page.
  */
-function readWindowEnd(
-  content: string,
-  start: number,
-  { limit, scaledWindow }: Pick<LiveReadInput, 'limit' | 'scaledWindow'>
-): number {
+function readWindowEnd(content: string, start: number, scaledWindow: boolean | undefined): number {
   const standardEnd = Math.min(content.length, start + READ_WINDOW_CHARACTERS)
-  if (!scaledWindow || limit <= READ_WINDOW_LIMIT) return standardEnd
-  const scaled = Math.floor((READ_WINDOW_CHARACTERS * limit) / READ_WINDOW_LIMIT)
-  const share = Math.floor(SCALED_READ_CALL_CHARACTERS / Math.max(1, scaledWindow.documentsInCall))
-  const budget = Math.min(scaled, share)
-  let end = Math.min(content.length, start + budget)
-  for (let attempt = 0; attempt < 3 && end > standardEnd; attempt++) {
-    const encoded = JSON.stringify(content.slice(start, end)).length - 2
-    if (encoded <= budget) return end
-    end = start + Math.floor(((end - start) * budget) / encoded)
-  }
-  return standardEnd
+  return scaledWindow
+    ? encodedWindowEnd(content, start, SCALED_READ_DOCUMENT_CHARACTERS, standardEnd)
+    : standardEnd
 }
 
 /**
@@ -495,12 +492,24 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
     const requestedFilters = input.filters
       ? workspaceSearchFiltersSchema.parse(input.filters)
       : undefined
-    input = { ...input, filters: requestedFilters }
+    input = {
+      ...input,
+      filters: requestedFilters,
+      involving: liveSearchInvolvingSchema.optional().parse(input.involving),
+    }
     if (
       (!input.query.trim() && !queries?.some((query) => query.query)) ||
       queries?.some((query) => !query.query)
     )
       input = { ...input, filters: withImpliedListingBound(input.filters, new Date()) }
+    annotateSearchDiagnostics(
+      describeSearchRequest({
+        query: input.query,
+        filters: input.filters,
+        nativeQueries: queries,
+        involving: input.involving,
+      })
+    )
     if (
       (!input.query.trim() &&
         !hasDateBounds(input.filters) &&
@@ -536,14 +545,19 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       measureSearchStage('live.policies', () => loadLiveSearchPolicies(input)),
       measureSearchStage('live.accounts', () => listLiveAccounts(input, userId)),
     ])
-    const eligible = allAccounts
+    const reachable = allAccounts
       .filter(
         (account) =>
           (!filters?.source || filters.source === account.provider) &&
           nativesFor(account).length > 0
       )
       .sort(compareAccounts)
-    const nothingSearched = !queries && eligible.length === 0
+    /** A person filter skips the sources that cannot apply it rather than return them unfiltered. */
+    const eligible = reachable.filter(
+      (account) =>
+        !input.involving || filtersByPerson(account.provider, input.involving, account.scopes)
+    )
+    const nothingSearched = !queries && reachable.length === 0
     const selected = eligible.slice(0, MAX_ACCOUNTS)
     const openingAccount = createConcurrencyLimit(ACCOUNT_OPEN_CONCURRENCY)
     annotateSearchDiagnostics({
@@ -621,6 +635,7 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
           policy: session.policy,
           query: input.query,
           native: queryNative,
+          involving: input.involving,
           limit: input.topK,
           scopes: resolved.account.scopes,
         })
@@ -950,22 +965,29 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
         ? [nothingSearchedGuidance(input, filters?.source, allAccounts.length > 0)]
         : []),
       liveSearchGuidance(
-        accounts.filter((account) => account.status !== 'reconnect').map(({ provider }) => provider)
+        accounts
+          .filter((account) => account.status !== 'reconnect')
+          .map(({ provider }) => provider),
+        Boolean(input.involving)
       ),
     ].join('\n')
-    for (const account of eligible.slice(MAX_ACCOUNTS)) {
-      for (const { queryIndex } of nativesFor(account))
-        accounts.push({
-          accountId: account.id,
-          provider: account.provider,
-          displayName: account.displayName,
-          ...(queryIndex === undefined ? {} : { queryIndex }),
-          status: 'unavailable',
-          message: LIVE_OVER_ACCOUNT_LIMIT_MESSAGE,
-        })
-    }
+    const unsearched: [LiveAccount[], string][] = [
+      [eligible.slice(MAX_ACCOUNTS), LIVE_OVER_ACCOUNT_LIMIT_MESSAGE],
+      [reachable.filter((account) => !eligible.includes(account)), LIVE_NO_PERSON_FILTER_MESSAGE],
+    ]
+    for (const [skipped, message] of unsearched)
+      for (const account of skipped)
+        for (const { queryIndex } of nativesFor(account))
+          accounts.push({
+            accountId: account.id,
+            provider: account.provider,
+            displayName: account.displayName,
+            ...(queryIndex === undefined ? {} : { queryIndex }),
+            status: 'unavailable',
+            message,
+          })
     for (const [queryIndex, query] of (queries ?? []).entries()) {
-      if (!eligible.some((account) => targetsAccount(query, account)))
+      if (!reachable.some((account) => targetsAccount(query, account)))
         accounts.push({
           accountId: query.accountId ?? '',
           provider: query.provider,
@@ -1014,14 +1036,12 @@ export const searchLiveKnowledge = instrumentSearchUseCase(
 )
 
 export type LiveReadInput = ResourceOwner & {
+  surface?: SearchKnowledgeInput['surface']
   documentId: string
   filters?: WorkspaceSearchFilters
   limit: number
-  /**
-   * Lengthens the window for a limit above the default, sharing one call's budget across the
-   * documents it reads, as {@link readWindowEnd} sizes it.
-   */
-  scaledWindow?: { documentsInCall: number }
+  /** Lengthens the window past the standard page, as {@link readWindowEnd} sizes it. */
+  scaledWindow?: boolean
   startChunkIndex?: number
   startOffset?: number
   resultSecretRegistry: ResolvedSecretTraceRegistry
@@ -1080,7 +1100,213 @@ function liveReadFailure(error: unknown, provider: string, deadline?: AbortSigna
   return error
 }
 
-export const readLiveDocument = defineAuthorizedKnowledgeUseCase({
+interface AccountReadInput {
+  owner: ResourceOwner
+  userId: string
+  resolved: ResolvedLiveAccount
+  policies: Record<string, unknown>
+  signal: AbortSignal
+  filters?: WorkspaceSearchFilters
+  /** The reference to read within the account's session, or undefined when it holds none. */
+  locate(session: LiveAccountSession): ReturnType<LiveAccountSession['locate']>
+}
+
+/**
+ * Reads one account's document through the boundary every live read crosses: the reference is
+ * verified against the member's access and the source settings before its content is fetched, and
+ * the fetched document against the settings saved now. Undefined when the account holds no
+ * document the reference could name.
+ */
+async function readAccountDocument({
+  owner,
+  userId,
+  resolved,
+  policies,
+  signal,
+  filters,
+  locate,
+}: AccountReadInput) {
+  const pool = createPinnedConnectionPool()
+  let session: LiveAccountSession | undefined
+  try {
+    const opened = await measureSearchStage('live.session', () =>
+      openLiveAccountSession({ owner, userId, resolved, policies, signal, pool })
+    )
+    session = opened
+    const reference = await locate(opened)
+    if (!reference) return undefined
+    if (!(await measureSearchStage('live.verify', () => opened.verify(reference))))
+      throw new OrchestrationError(
+        'not_found',
+        'Document is outside your organization’s search scope'
+      )
+    const document = await measureSearchStage('live.read', () => opened.read(reference, filters))
+    /** Readers degrade section failures to warnings, so the signal decides cancellation. */
+    signal.throwIfAborted()
+    const current = await measureSearchStage('live.verify', () => opened.verifyCurrent(document))
+    /** A verifier may report a check cut short by cancellation as a normal result. */
+    signal.throwIfAborted()
+    if (!current)
+      throw new OrchestrationError(
+        'not_found',
+        'Document is outside your organization’s search scope'
+      )
+    return { reference, document }
+  } finally {
+    try {
+      await session?.close()
+    } finally {
+      pool.destroy()
+    }
+  }
+}
+
+/** Reads the document a live document ID names, from the account the ID names. */
+async function readReferencedDocument(
+  input: LiveReadInput,
+  userId: string,
+  owner: string,
+  signal: AbortSignal
+) {
+  const reference = readLiveReference(input.documentId, owner)
+  if (
+    (input.filters?.source && input.filters.source !== reference.provider) ||
+    (input.filters?.documentIds &&
+      !includesLiveDocument(input.filters.documentIds, input.documentId))
+  )
+    throw new OrchestrationError('not_found', 'Document is outside the selected search filters')
+  annotateSearchDiagnostics({ provider: reference.provider })
+  const read = await withSearchProviderDiagnostics({ provider: reference.provider }, async () => {
+    const [resolved, policies] = await Promise.all([
+      measureSearchStage('live.resolve', () =>
+        waitWithAbort(resolveLiveAccount(input, userId, reference.account, signal), signal)
+      ),
+      measureSearchStage('live.policies', () => loadLiveSearchPolicies(input)),
+    ])
+    if (resolved.account.provider !== reference.provider)
+      throw new OrchestrationError('not_found', 'Document account changed')
+    const read = await readAccountDocument({
+      owner: input,
+      userId,
+      resolved,
+      policies,
+      signal,
+      filters: input.filters,
+      locate: async () => reference,
+    })
+    if (!read) throw new OrchestrationError('not_found', 'Document not found')
+    return { account: resolved.account, document: read.document }
+  }).catch((error: unknown) => {
+    /** Cancellation by the caller passes through unclassified. */
+    throw input.signal?.aborted ? error : liveReadFailure(error, reference.provider, signal)
+  })
+  return { documentId: input.documentId, reference, ...read }
+}
+
+/** Accounts one link read tries, in listing order, until one of them reads the document. */
+const MAX_LINK_ACCOUNTS = 5
+
+/**
+ * Reads the document a pasted link names from the first of the reader's own accounts that holds
+ * it. The link only selects a location: each account resolves it within its own grant, and the
+ * read crosses the same verification as a read by document ID, so a link never reaches a
+ * document the reader's search could not return. The result is named by the document ID a search
+ * of that account mints, so a continuation reads by ID.
+ */
+async function readLinkedDocument(
+  input: LiveReadInput,
+  userId: string,
+  links: DocumentLink[],
+  owner: string,
+  signal: AbortSignal
+) {
+  const providers = new Set(links.map((link) => link.provider))
+  const sourceNames = [...providers].map(liveProviderName).join(' or ')
+  const [accounts, policies] = await Promise.all([
+    measureSearchStage('live.resolve', () =>
+      waitWithAbort(listLiveAccounts(input, userId), signal)
+    ),
+    measureSearchStage('live.policies', () => loadLiveSearchPolicies(input)),
+  ]).catch((error: unknown) => {
+    /** Cancellation by the caller passes through unclassified. */
+    throw input.signal?.aborted ? error : liveReadFailure(error, links[0]?.provider ?? '', signal)
+  })
+  const matching = accounts.filter(
+    (account) =>
+      links.some((link) => link.provider === account.provider) &&
+      (!input.filters?.source || input.filters.source === account.provider)
+  )
+  const candidates = matching.slice(0, MAX_LINK_ACCOUNTS)
+  if (!candidates.length)
+    throw new OrchestrationError(
+      'not_found',
+      `No connected ${sourceNames} account can open this link. Connect one for Search, or search for the document instead.`
+    )
+  let failure: unknown
+  for (const account of candidates) {
+    annotateSearchDiagnostics({ provider: account.provider })
+    try {
+      const read = await withSearchProviderDiagnostics({ provider: account.provider }, async () =>
+        readAccountDocument({
+          owner: input,
+          userId,
+          resolved: await waitWithAbort(
+            resolveListedLiveAccount(input, userId, account, signal),
+            signal
+          ),
+          policies,
+          signal,
+          filters: input.filters,
+          async locate(session) {
+            for (const link of links) {
+              const located = await session.locate(link)
+              if (located) return located
+            }
+            return undefined
+          },
+        })
+      )
+      if (!read) continue
+      /** The reader's own location fields, so the ID matches the one a search of the account mints. */
+      const { id, container, kind } = read.document
+      const reference = {
+        account: account.id,
+        provider: account.provider,
+        ...read.reference,
+        ...(id ? { id } : {}),
+        ...(container ? { container } : {}),
+        ...(kind ? { kind } : {}),
+      }
+      return {
+        documentId: encodeLiveReference(reference, owner),
+        reference,
+        account,
+        document: read.document,
+      }
+    } catch (error) {
+      if (input.signal?.aborted) throw error
+      const classified = liveReadFailure(error, account.provider, signal)
+      /** A specific reason from one account says more than another account not holding it. */
+      if (
+        failure === undefined ||
+        (failure instanceof OrchestrationError && failure.code === 'not_found')
+      )
+        failure = classified
+      if (signal.aborted) break
+    }
+  }
+  throw (
+    failure ??
+    new OrchestrationError(
+      'not_found',
+      matching.length > candidates.length
+        ? `None of the first ${MAX_LINK_ACCOUNTS} of your ${matching.length} connected ${sourceNames} accounts reaches this link. Search for the document instead.`
+        : `This link is not on a site, workspace or host your connected ${sourceNames} account reaches. Search for the document instead.`
+    )
+  )
+}
+
+const liveDocumentRead = defineAuthorizedKnowledgeUseCase({
   operation: knowledgeOperations.readDocument,
   resolveContext: ({ input }: { input: LiveReadInput }) => resolveKnowledgeOwnerContext(input),
   async execute({ principal, input }) {
@@ -1095,70 +1321,20 @@ export const readLiveDocument = defineAuthorizedKnowledgeUseCase({
         'validation',
         'Live documents use chunk index zero; continue using next.startOffset'
       )
-    const reference = readLiveReference(
-      input.documentId,
-      liveReferenceOwner(userId, resourceScopeKey(resourceScopeFromOwner(input)))
-    )
-    if (
-      (input.filters?.source && input.filters.source !== reference.provider) ||
-      (input.filters?.documentIds &&
-        !includesLiveDocument(input.filters.documentIds, input.documentId))
-    )
-      throw new OrchestrationError('not_found', 'Document is outside the selected search filters')
-    /** Cancellation by the caller passes through unclassified. */
-    const readFailure = (error: unknown, deadline?: AbortSignal) =>
-      input.signal?.aborted ? error : liveReadFailure(error, reference.provider, deadline)
+    const owner = liveReferenceOwner(userId, resourceScopeKey(resourceScopeFromOwner(input)))
     const deadline = AbortSignal.timeout(READ_DEADLINE_MS)
     const signal = input.signal ? AbortSignal.any([input.signal, deadline]) : deadline
-    const [resolved, policies] = await Promise.all([
-      waitWithAbort(resolveLiveAccount(input, userId, reference.account, signal), signal),
-      loadLiveSearchPolicies(input),
-    ]).catch((error: unknown) => {
-      throw readFailure(error, deadline)
-    })
-    if (resolved.account.provider !== reference.provider)
-      throw new OrchestrationError('not_found', 'Document account changed')
-    const pool = createPinnedConnectionPool()
-    let document: NativeDocument
-    let session: LiveAccountSession | undefined
-    try {
-      session = await openLiveAccountSession({
-        owner: input,
-        userId,
-        resolved,
-        policies,
-        signal,
-        pool,
-      })
-      if (!(await session.verify(reference)))
-        throw new OrchestrationError(
-          'not_found',
-          'Document is outside your organization’s search scope'
-        )
-      const currentSession = session
-      document = await measureSearchStage('live.read', () =>
-        currentSession.read(reference, input.filters)
+    const links = parseDocumentLinks(input.documentId)
+    if (links && !links.length)
+      throw new OrchestrationError(
+        'validation',
+        `Sim cannot read this link directly. Links to ${LINKABLE_SOURCES} items read; for anything else, search for the document by its title.`
       )
-      /** Readers degrade section failures to warnings, so the signal decides cancellation. */
-      signal.throwIfAborted()
-      const current = await session.verifyCurrent(document)
-      /** A verifier may report a check cut short by cancellation as a normal result. */
-      signal.throwIfAborted()
-      if (!current)
-        throw new OrchestrationError(
-          'not_found',
-          'Document is outside your organization’s search scope'
-        )
-    } catch (error) {
-      throw readFailure(error, deadline)
-    } finally {
-      try {
-        await session?.close()
-      } finally {
-        pool.destroy()
-      }
-    }
-    if (!matchesLiveFilters(document, input.documentId, reference.provider, input.filters))
+    annotateSearchDiagnostics({ fromLink: Boolean(links) })
+    const { documentId, reference, account, document } = links
+      ? await readLinkedDocument(input, userId, links, owner, signal)
+      : await readReferencedDocument(input, userId, owner, signal)
+    if (!matchesLiveFilters(document, documentId, reference.provider, input.filters))
       throw new OrchestrationError('not_found', 'Document is outside the selected search filters')
     const content = safeContent(document.content, input.resultSecretRegistry)
     const start = input.startOffset ?? 0
@@ -1167,11 +1343,17 @@ export const readLiveDocument = defineAuthorizedKnowledgeUseCase({
         'validation',
         'This document changed. Read again from the beginning'
       )
-    const end = readWindowEnd(content, start, input)
+    const end = readWindowEnd(content, start, input.scaledWindow)
+    annotateSearchDiagnostics({
+      documentKind: documentKindLabel(document.kind ?? reference.kind),
+      contentCharacters: content.length,
+      returnedCharacters: end - start,
+      hasMore: end < content.length,
+    })
     return {
-      documentId: input.documentId,
+      documentId,
       knowledgeBaseId: '',
-      knowledgeBaseName: resolved.account.displayName,
+      knowledgeBaseName: account.displayName,
       documentName: safeContent(document.title, input.resultSecretRegistry),
       sourceUrl: isKnowledgeSourceUrl(document.url) ? document.url : null,
       connectorType: reference.provider,
@@ -1197,6 +1379,8 @@ export const readLiveDocument = defineAuthorizedKnowledgeUseCase({
     }
   },
 })
+
+export const readLiveDocument = instrumentReadUseCase(liveDocumentRead)
 
 /** Metadata only; the provider's token is still reauthorized at search/read time. */
 export const listLiveSearchAccounts = defineAuthorizedKnowledgeUseCase({

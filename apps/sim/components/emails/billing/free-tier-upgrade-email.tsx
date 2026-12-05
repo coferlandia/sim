@@ -2,8 +2,8 @@ import { Text } from '@react-email/components'
 import { baseStyles } from '@/components/emails/_styles'
 import { ProFeaturesBox } from '@/components/emails/billing/pro-features-box'
 import { EmailButton, EmailLayout, EmailStrong } from '@/components/emails/components'
+import { PRO_TRIAL_DAYS } from '@/lib/billing/constants'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
-import { getBrandConfig } from '@/ee/whitelabeling'
 
 interface FreeTierUpgradeEmailProps {
   userName?: string
@@ -20,9 +20,7 @@ export function FreeTierUpgradeEmail({
   limit,
   upgradeLink,
 }: FreeTierUpgradeEmailProps) {
-  const brand = getBrandConfig()
-
-  const previewText = `${brand.name}: You've used ${percentUsed}% of your free credits`
+  const previewText = `Sim: You've used ${percentUsed}% of your free credits`
 
   return (
     <EmailLayout preview={previewText} showUnsubscribe={true}>
@@ -35,6 +33,10 @@ export function FreeTierUpgradeEmail({
       </Text>
 
       <ProFeaturesBox />
+
+      <Text style={baseStyles.paragraph}>
+        Eligible new Pro subscribers start with a {PRO_TRIAL_DAYS}-day free trial.
+      </Text>
 
       <EmailButton href={upgradeLink}>Upgrade to Pro</EmailButton>
 
