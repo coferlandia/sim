@@ -696,6 +696,7 @@ jobs:
     name: landing-seo-live
     needs: [promote, trigger-promote]
     if: >-
+      github.repository == 'simstudioai/sim' &&
       !cancelled() &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
