@@ -32,6 +32,9 @@ type EligibilityOptions = {
   repository?: string
   inputs?: Record<string, unknown>
   results?: Record<string, string>
+  outputs?: Record<string, Record<string, string>>
+  cancelled?: boolean
+  success?: boolean
 }
 
 /** Evaluate the checked-in job condition for concrete GitHub job outcomes and repositories. */
@@ -44,6 +47,9 @@ function eligible(
     repository = 'simstudioai/sim',
     inputs = {},
     results = {},
+    outputs = {},
+    cancelled = false,
+    success,
   }: EligibilityOptions = {}
 ) {
   const body = workflow.split(`\n  ${job}:\n`)[1]?.split(/^ {2}[\w-]+:/m)[0]
@@ -76,10 +82,30 @@ function eligible(
   const needs = Object.fromEntries(
     Object.entries(defaultNeeds).map(([name, value]) => [
       name,
-      { ...value, result: results[name] ?? value.result },
+      {
+        ...value,
+        result: results[name] ?? value.result,
+        outputs: { ...value.outputs, ...(outputs[name] ?? {}) },
+      },
     ])
   )
+  for (const [name, result] of Object.entries(results)) {
+    if (!needs[name]) needs[name] = { result, outputs: outputs[name] ?? {} }
+  }
 
+  const inlineNeeds = body.match(/^ {4}needs:\s*\[([^\]]+)\]/m)?.[1]
+  const scalarNeed = body.match(/^ {4}needs:\s*([\w-]+)\s*$/m)?.[1]
+  const requiredNeeds =
+    inlineNeeds
+      ?.split(',')
+      .map((name) => name.trim())
+      .filter(Boolean) ?? (scalarNeed ? [scalarNeed] : [])
+  const implicitSuccess = requiredNeeds.every((name) => (needs[name]?.result ?? 'success') === 'success')
+  if (!/\b(?:always|cancelled|failure|success)\s*\(/.test(expression)) {
+    expression = `success() && (${expression})`
+  }
+
+  const effectiveSuccess = success ?? implicitSuccess
   return runInNewContext(expression.replace(/needs\.([\w-]+)/g, 'needs["$1"]'), {
     github: {
       event_name: eventName,
@@ -88,8 +114,9 @@ function eligible(
     },
     inputs,
     needs,
-    cancelled: () => false,
-    success: () => true,
+    cancelled: () => cancelled,
+    success: () => effectiveSuccess,
+    failure: () => !cancelled && !effectiveSuccess,
     always: () => true,
   })
 }
@@ -161,6 +188,39 @@ describe('fork publication and deployment isolation', () => {
       expect(eligible(ci, job, { branch, repository: canonical })).toBe(true)
     }
   )
+
+  it('models implicit success and configurable dependency outputs', () => {
+    expect(
+      eligible(ci, 'prerelease-build', {
+        repository: canonical,
+        results: { 'prerelease-create': 'failure' },
+      })
+    ).toBe(false)
+    expect(
+      eligible(ci, 'prerelease-build', {
+        repository: canonical,
+        results: { 'prerelease-create': 'success', 'desktop-signing': 'success' },
+      })
+    ).toBe(true)
+    expect(
+      eligible(ci, 'desktop-signing', {
+        repository: canonical,
+        outputs: {
+          version: { is_release: 'false' },
+          'desktop-changes': { changed: 'false' },
+        },
+      })
+    ).toBe(false)
+    expect(
+      eligible(ci, 'desktop-signing', {
+        repository: canonical,
+        outputs: {
+          version: { is_release: 'false' },
+          'desktop-changes': { changed: 'true' },
+        },
+      })
+    ).toBe(true)
+  })
 
   it('keeps unsigned desktop builds available in a fork but blocks signing and publication', () => {
     expect(eligible(desktopRelease, 'build', { repository: fork, inputs: { sign: false } })).toBe(
