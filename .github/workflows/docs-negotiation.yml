@@ -75,7 +75,7 @@ concurrency:
 
 jobs:
   benchmark:
-    if: github.event_name == 'workflow_dispatch' && inputs.benchmark
+    if: github.event_name == 'workflow_dispatch' && inputs.benchmark && (github.repository == 'simstudioai/sim' || !inputs.benchmark_production)
     name: docs benchmark (${{ matrix.target }})
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-8vcpu-ubuntu-2404' || 'linux-x64-8-core' }}
     timeout-minutes: 150
