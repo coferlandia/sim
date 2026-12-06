@@ -472,14 +472,14 @@ export const simProfile: CompetitorProfile = {
       },
       humanInTheLoop: {
         value:
-          'Yes: dedicated approval block that pauses a run and waits for a human-submitted "Resume Form," with durable pause/resume via persisted execution snapshots and notification hooks (e.g. Slack, email) carrying the resume link',
+          'Yes: dedicated approval block that pauses a run and waits for a human-submitted "Resume Form," with durable pause/resume via persisted execution snapshots. Reviewers can be notified through Slack, Gmail, Microsoft Teams, Twilio SMS, or a webhook carrying the approval link, and approve in the Sim approval portal or through the resume API, after which the run continues',
         shortValue: 'Approval block with durable pause/resume and notifications',
         confidence: 'verified',
         sources: [
           {
             url: 'https://docs.sim.ai/workflows/blocks/human-in-the-loop',
             label: 'Sim Docs: Human in the Loop Block',
-            asOf: '2026-07-02',
+            asOf: '2026-11-16',
           },
           {
             url: 'https://github.com/simstudioai/sim/blob/main/apps/sim/executor/execution/snapshot.ts',
@@ -845,8 +845,8 @@ export const simProfile: CompetitorProfile = {
     },
     security: {
       soc2: {
-        value: 'Yes: SOC2 compliant',
-        shortValue: 'SOC2 compliant',
+        value: 'Yes: SOC 2 Type II audit completed, covering the Security criterion',
+        shortValue: 'SOC 2 Type II audited (Security)',
         confidence: 'verified',
         sources: [
           {
@@ -924,10 +924,10 @@ export const simProfile: CompetitorProfile = {
         ],
       },
       additionalCompliance: {
-        value: 'SOC2',
+        value: 'SOC 2 Type II (Security criterion); ISO 27001 certification in progress',
         detail:
-          'Self-hosting is the primary lever Sim offers for data-residency-sensitive compliance needs beyond SOC2, rather than additional certifications.',
-        shortValue: 'SOC2',
+          'Self-hosting is the primary lever Sim offers for data-residency-sensitive compliance needs beyond SOC 2, rather than additional certifications.',
+        shortValue: 'SOC 2 Type II; ISO 27001 in progress',
         confidence: 'estimated',
         sources: [
           {
@@ -974,19 +974,6 @@ export const simProfile: CompetitorProfile = {
           {
             url: 'https://github.com/simstudioai/sim/blob/main/apps/sim/lib/permission-groups/fields.ts',
             label: 'Sim codebase: PermissionGroupConfig (allowedIntegrations)',
-            asOf: '2026-07-02',
-          },
-        ],
-      },
-      whiteLabeling: {
-        value:
-          'Yes: Enterprise orgs can replace the logo, wordmark, brand name, and primary/accent theme colors across the workspace UI with their own',
-        shortValue: 'Custom logo, name, and theme colors (Enterprise)',
-        confidence: 'verified',
-        sources: [
-          {
-            url: 'https://docs.sim.ai/platform/enterprise/whitelabeling',
-            label: 'Sim Docs: Whitelabeling',
             asOf: '2026-07-02',
           },
         ],

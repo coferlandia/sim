@@ -43,6 +43,7 @@ concurrency:
 jobs:
   gc:
     name: gc
+    if: github.repository == 'simstudioai/sim'
     # GitHub-hosted on purpose, not a Blacksmith runner: the CLI is a pure API
     # client, and collection has to keep working during a Blacksmith outage or a
     # CI_PROVIDER break-glass switch — exactly when disks sit idle and still bill.

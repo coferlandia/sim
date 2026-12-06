@@ -22,7 +22,11 @@ import { assertValidMcpServerToolBindings, MCP_SERVER_ADVANCED_TOOL_TYPE } from 
 import { resolveMcpToolBinding } from '@/lib/mcp/tool-binding'
 import type { McpToolSchema } from '@/lib/mcp/types'
 import { createMcpToolId } from '@/lib/mcp/utils'
-import { type AgentTurnSession, openAgentTurnSession } from '@/lib/memory/agent-turn-session'
+import {
+  type AgentTurnSession,
+  findStoredAgentConversation,
+  openAgentTurnSession,
+} from '@/lib/memory/agent-turn-session'
 import { MEMORY } from '@/lib/memory/constants'
 import { createAgentMemoryRetrievalTool } from '@/lib/memory/retrieval-tool'
 import {
@@ -63,8 +67,13 @@ import {
   validateBlockType,
   validateModelProvider,
 } from '@/ee/access-control/utils/permission-check'
-import { AGENT, BlockType, DEFAULTS, stripCustomToolPrefix } from '@/executor/constants'
-import { isRetryableBlockError } from '@/executor/execution/block-retry'
+import {
+  AGENT,
+  BlockType,
+  DEFAULTS,
+  isCustomTool,
+  stripCustomToolPrefix,
+} from '@/executor/constants'
 import {
   getMemoryMessageAppendKey,
   getMemoryMessageTurnId,
@@ -87,6 +96,7 @@ import { parseResponseFormat } from '@/executor/handlers/shared/response-format'
 import type {
   BlockHandler,
   BlockNodeMetadata,
+  BlockRetryAttempt,
   ExecutionContext,
   StreamingExecution,
   UserFile,
@@ -95,14 +105,14 @@ import { collectBlockData } from '@/executor/utils/block-data'
 import { stringifyJSON } from '@/executor/utils/json'
 import {
   BLOCK_MODEL_CREDENTIAL_FIELDS,
-  resolveBlockModelCredentials,
+  type BlockModelCredentials,
 } from '@/executor/utils/model-credentials'
 import {
-  assertFallbackFamilyCredentials,
+  areFallbacksHeld,
   getModelFallbacks,
   PROVIDER_FAMILY_CREDENTIAL_FIELDS,
-  recordModelFallbacks,
   resolveFallbackApiKey,
+  walkModelCandidates,
 } from '@/executor/utils/model-fallbacks'
 import { projectResolvedSecretDiagnosticContent } from '@/executor/utils/resolved-secret-content-projection'
 import { prepareResolvedSecretProjectedInputs } from '@/executor/utils/resolved-secret-input-projection'
@@ -136,7 +146,7 @@ import {
   registerProviderToolModelInputRegistry,
 } from '@/providers/tool-input-provenance'
 import type { ProviderToolConfig } from '@/providers/types'
-import { getProviderFromModel, isDeepResearchModel, transformBlockTool } from '@/providers/utils'
+import { getProviderFromModel, transformBlockTool } from '@/providers/utils'
 import type { SerializedBlock } from '@/serializer/types'
 import { buildJsonSchemaParamShapes, decodeToolParams } from '@/tools/param-shape'
 import { filterSchemaForLLM, type ToolSchema, ToolSchemaEnrichmentError } from '@/tools/params'
@@ -168,7 +178,6 @@ const AGENT_RAW_PROVIDER_ERROR_INPUT_PATHS: readonly ResolvedSecretInputPath[] =
   ['verbosity'],
   ['thinkingLevel'],
   ['promptCaching'],
-  ['previousInteractionId'],
   ['fallbackModels'],
 ]
 
@@ -176,6 +185,18 @@ interface IndexedToolInput {
   tool: ToolInput
   toolIndex: number
 }
+
+/**
+ * Whether this Agent writes its turn to memory. Under a run's side-effect policy (a dry run, or a
+ * workflow test) it writes nothing, so a conversation is left as the run found it, but it reads
+ * the conversation as a live run would: its history, and the memory retrieval tool.
+ */
+function persistsMemory(ctx: ExecutionContext, inputs: AgentInputs): boolean {
+  return Boolean(inputs.memoryType && inputs.memoryType !== 'none' && !ctx.sideEffects)
+}
+
+/** A stored conversation an Agent reads without opening a turn in it. */
+type StoredAgentConversation = Awaited<ReturnType<typeof findStoredAgentConversation>>
 
 /**
  * Removes the sim-auto identity preamble from the system messages built for a
@@ -195,21 +216,11 @@ function stripAutoPreamble(messages: Message[] | undefined): Message[] | undefin
   })
 }
 
-/** One model in the order the block tries them; the primary carries the block's own key. */
-interface ModelCandidate extends FallbackModelCandidate {
-  isPrimary: boolean
-  /**
-   * What the trace calls this model when it fails. A routed sim-auto primary
-   * shows as the auto identity, since naming the pool model is the leak that
-   * `applyAutoModelLabel` exists to close.
-   */
-  traceName?: string
-}
-
 interface ExecuteAcrossModelsConfig {
-  candidates: ModelCandidate[]
+  primary: { model: string; traceName?: string }
+  fallbacks: FallbackModelCandidate[]
+  retry: BlockRetryAttempt | undefined
   retryPrimaryOnStreamStart: boolean
-  primaryModel: string
   /**
    * The model the builder configured, which is what the editor showed the
    * per-row tuning fields against. Under sim-auto that is the auto id, not the
@@ -235,6 +246,8 @@ interface ExecuteAcrossModelsConfig {
   resultRegistry: ResolvedSecretTraceRegistry | undefined
   providerErrorRegistry: ResolvedSecretTraceRegistry | undefined
   agentConversation?: AgentTurnSession
+  /** The stored conversation a run that writes no memory reads ({@link findStoredAgentConversation}). */
+  storedConversation?: StoredAgentConversation
 }
 
 interface FormattedAgentTools {
@@ -523,19 +536,27 @@ export class AgentBlockHandler implements BlockHandler {
       }
 
       const streamingConfig = this.getStreamingConfig(ctx, block)
+      const writesMemory = persistsMemory(ctx, filteredInputs)
       const agentConversation =
-        filteredInputs.memoryType &&
-        filteredInputs.memoryType !== 'none' &&
+        writesMemory &&
         filteredInputs.conversationId &&
         nodeMetadata &&
-        nodeMetadata.executionOrder !== undefined &&
-        !modelInputs.previousInteractionId &&
-        !isDeepResearchModel(model)
+        nodeMetadata.executionOrder !== undefined
           ? await openAgentTurnSession({
               ctx,
               blockId: block.id,
               nodeId: nodeMetadata.nodeId,
               executionOrder: nodeMetadata.executionOrder,
+              conversationId: filteredInputs.conversationId,
+            })
+          : undefined
+      const storedConversation =
+        !writesMemory &&
+        filteredInputs.memoryType &&
+        filteredInputs.memoryType !== 'none' &&
+        filteredInputs.conversationId
+          ? await findStoredAgentConversation({
+              ctx,
               conversationId: filteredInputs.conversationId,
             })
           : undefined
@@ -545,7 +566,9 @@ export class AgentBlockHandler implements BlockHandler {
         modelInputs,
         skillMetadata,
         fileProjection,
-        agentConversation
+        writesMemory,
+        agentConversation,
+        storedConversation
       )
       /**
        * The primary hydrates before the registries settle and fork, as it always
@@ -588,10 +611,6 @@ export class AgentBlockHandler implements BlockHandler {
        * Retry on fail retries the selected model; the fallbacks join only on the
        * try after which the executor promises no other. Until then a failure of
        * the primary is left to escape, so the executor's policy can replay it.
-       *
-       * A follow-up turn of a deep-research interaction lives on the primary's
-       * provider; another model has none of that conversation, so a green answer
-       * from it would be built on a fresh context. Such a request never falls back.
        */
       const configuredFallbacks = getModelFallbacks(
         ctx,
@@ -603,42 +622,23 @@ export class AgentBlockHandler implements BlockHandler {
         throw new NonRetryableExecutionError('Evaluation models cannot serve as chat fallbacks')
       }
       const retry = nodeMetadata?.retry
-      const fallbacksHeld = retry !== undefined && !retry.isFinalTry
-      const fallbackCandidates =
-        modelInputs.previousInteractionId || fallbacksHeld
-          ? []
-          : configuredFallbacks.filter(
-              (candidate) => candidate.model.toLowerCase() !== model.toLowerCase()
-            )
-      if (configuredFallbacks.length > 0 && modelInputs.previousInteractionId) {
-        logger.info('Fallback models skipped for a deep-research follow-up turn', {
-          blockId: block.id,
-        })
-      } else if (configuredFallbacks.length > 0 && fallbacksHeld) {
+      const fallbacksHeld = areFallbacksHeld(retry)
+      if (configuredFallbacks.length > 0 && fallbacksHeld) {
         logger.info('Fallback models held for the final try', {
           blockId: block.id,
-          attempt: retry.attempt,
-          maxTries: retry.maxTries,
+          attempt: retry?.attempt,
+          maxTries: retry?.maxTries,
         })
       }
-      const candidates: ModelCandidate[] = [
-        {
-          model,
-          apiKey: modelInputs.apiKey,
-          isPrimary: true,
-          ...(autoRouting ? { traceName: SIM_AUTO_MODEL_ID } : {}),
-        },
-        ...fallbackCandidates.map((candidate) => ({ ...candidate, isPrimary: false })),
-      ]
       const {
         result,
         servedModel,
         resultRegistry: servedRegistry,
       } = await this.executeAcrossModels(ctx, block, {
-        candidates,
-        retryPrimaryOnStreamStart:
-          fallbacksHeld && configuredFallbacks.length > 0 && !modelInputs.previousInteractionId,
-        primaryModel: model,
+        primary: { model, ...(autoRouting ? { traceName: SIM_AUTO_MODEL_ID } : {}) },
+        fallbacks: configuredFallbacks,
+        retry,
+        retryPrimaryOnStreamStart: fallbacksHeld && configuredFallbacks.length > 0,
         configuredModel: autoRouting ? SIM_AUTO_MODEL_ID : model,
         primaryProviderId: providerId,
         messages: messagesWithInputFiles,
@@ -653,6 +653,7 @@ export class AgentBlockHandler implements BlockHandler {
         resultRegistry,
         providerErrorRegistry,
         agentConversation,
+        storedConversation,
       })
       if (servedRegistry) ctx.resolvedSecretTraceRegistry = servedRegistry
 
@@ -671,7 +672,7 @@ export class AgentBlockHandler implements BlockHandler {
       if (this.isStreamingExecution(result)) {
         const streamingResult = result as StreamingExecution
         streamingResult.diagnosticResolvedSecretTraceRegistry = providerErrorRegistry
-        if (filteredInputs.memoryType && filteredInputs.memoryType !== 'none') {
+        if (writesMemory) {
           return this.wrapStreamForMemoryPersistence(
             ctx,
             filteredInputs,
@@ -683,7 +684,7 @@ export class AgentBlockHandler implements BlockHandler {
         return streamingResult
       }
 
-      if (filteredInputs.memoryType && filteredInputs.memoryType !== 'none') {
+      if (writesMemory) {
         await this.persistResponseToMemory(
           ctx,
           filteredInputs,
@@ -1472,7 +1473,10 @@ export class AgentBlockHandler implements BlockHandler {
     modelInputs: AgentInputs,
     skillMetadata: Array<{ name: string; description: string }>,
     fileProjection: ReturnType<AgentBlockHandler['projectFileNamesForModel']>,
-    agentConversation?: AgentTurnSession
+    /** Whether this turn is written to memory ({@link persistsMemory}). */
+    writesMemory: boolean,
+    agentConversation?: AgentTurnSession,
+    storedConversation?: StoredAgentConversation
   ): Promise<Message[] | undefined> {
     const messages: Message[] = []
     const memoryEnabled = inputs.memoryType && inputs.memoryType !== 'none'
@@ -1494,9 +1498,9 @@ export class AgentBlockHandler implements BlockHandler {
         inputs,
         fileProjection.projectedNameByFile,
         {
-          richHistory: Boolean(agentConversation),
+          richHistory: Boolean(agentConversation ?? storedConversation),
           excludeTurnId: agentConversation?.turnId,
-          memoryId: agentConversation?.memoryId,
+          memoryId: agentConversation?.memoryId ?? storedConversation?.memoryId,
         }
       )
       const hasExisting = memoryMessages.length > 0
@@ -1630,6 +1634,7 @@ export class AgentBlockHandler implements BlockHandler {
       fileProjection.projectedNameByFile,
       fileProjection.directNameInputPaths
     )
+    if (!writesMemory) return messagesWithFiles
 
     /** Persist the complete turn before provider hydration adds bytes or transient handles. */
     const lastUserMessage = messages
@@ -2586,41 +2591,21 @@ export class AgentBlockHandler implements BlockHandler {
   }
 
   /**
-   * Runs the provider request against each candidate in order until one answers.
+   * Runs the Agent's provider request over `walkModelCandidates`, which owns the
+   * candidate order, the retry hold, skips, stops, saved credentials, and the
+   * block-log record. What is left here is Agent-only:
    *
-   * Which model serves the request is decided here, inside one handler
-   * invocation. How many invocations the block gets is the executor's retry
-   * policy, and the caller keeps the fallbacks out of the candidate list until
-   * the final try, so with retry on the block runs the primary alone on every
-   * earlier try and walks the whole chain once.
-   *
-   * Falling through is deliberately as indiscriminate as block retry
-   * (`isRetryableBlockError`): a provider error carries no status, so an
-   * overloaded upstream cannot be told from any other failure, and a builder who
-   * lists fallbacks wants the block to answer. Only a stop and an explicitly
-   * non-retryable failure end the chain early. The abort signal is checked
-   * before the error itself because `handleExecutionError` rewrites a timeout
-   * into a plain `Error` without a cause, which the predicate would then treat
-   * as replayable.
-   *
-   * Messages are built once by the caller, since building them appends to
-   * memory. Hydration runs per provider, because attachment support and the
-   * inline budget differ, and is cached so two candidates on one provider do
-   * not download the same files twice. A fallback whose provider is
-   * blacklisted, not permitted, or cannot take the attachments is skipped
-   * rather than counted as a failed try.
-   *
-   * A streaming candidate is accepted only once its first chunk has arrived
-   * (`primeStreamingExecution`), so a startup failure inside the stream still
-   * falls through; that wait is skipped when no candidate follows, which keeps
-   * blocks without fallbacks on today's path.
-   *
-   * When every candidate fails, the last attempted candidate's error is thrown
-   * exactly as it escaped `executeProviderRequest`, with the registries that
-   * call installed for its projection, so error ports and the block-level
-   * error handling see the shapes they see today. The models that failed are
-   * written to the block log on every exit, cleared as well as set, because
-   * block retry reuses one log entry across tries.
+   * - Hydration runs per provider, because attachment support and the inline
+   *   budget differ, and is cached per provider. A fallback whose provider cannot
+   *   take the attachments is skipped in `prepare`, not counted as a failed try.
+   * - A streaming candidate is accepted only once its first chunk has arrived
+   *   (`primeStreamingExecution`), so a startup failure inside the stream still
+   *   falls through; the wait is skipped when no candidate follows.
+   * - `executeProviderRequest` installs a failed attempt's registries, the only
+   *   ones that know secrets a tool call activated. They stay on `ctx` until
+   *   another candidate actually runs, from the settled inputs again, so the
+   *   fallback warn, the rethrown error, and the block-log record project
+   *   against the last failed attempt.
    */
   private async executeAcrossModels(
     ctx: ExecutionContext,
@@ -2633,128 +2618,99 @@ export class AgentBlockHandler implements BlockHandler {
   }> {
     const { hydratedByProvider } = config
     let resultRegistry = config.resultRegistry
-    const failedModels: string[] = []
-    let lastError: unknown
-    let lastErrorRegistries:
-      | {
-          error: ResolvedSecretTraceRegistry | undefined
-          resolved: ResolvedSecretTraceRegistry | undefined
-        }
-      | undefined
+    /** The settled inputs, for skips and hydration, leaving the failed attempt's registries on `ctx`. */
+    const settledCtx = (): ExecutionContext => ({
+      ...ctx,
+      resolvedSecretTraceRegistry: config.settledInputRegistry,
+      errorResolvedSecretTraceRegistry: config.providerErrorRegistry,
+    })
 
-    for (let index = 0; index < config.candidates.length; index++) {
-      const candidate = config.candidates[index]
-      const hasNext = index < config.candidates.length - 1
-
-      /** A run stopped while a candidate was being skipped must not start another. */
-      if (!candidate.isPrimary && ctx.abortSignal?.aborted) break
-
-      let candidateProviderId: string
-      if (candidate.isPrimary) {
-        candidateProviderId = config.primaryProviderId
-      } else {
-        try {
-          candidateProviderId = getProviderFromModel(candidate.model)
-          await validateModelProvider(ctx.userId, ctx.workspaceId, candidate.model, ctx)
-          assertFallbackFamilyCredentials(candidateProviderId, config.primaryProviderId)
-        } catch (error) {
-          this.warnFallbackSkipped(ctx, block, candidate.model, 'unusable', error)
-          continue
-        }
-      }
-
-      let messages: Message[] | undefined
-      if (hydratedByProvider.has(candidateProviderId)) {
-        messages = hydratedByProvider.get(candidateProviderId)
-      } else {
-        try {
-          messages = await this.hydrateMessageFilesForProvider(
-            ctx,
+    return walkModelCandidates({
+      ctx,
+      block,
+      primary: config.primary,
+      primaryProviderId: config.primaryProviderId,
+      fallbacks: config.fallbacks,
+      retry: config.retry,
+      credentials: { inputs: config.modelInputs, callerLabel: 'vertex-agent' },
+      prepare: async (_candidate, { providerId }) => {
+        if (hydratedByProvider.has(providerId)) return
+        hydratedByProvider.set(
+          providerId,
+          await this.hydrateMessageFilesForProvider(
+            settledCtx(),
             config.messages,
-            candidateProviderId,
+            providerId,
             config.fileProjection.projectedNameByFile,
             config.fileProjection.modelBoundInputPaths
           )
-        } catch (error) {
-          if (candidate.isPrimary) throw error
-          this.warnFallbackSkipped(
-            ctx,
-            block,
-            candidate.model,
-            'cannot take the attached files',
-            error
-          )
-          continue
-        }
-        hydratedByProvider.set(candidateProviderId, messages)
+        )
         /** Hydration imported this provider's file provenance; the result fork must carry it. */
         resultRegistry = config.settledInputRegistry?.forkForInputPaths([])
-      }
+      },
+      attempt: async (
+        candidate,
+        { isPrimary, hasNext, providerId, sameProvider, credentials: savedCredentials }
+      ) => {
+        if (!isPrimary) {
+          ctx.errorResolvedSecretTraceRegistry = config.providerErrorRegistry
+          ctx.resolvedSecretTraceRegistry = config.settledInputRegistry
+        }
+        const messages = hydratedByProvider.get(providerId)
 
-      /**
-       * A fallback's own key applies only while its key field is visible. On the
-       * primary's provider it reuses the block's key; otherwise the provider layer resolves BYOK or
-       * the platform key, or reports that a key is required, which counts as
-       * this candidate failing. A previous interaction id belongs to the primary's
-       * provider alone. Tuning is re-resolved against the fallback's own
-       * capabilities so the request is one its provider accepts.
-       */
-      let inputs: AgentInputs = config.modelInputs
-      if (!candidate.isPrimary) {
-        const { adjustments, ...tuning } = resolveFallbackTuning(
-          candidate,
-          config.configuredModel,
-          config.modelInputs
-        )
-        const sameProvider = candidateProviderId === config.primaryProviderId
-        inputs = {
-          ...(sameProvider
-            ? config.modelInputs
-            : omit(config.modelInputs, [
-                ...PROVIDER_FAMILY_CREDENTIAL_FIELDS,
-                ...BLOCK_MODEL_CREDENTIAL_FIELDS,
-              ])),
-          apiKey: resolveFallbackApiKey({
+        let inputs: AgentInputs = config.modelInputs
+        if (!isPrimary) {
+          const { adjustments, ...tuning } = resolveFallbackTuning(
             candidate,
-            configuredModel: config.configuredModel,
-            sameProvider,
-            primaryApiKey: config.modelInputs.apiKey,
-            blockId: block.id,
-            logger,
-          }),
-          previousInteractionId: undefined,
-          ...(config.fallbackSystemPrompt !== undefined
-            ? { systemPrompt: config.fallbackSystemPrompt }
-            : {}),
-          ...tuning,
-        }
-        if (adjustments.length > 0) {
-          logger.info(
-            'Fallback model tuning adjusted',
-            projectAgentDiagnosticMetadata(
-              ctx,
-              { blockId: block.id, model: candidate.model, adjustments },
-              { blockId: block.id, adjustmentCount: adjustments.length }
-            )
+            config.configuredModel,
+            config.modelInputs
           )
+          inputs = {
+            ...(sameProvider
+              ? config.modelInputs
+              : omit(config.modelInputs, [
+                  ...PROVIDER_FAMILY_CREDENTIAL_FIELDS,
+                  ...BLOCK_MODEL_CREDENTIAL_FIELDS,
+                ])),
+            apiKey: resolveFallbackApiKey({
+              candidate,
+              configuredModel: config.configuredModel,
+              sameProvider,
+              primaryApiKey: config.modelInputs.apiKey,
+              blockId: block.id,
+              logger,
+            }),
+            ...(config.fallbackSystemPrompt !== undefined
+              ? { systemPrompt: config.fallbackSystemPrompt }
+              : {}),
+            ...tuning,
+          }
+          if (adjustments.length > 0) {
+            logger.info(
+              'Fallback model tuning adjusted',
+              projectAgentDiagnosticMetadata(
+                ctx,
+                { blockId: block.id, model: candidate.model, adjustments },
+                { blockId: block.id, adjustmentCount: adjustments.length }
+              )
+            )
+          }
         }
-      }
 
-      const providerRequest = this.buildProviderRequest({
-        ctx,
-        providerId: candidateProviderId,
-        model: candidate.model,
-        messages:
-          !candidate.isPrimary && config.fallbackSystemPrompt !== undefined
-            ? stripAutoPreamble(messages)
-            : messages,
-        inputs,
-        formattedTools: config.formattedTools,
-        responseFormat: config.responseFormat,
-        streaming: config.streaming,
-      })
+        const providerRequest = this.buildProviderRequest({
+          ctx,
+          providerId,
+          model: candidate.model,
+          messages:
+            !isPrimary && config.fallbackSystemPrompt !== undefined
+              ? stripAutoPreamble(messages)
+              : messages,
+          inputs,
+          formattedTools: config.formattedTools,
+          responseFormat: config.responseFormat,
+          streaming: config.streaming,
+        })
 
-      try {
         let result = await this.executeProviderRequest(
           ctx,
           providerRequest,
@@ -2762,32 +2718,28 @@ export class AgentBlockHandler implements BlockHandler {
           config.responseFormat,
           resultRegistry,
           config.providerErrorRegistry,
-          config.agentConversation
+          savedCredentials?.(),
+          config.agentConversation,
+          config.storedConversation
         )
         if ((hasNext || config.retryPrimaryOnStreamStart) && this.isStreamingExecution(result)) {
           result = await this.primeStreamingExecution(result as StreamingExecution)
         }
-        recordModelFallbacks(ctx, block, failedModels)
         return {
           result,
           servedModel: config.agentConversation?.getFinalResponse()?.model ?? candidate.model,
           resultRegistry,
         }
-      } catch (error) {
-        lastError = error
-        failedModels.push(candidate.traceName ?? candidate.model)
-        if (!hasNext || ctx.abortSignal?.aborted || !isRetryableBlockError(error)) {
-          recordModelFallbacks(ctx, block, failedModels.slice(0, -1))
-          throw error
-        }
-
-        /**
-         * `executeProviderRequest` installed the failed attempt's error
-         * registry, which is the only one that knows secrets a tool call
-         * activated; the warn is projected against it before the next candidate
-         * starts from the settled inputs again. The pair is kept so a rethrow
-         * after every remaining candidate was skipped projects the same way.
-         */
+      },
+      onSkip: (model, error, stage) =>
+        this.warnFallbackSkipped(
+          settledCtx(),
+          block,
+          model,
+          stage === 'prepare' ? 'cannot take the attached files' : 'unusable',
+          error
+        ),
+      onFallback: ({ error, failedModel, nextModel, position }) => {
         const errorRegistry = ctx.errorResolvedSecretTraceRegistry
         const diagnosticCtx = errorRegistry
           ? { ...ctx, resolvedSecretTraceRegistry: errorRegistry }
@@ -2798,27 +2750,16 @@ export class AgentBlockHandler implements BlockHandler {
             diagnosticCtx,
             {
               blockId: block.id,
-              failedModel: candidate.model,
-              nextModel: config.candidates[index + 1].model,
-              candidate: index + 1,
+              failedModel,
+              nextModel,
+              candidate: position,
               error: getErrorMessage(error),
             },
-            { blockId: block.id, candidate: index + 1 }
+            { blockId: block.id, candidate: position }
           )
         )
-        lastErrorRegistries = { error: errorRegistry, resolved: ctx.resolvedSecretTraceRegistry }
-        ctx.errorResolvedSecretTraceRegistry = config.providerErrorRegistry
-        ctx.resolvedSecretTraceRegistry = config.settledInputRegistry
-      }
-    }
-
-    /** Reached only when every candidate after the last failure was skipped. */
-    if (lastErrorRegistries) {
-      ctx.errorResolvedSecretTraceRegistry = lastErrorRegistries.error
-      ctx.resolvedSecretTraceRegistry = lastErrorRegistries.resolved
-    }
-    recordModelFallbacks(ctx, block, failedModels.slice(0, -1))
-    throw lastError
+      },
+    })
   }
 
   /**
@@ -2954,7 +2895,6 @@ export class AgentBlockHandler implements BlockHandler {
       verbosity: inputs.verbosity,
       thinkingLevel: inputs.thinkingLevel,
       promptCaching: inputs.promptCaching === true,
-      previousInteractionId: inputs.previousInteractionId,
       /** Agent-events remains the opt-in for exposing thinking and tool lifecycle events. */
       agentEvents: streaming && ctx.metadata?.agentEvents === true,
     }
@@ -2983,25 +2923,20 @@ export class AgentBlockHandler implements BlockHandler {
     responseFormat: any,
     modelRuntimeRegistry: ResolvedSecretTraceRegistry | undefined,
     providerErrorRegistry: ResolvedSecretTraceRegistry | undefined,
-    agentConversation?: AgentTurnSession
+    savedCredentials: Promise<BlockModelCredentials> | undefined,
+    agentConversation?: AgentTurnSession,
+    storedConversation?: StoredAgentConversation
   ): Promise<BlockOutput | StreamingExecution> {
     const providerId = providerRequest.provider
     const model = providerRequest.model
 
     try {
-      const credentials = await resolveBlockModelCredentials(
-        ctx,
-        providerId,
-        providerRequest,
-        'vertex-agent'
-      )
+      const credentials: BlockModelCredentials = (await savedCredentials) ?? {}
 
       const { blockData, blockNameMapping } = collectBlockData(ctx)
-      const agentMemoryRetrieval = agentConversation?.memoryId
-        ? createAgentMemoryRetrievalTool({
-            executionContext: ctx,
-            memoryId: agentConversation.memoryId,
-          })
+      const memoryId = agentConversation?.memoryId ?? storedConversation?.memoryId
+      const agentMemoryRetrieval = memoryId
+        ? createAgentMemoryRetrievalTool({ executionContext: ctx, memoryId })
         : undefined
 
       const response = await executeProviderRequest(
@@ -3049,7 +2984,6 @@ export class AgentBlockHandler implements BlockHandler {
           promptCaching: providerRequest.promptCaching,
           // Stable per-block identity; providers use it to route cache lookups.
           blockId: block.id,
-          previousInteractionId: providerRequest.previousInteractionId,
           agentEvents: providerRequest.agentEvents,
           abortSignal: ctx.abortSignal,
         },
@@ -3058,9 +2992,10 @@ export class AgentBlockHandler implements BlockHandler {
           executionContext: ctx,
           agentConversation,
           agentMemoryRetrieval,
-          agentMemoryContext: agentConversation
-            ? { historyTokens: providerRequest.memoryHistoryTokens }
-            : undefined,
+          agentMemoryContext:
+            agentConversation || storedConversation
+              ? { historyTokens: providerRequest.memoryHistoryTokens }
+              : undefined,
         }
       )
 
@@ -3306,7 +3241,6 @@ export class AgentBlockHandler implements BlockHandler {
       content: result.content,
       ...(result.answers && { answers: result.answers }),
       ...this.createResponseMetadata(result),
-      ...(result.interactionId && { interactionId: result.interactionId }),
     }
   }
 
@@ -3335,6 +3269,7 @@ export class AgentBlockHandler implements BlockHandler {
 
   private formatToolCall(tc: any) {
     const toolName = stripCustomToolPrefix(tc.name)
+    const result = tc.result || tc.output
 
     return {
       ...tc,
@@ -3343,7 +3278,12 @@ export class AgentBlockHandler implements BlockHandler {
       endTime: tc.endTime,
       duration: tc.duration,
       arguments: tc.arguments || tc.input || {},
-      result: tc.result || tc.output,
+      // The span factory trusts this key only on a `workflow_executor` call. Stripping the prefix
+      // would let a custom tool titled `workflow_executor` claim a child version it never ran.
+      result:
+        isCustomTool(tc.name) && toolName === 'workflow_executor' && isRecordLike(result)
+          ? omit(result, ['childDeploymentVersionId'])
+          : result,
     }
   }
 }

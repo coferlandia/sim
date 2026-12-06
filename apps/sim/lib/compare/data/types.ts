@@ -126,8 +126,6 @@ export interface ComparisonFacts {
     modelAndToolGovernance: Fact
     /** Restricting which specific stored credentials/connections a role or permission group may use, distinct from feature-level RBAC or integration-level allow/deny. */
     credentialGovernance: Fact
-    /** Replacing vendor branding (logo, product name, theme colors) with the customer's own across the workspace/deployed-app UI. */
-    whiteLabeling: Fact
     /** Org-configurable retention windows for execution logs, soft-deleted resources, and similar data, versus a fixed platform-wide default. */
     dataRetention: Fact
     /** Detecting and redacting/blocking PII (emails, SSNs, etc.) in workflow content or retained logs, distinct from generic output-validation guardrails. */
@@ -306,6 +304,11 @@ export interface CompetitorProfile {
    */
   faqs?: Array<{ question: string; answer: string }>
   /**
+   * Concrete evaluation steps appended to the generated "Can I migrate from {name} to Sim?"
+   * answer, for a competitor whose teams switch by rebuilding a prototype rather than importing it.
+   */
+  migrationSteps?: string
+  /**
    * Replaces the generated `Sim vs {name} | Sim, the AI Workspace` search title, at most 60
    * characters. Set it when buyers search this competitor for one time-sensitive reason, such
    * as a shutdown, that the generated title does not name.
@@ -320,6 +323,11 @@ export interface CompetitorProfile {
    * section covers so the section is quotable without the rest of the page.
    */
   sectionIntros?: Partial<Record<keyof ComparisonFacts, Prose>>
+  /**
+   * A paragraph shown after a comparison-table section, for a worked example that makes the
+   * section's rows concrete (such as what a typical run costs on each pricing model).
+   */
+  sectionOutros?: Partial<Record<keyof ComparisonFacts, Prose>>
   /**
    * Whether this competitor is, categorically, a visual workflow/automation
    * builder like Sim. Defaults to `true` when omitted. Set `false` for a

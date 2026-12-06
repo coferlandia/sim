@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { OutboundRoutingError } from '@/lib/core/network/routing'
 import {
   fetchProvider,
   isHostNotFound,
@@ -53,6 +54,14 @@ describe('token service-account error helpers', () => {
       expect(error.code).toBe('provider_unavailable')
       expect(error.status).toBe(502)
       expect(error.logDetail).toEqual({ step: 'self', reason: 'network error reaching provider' })
+    })
+
+    it("surfaces an unavailable egress route as Sim's outage, not the provider's", async () => {
+      mockFetch.mockRejectedValue(new OutboundRoutingError('GATEWAY_UNAVAILABLE'))
+
+      await expect(fetchProvider(PROVIDER_URL, {}, 'self')).rejects.toBeInstanceOf(
+        OutboundRoutingError
+      )
     })
 
     it('never includes the URL in logDetail', async () => {
@@ -180,12 +189,18 @@ describe('token service-account error helpers', () => {
   })
 
   describe('readProviderErrorSnippet', () => {
-    it('truncates the body to 500 characters', async () => {
+    it('collapses control characters so a provider body cannot forge log lines', async () => {
+      const res = new Response('bad key\r\n{"level":"INFO"}\u0000end', { status: 401 })
+
+      await expect(readProviderErrorSnippet(res)).resolves.toBe('bad key {"level":"INFO"} end')
+    })
+
+    it('truncates the body to 200 characters', async () => {
       const res = new Response('x'.repeat(2000), { status: 500 })
 
       const snippet = await readProviderErrorSnippet(res)
 
-      expect(snippet).toBe(`${'x'.repeat(500)}...`)
+      expect(snippet).toBe(`${'x'.repeat(200)}...`)
     })
 
     it('stops reading an oversized error body instead of buffering all of it', async () => {

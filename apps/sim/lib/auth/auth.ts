@@ -36,8 +36,6 @@ import {
   renderWelcomeEmail,
 } from '@/components/emails'
 import { readAttributionProperties } from '@/lib/analytics/attribution'
-import { FREEBUFF_CLICK_ID_COOKIE } from '@/lib/analytics/freebuff'
-import { reportFreebuffConversion } from '@/lib/analytics/freebuff.server'
 import { getAccessControlConfig, isEmailBlockedByAccessControl } from '@/lib/auth/access-control'
 import { enqueueAdminRemovedChatCleanup } from '@/lib/auth/admin-removal-chat-cleanup'
 import { holdAdminRemovalStops, stopAdminRemovedRuns } from '@/lib/auth/admin-removal-stops'
@@ -77,10 +75,12 @@ import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { createSimAuthAdapter } from '@/lib/auth/sim-auth-adapter'
 import { admitSsoUser } from '@/lib/auth/sso/application/admit-sso-user'
-import { resolveSsoCallbackProviderId } from '@/lib/auth/sso/callback-provider'
+import { refuseSsoCallbackEmailOutsideProviderDomain } from '@/lib/auth/sso/callback-email-domain'
+import { isSsoCallbackPath, resolveSsoCallbackProviderId } from '@/lib/auth/sso/callback-provider'
 import { configuredSsoPlugin } from '@/lib/auth/sso/plugin'
 import {
   assertPersonalCheckoutAllowed,
+  assertSelfServeCheckoutRequest,
   authorizeSubscriptionReference,
   isPersonalCheckoutRequest,
 } from '@/lib/billing/authorization'
@@ -109,14 +109,21 @@ import {
   getPlans,
   resolvePlanFromStripeSubscription,
 } from '@/lib/billing/plans'
+import {
+  enforceOneTrialPerCard,
+  enforceOneTrialPerCardForCheckout,
+  getProTrialCheckoutParams,
+} from '@/lib/billing/trial'
 import { syncSeatsFromStripeQuantity } from '@/lib/billing/validation/seat-management'
 import { handleAbandonedCheckout } from '@/lib/billing/webhooks/checkout'
 import { handleChargeDispute, handleDisputeClosed } from '@/lib/billing/webhooks/disputes'
 import { handleManualEnterpriseSubscription } from '@/lib/billing/webhooks/enterprise'
+import { handleEnterpriseAutoPaySetup } from '@/lib/billing/webhooks/enterprise-auto-pay'
 import {
   handleInvoicePaymentFailed,
   handleInvoicePaymentSucceeded,
 } from '@/lib/billing/webhooks/invoices'
+import { handleTrialWillEnd } from '@/lib/billing/webhooks/plan-notices'
 import {
   handleSubscriptionCreated,
   handleSubscriptionDeleted,
@@ -130,15 +137,15 @@ import { env } from '@/lib/core/config/env'
 import {
   isAuthDisabled,
   isBillingEnabled,
-  isEmailPasswordEnabled,
-  isEmailSignupDisabled,
+  isEmailPasswordAuthEnabled,
+  isEmailSignupAllowed,
   isEmailVerificationEnabled,
   isGithubAuthDisabled,
   isGoogleAuthDisabled,
   isHosted,
   isMicrosoftAuthDisabled,
   isOrganizationsEnabled,
-  isRegistrationDisabled,
+  isSelfServeRegistrationClosed,
   isSignupMxValidationEnabled,
   isSsoEnabled,
 } from '@/lib/core/config/env-flags'
@@ -161,6 +168,10 @@ import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/ver
 import { scheduleLifecycleEmail } from '@/lib/messaging/lifecycle'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { formatApolloAuthorizationUrl } from '@/lib/oauth/apollo'
+import {
+  resolveConnectDraftOutboundScope,
+  withConnectDraftOutboundScope,
+} from '@/lib/oauth/connect-scope.server'
 import { clearRecordedRevocation } from '@/lib/oauth/credential-service'
 import {
   getMicrosoftRefreshTokenExpiry,
@@ -172,7 +183,11 @@ import {
   MICROSOFT_DATAVERSE_PROVIDER_ID,
 } from '@/lib/oauth/microsoft-dataverse'
 import { clearOAuthRefreshDeadFlag } from '@/lib/oauth/refresh-coordination'
-import { isSalesforceOAuthProviderId, withSalesforceInstanceScope } from '@/lib/oauth/salesforce'
+import {
+  extractSalesforceInstanceUrl,
+  isSalesforceOAuthProviderId,
+  withSalesforceInstanceScope,
+} from '@/lib/oauth/salesforce'
 import { fetchSalesforceInstanceUrl } from '@/lib/oauth/salesforce-instance.server'
 import { extractSlackTeamId, fanOutSlackTokenChain } from '@/lib/oauth/slack'
 import { getCanonicalScopesForProvider } from '@/lib/oauth/utils'
@@ -262,6 +277,20 @@ function resolveStripeBilling() {
 }
 
 const stripeBilling = resolveStripeBilling()
+
+/**
+ * Resolves a connecting Salesforce token's instance from the egress route of the workspace or
+ * organization whose connect draft started the callback.
+ */
+async function fetchConnectingSalesforceInstanceUrl(params: {
+  draftId: string | undefined
+  userId: string
+  providerId: string
+  accessToken: string
+}): Promise<string | undefined> {
+  const inDraftScope = await resolveConnectDraftOutboundScope(params)
+  return inDraftScope(() => fetchSalesforceInstanceUrl(params.providerId, params.accessToken))
+}
 
 /**
  * A fresh Slack connect re-issues the installation's rotating token chain,
@@ -366,29 +395,13 @@ export const auth = betterAuth({
             throw new Error('Sign-ups from this email are not allowed.')
           }
           if (isHosted) await refuseDisposableAccountEmail(user.email, context?.path)
+          await refuseSsoCallbackEmailOutsideProviderDomain(user.email, context)
           return { data: user }
         },
         after: async (user, context) => {
           logger.info('[databaseHooks.user.create.after] User created, initializing stats', {
             userId: user.id,
           })
-
-          /**
-           * Only the marketing-consent-gated Freebuff tag writes the `bfcid`
-           * cookie, and `FreebuffClickIdGuard` deletes it once marketing consent
-           * is withdrawn or expires. Not awaited: the postback
-           * retries on its own and must never delay signup. The browser tag
-           * reports the same `eventId` on email signup and Freebuff dedupes.
-           */
-          const freebuffClickId = context?.getCookie(FREEBUFF_CLICK_ID_COOKIE)
-          if (freebuffClickId) {
-            void reportFreebuffConversion({
-              clickId: freebuffClickId,
-              eventType: 'signup_completed',
-              eventId: user.id,
-              occurredAt: user.createdAt,
-            })
-          }
 
           try {
             PlatformEvents.userSignedUp({
@@ -479,6 +492,10 @@ export const auth = betterAuth({
         },
       },
       update: {
+        before: async (user, context) => {
+          if (user.email) await refuseSsoCallbackEmailOutsideProviderDomain(user.email, context)
+          return { data: user }
+        },
         after: async (user) => {
           if (user.banned) {
             await disableUserResources(user.id)
@@ -527,10 +544,12 @@ export const auth = betterAuth({
           }
 
           if (account.accessToken && isSalesforceOAuthProviderId(account.providerId)) {
-            const instanceUrl = await fetchSalesforceInstanceUrl(
-              account.providerId,
-              account.accessToken
-            )
+            const instanceUrl = await fetchConnectingSalesforceInstanceUrl({
+              draftId: reconnectDraftId,
+              userId: account.userId,
+              providerId: account.providerId,
+              accessToken: account.accessToken,
+            })
             if (instanceUrl) {
               modifiedAccount.scope = withSalesforceInstanceScope(instanceUrl, account.scope)
             }
@@ -737,11 +756,14 @@ export const auth = betterAuth({
               updates.accessTokenExpiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000)
             }
 
-            if (account.accessToken) {
-              const instanceUrl = await fetchSalesforceInstanceUrl(
-                account.providerId,
-                account.accessToken
-              )
+            // The before hook already stored the instance when its lookup succeeded.
+            if (account.accessToken && !extractSalesforceInstanceUrl(account.scope)) {
+              const instanceUrl = await fetchConnectingSalesforceInstanceUrl({
+                draftId: credentialDraftBinding?.draftId,
+                userId: account.userId,
+                providerId: account.providerId,
+                accessToken: account.accessToken,
+              })
               if (instanceUrl) {
                 updates.scope = withSalesforceInstanceScope(instanceUrl, account.scope)
               }
@@ -877,7 +899,7 @@ export const auth = betterAuth({
           },
         }),
     },
-    isRegistrationDisabled
+    isSelfServeRegistrationClosed
   ),
   emailVerification: {
     autoSignInAfterVerification: true,
@@ -924,12 +946,13 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     /**
-     * Same flag that hides the email/password signup form (DISABLE_EMAIL_SIGNUP).
-     * Blocks /sign-up/email at the better-auth layer so ripping out the frontend
-     * form cannot be bypassed by calling the endpoint directly. Existing users
-     * can still sign in.
+     * Same `REGISTRATION_MODE` decision that hides the email/password signup form
+     * (anything but `open`). Blocks /sign-up/email at the better-auth layer so
+     * ripping out the frontend form cannot be bypassed by calling the endpoint
+     * directly. Existing users can still sign in unless the mode also turns
+     * email/password off (the `no-email*` gate in the before hook).
      */
-    disableSignUp: isEmailSignupDisabled,
+    disableSignUp: !isEmailSignupAllowed,
     requireEmailVerification: isEmailVerificationEffectivelyEnabled(),
     /**
      * When someone signs up with an already-registered email, better-auth returns a
@@ -1113,12 +1136,12 @@ export const auth = betterAuth({
           }
         }
 
-        if (ctx.path.startsWith('/sign-up') && isRegistrationDisabled)
+        if (ctx.path.startsWith('/sign-up') && isSelfServeRegistrationClosed)
           throw new APIError('FORBIDDEN', {
             message: 'Registration is disabled, please contact your admin.',
           })
 
-        if (!isEmailPasswordEnabled) {
+        if (!isEmailPasswordAuthEnabled) {
           const emailPasswordPaths = ['/sign-in/email', '/sign-up/email', '/email-otp']
           if (emailPasswordPaths.some((path) => ctx.path.startsWith(path)))
             throw new APIError('FORBIDDEN', {
@@ -1131,7 +1154,9 @@ export const auth = betterAuth({
 
         if (isSignIn || isSignUp) {
           const accessControl = await getAccessControlConfig()
-          const requestEmail = ctx.body?.email?.toLowerCase()
+          // Better Auth validates the body after this hook; a non-string email falls through to its 400.
+          const requestEmail =
+            typeof ctx.body?.email === 'string' ? ctx.body.email.toLowerCase() : undefined
 
           // Banning an existing account is owned by better-auth's admin plugin (a
           // `session.create.before` hook that blocks banned users at sign-in across
@@ -1164,10 +1189,10 @@ export const auth = betterAuth({
           if (
             isSignupMxValidationEnabled &&
             ctx.path.startsWith('/sign-up/email') &&
-            ctx.body?.email
+            requestEmail
           ) {
             const mxCheck = await validateSignupEmailMx(
-              ctx.body.email,
+              requestEmail,
               accessControl.blockedEmailMxHosts
             )
             if (!mxCheck.allowed) {
@@ -1190,6 +1215,7 @@ export const auth = betterAuth({
           const sessionUserId = session?.user?.id
           if (sessionUserId) {
             const requestBody = ctx.body ?? {}
+            assertSelfServeCheckoutRequest(requestBody)
             const referenceId = resolveCheckoutReferenceId(
               requestBody,
               sessionUserId,
@@ -1297,19 +1323,16 @@ export const auth = betterAuth({
         routeProviderId: ctx.params?.providerId,
         stateProviderId: oauthState?.ssoProviderId,
       })
-      if (!providerId) {
-        await recordFinalAuthenticationResult()
-        return
-      }
-
       const newSession = ctx.context.newSession
-      if (!newSession?.session || !newSession.user) {
+      if (!isSsoCallbackPath(ctx.path) || !newSession?.session || !newSession.user) {
         await recordFinalAuthenticationResult(providerId)
         return
       }
 
       let admissionErrorCode: string | null = null
       try {
+        if (!providerId)
+          throw new Error('SSO callback minted a session without a resolvable provider')
         const admission = await admitSsoUser.execute({
           principal: {
             kind: 'session',
@@ -1482,20 +1505,20 @@ export const auth = betterAuth({
       /**
        * Without this, /sign-in/email-otp auto-registers any unknown email —
        * bypassing the signup gate entirely (no captcha, no /sign-up path).
-       * Gated by the same DISABLE_EMAIL_SIGNUP flag as the signup form (and by
-       * DISABLE_REGISTRATION, whose /sign-up path check has the same blind
-       * spot); when set, better-auth also silently skips sending OTPs to
-       * unknown emails (enumeration-safe) while existing users keep OTP
-       * sign-in.
+       * Gated by the same `REGISTRATION_MODE` decision as the signup form
+       * (anything but `open`, which covers the `closed*` modes whose /sign-up
+       * path check has the same blind spot); when set, better-auth also
+       * silently skips sending OTPs to unknown emails (enumeration-safe) while
+       * existing users keep OTP sign-in.
        */
-      disableSignUp: isEmailSignupDisabled || isRegistrationDisabled,
+      disableSignUp: !isEmailSignupAllowed,
       sendVerificationOnSignUp: false,
       otpLength: 6, // Explicitly set the OTP length
       expiresIn: 15 * 60, // 15 minutes in seconds
       overrideDefaultEmailVerification: true,
     }),
     genericOAuth({
-      config: buildConnectorProviders(),
+      config: buildConnectorProviders().map(withConnectDraftOutboundScope),
     }),
     /**
      * Sim as an OAuth 2.0 authorization server (auth-code + PKCE, refresh
@@ -1586,7 +1609,8 @@ export const auth = betterAuth({
             },
             subscription: {
               enabled: true,
-              plans: getPlans(),
+              // Enterprise is issued by the team, never checked out, so the plugin never offers it.
+              plans: getPlans().filter((plan) => !isEnterprise(plan.name)),
               authorizeReference: async ({ user, referenceId, action }, ctx) => {
                 const body: unknown = ctx?.body
                 const requestedPlan =
@@ -1603,8 +1627,15 @@ export const auth = betterAuth({
                   requestedPlan
                 )
               },
-              getCheckoutSessionParams: async () => ({
-                params: { allow_promotion_codes: true },
+              getCheckoutSessionParams: async ({ user, plan, subscription }) => ({
+                params: {
+                  allow_promotion_codes: true,
+                  ...(await getProTrialCheckoutParams({
+                    userId: user.id,
+                    referenceId: subscription.referenceId,
+                    planName: plan.name,
+                  })),
+                },
               }),
               onSubscriptionComplete: async ({
                 event,
@@ -1626,6 +1657,23 @@ export const auth = betterAuth({
                   priceId,
                   isAnnual,
                   status: subscription.status,
+                })
+
+                // The plugin swallows this hook's errors, so a failed check must not skip the rest of
+                // it; `onEvent` runs the check again on the retried checkout webhook.
+                const keptTrial = await enforceOneTrialPerCard(
+                  stripeSubscription,
+                  subscription
+                ).catch((error: unknown) => {
+                  logger.error(
+                    '[onSubscriptionComplete] Trial card check failed; retrying via onEvent',
+                    {
+                      subscriptionId: subscription.id,
+                      error: toError(error).message,
+                    }
+                  )
+                  // Unconfirmed until the retry settles it, so the welcome email promises no trial.
+                  return false
                 })
 
                 if (!planFromStripe) {
@@ -1692,11 +1740,18 @@ export const auth = betterAuth({
                   await handleSubscriptionCreated(resolvedSubscription, event.id)
                 }
 
-                await syncSubscriptionUsageLimits(resolvedSubscription)
+                const billingInterval = isAnnual ? 'year' : 'month'
+                // The interval decides the included usage, so it is written before the limit sync.
+                await writeBillingInterval(resolvedSubscription.id, billingInterval)
 
-                await writeBillingInterval(resolvedSubscription.id, isAnnual ? 'year' : 'month')
+                await syncSubscriptionUsageLimits({ ...resolvedSubscription, billingInterval })
 
-                await sendPlanWelcomeEmail(resolvedSubscription)
+                await sendPlanWelcomeEmail(resolvedSubscription, {
+                  trialEnd:
+                    keptTrial && stripeSubscription.trial_end
+                      ? new Date(stripeSubscription.trial_end * 1000)
+                      : null,
+                })
               },
               onSubscriptionUpdate: async ({
                 event,
@@ -1869,8 +1924,17 @@ export const auth = betterAuth({
                     await handleSubscriptionUsageUpdate(event)
                     break
                   }
+                  case 'checkout.session.completed': {
+                    await enforceOneTrialPerCardForCheckout(event.data.object)
+                    await handleEnterpriseAutoPaySetup(event.data.object)
+                    break
+                  }
                   case 'checkout.session.expired': {
                     await handleAbandonedCheckout(event)
+                    break
+                  }
+                  case 'customer.subscription.trial_will_end': {
+                    await handleTrialWillEnd(event.data.object)
                     break
                   }
                   case 'charge.dispute.created': {

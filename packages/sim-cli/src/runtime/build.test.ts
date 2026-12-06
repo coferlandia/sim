@@ -9,7 +9,6 @@ import {
   buildGeneratedCommands,
 } from './build'
 import { kebab } from './derive'
-import { resetRenameWarnings } from './renamed'
 import type { OperationSpec } from './types'
 
 /**
@@ -25,7 +24,7 @@ import type { OperationSpec } from './types'
 
 /** `SimClient.requireWorkspace`'s message, verbatim, for the mocked client. */
 const NO_WORKSPACE_FOR_PROFILE =
-  'No workspace set for profile "default". Pass --workspace, or run: sim configure --profile default --set-workspace <id>'
+  'No workspace set for profile "default". Pass -w <workspaceId>, set SIM_WORKSPACE, or run: sim configure --profile default --set-workspace <id>'
 
 const { mockRequest, output, profileState } = vi.hoisted(() => ({
   mockRequest: vi.fn(),
@@ -201,6 +200,18 @@ describe('commands parsed through commander', () => {
     })
   })
 
+  it.each(['--yes', '-y'])(
+    'accepts %s on a deploy, which needs no confirmation, as other writes do',
+    async (flag) => {
+      const [path, options] = await run(['workflows', 'deploy', 'wf-1', flag], {
+        data: { isDeployed: true },
+      })
+      expect(path).toBe('/api/v2/workflows/wf-1/deploy')
+      expect(options.method).toBe('POST')
+      expect(options.body ?? {}).not.toHaveProperty('yes')
+    }
+  )
+
   it('carries a multi-word flag all the way to the request', async () => {
     // The regression: commander stores this as `minDurationMs`, so a lookup by
     // `min-duration-ms` found nothing and the filter never reached the API.
@@ -213,7 +224,7 @@ describe('commands parsed through commander', () => {
    * teach callers to pass `--yes` reflexively — the exact habit the confirm gate
    * depends on not forming.
    */
-  describe('destructive confirmation and --dry-run', () => {
+  describe('destructive confirmation and --dry', () => {
     it('refuses a graph replace without --yes', async () => {
       await expect(
         run(['workflows', 'state', 'replace', 'wf-1', '--blocks', '{}', '--edges', '[]'])
@@ -231,10 +242,10 @@ describe('commands parsed through commander', () => {
         '{}',
         '--edges',
         '[]',
-        '--dry-run',
+        '--dry',
       ])
 
-      expect(options.query).toMatchObject({ dryRun: true })
+      expect(options.query).toMatchObject({ dry: true })
     })
   })
 
@@ -812,7 +823,10 @@ describe('bodies and fields the generator cannot flatten', () => {
 
 describe('spellings the CLI has retired', () => {
   beforeEach(() => {
-    resetRenameWarnings()
+    output.format = 'table'
+    return () => {
+      output.format = 'json'
+    }
   })
 
   function warnings(): string[] {
@@ -831,6 +845,14 @@ describe('spellings the CLI has retired', () => {
     })
     expect(options.body).toMatchObject({ q: 'needle' })
     expect(written.join('')).toContain('"--q" has been renamed to "--query"')
+  })
+
+  it('warns once when a successful answer cannot be printed after the warning was written', async () => {
+    const written = warnings()
+    await expect(
+      run(['tables', 'rows', 'find', 'tbl_1', '--q', 'needle'], { data: { matches: 'not a list' } })
+    ).rejects.toThrow('expected an array')
+    expect(written.join('').match(/"--q" has been renamed/g)).toHaveLength(1)
   })
 
   it('refuses both spellings of one flag rather than picking a winner', async () => {
@@ -944,7 +966,12 @@ describe('headers the route contract declares', () => {
    * instead of the declared header names is what let `--upload-token` through.
    */
   it('exposes no flag spelled as a raw HTTP header', () => {
-    expect([...HEADER_WIRE_FLAGS].sort()).toEqual(['--upload-token', '--x-run-id', '--x-sim-via'])
+    expect([...HEADER_WIRE_FLAGS].sort()).toEqual([
+      '--if-none-match',
+      '--upload-token',
+      '--x-run-id',
+      '--x-sim-via',
+    ])
     expect(wireSpelledFlags(buildProgram())).toEqual([])
 
     const workflowRun = buildProgram()
@@ -990,17 +1017,18 @@ describe('a list that is not the whole answer', () => {
   /**
    * The server clips an inventory itself and says so on the envelope, which the
    * CLI reports separately from data and nextCursor so a reconciling caller
-   * can distinguish a clipped inventory from a complete one.
+   * can distinguish a clipped inventory from a complete one. JSON carries the
+   * flag beside them (`result-notices.test.ts`); a person reads it on stderr.
    */
-  it('carries a truncation the server stated on the envelope', async () => {
-    const paged = await noteFor('json', ['workflow-mcp-servers', 'list'], {
+  it('tells a person about a truncation the server stated on the envelope', async () => {
+    const paged = await noteFor('table', ['workflow-mcp-servers', 'list'], {
       data: [{ id: 'srv_1' }],
       nextCursor: null,
       toolNamesTruncated: true,
     })
     expect(paged).toContain('tool names truncated')
 
-    const unpaged = await noteFor('json', ['workflow-mcp-servers', 'tools', 'list', 'srv_1'], {
+    const unpaged = await noteFor('table', ['workflow-mcp-servers', 'tools', 'list', 'srv_1'], {
       data: [{ toolName: 't' }],
       nextCursor: null,
       truncated: true,
@@ -1009,7 +1037,7 @@ describe('a list that is not the whole answer', () => {
   })
 
   /** A flag raised on a later page is the same fact, and used to be lost. */
-  it('carries a truncation stated on a page after the first', async () => {
+  it('tells a person about a truncation stated on a page after the first', async () => {
     mockRequest.mockReset()
     mockRequest
       .mockResolvedValueOnce({ data: [{ id: 'a' }], nextCursor: 'c1', toolNamesTruncated: false })
@@ -1023,9 +1051,11 @@ describe('a list that is not the whole answer', () => {
         return true
       })
 
+    output.format = 'table'
     try {
       await program().parseAsync(['node', 'sim', 'workflow-mcp-servers', 'list', '--limit', '0'])
     } finally {
+      output.format = 'json'
       written.mockRestore()
     }
 

@@ -110,7 +110,7 @@ export interface TokenServiceAccountDescriptor {
    * HTTP auth scheme the pasted token requires at execution time. Defaults to
    * `bearer` (`Authorization: Bearer <token>`); `x-api-token` providers (e.g.
    * Pipedrive) send the token in an `x-api-token` header instead, and the
-   * token route surfaces this so tool header builders can switch schemes.
+   * resolved credential token carries this so tool header builders can switch schemes.
    */
   authStyle?: 'bearer' | 'x-api-token'
   /**
@@ -158,8 +158,13 @@ interface TokenServiceAccountClientCredentials {
 /** `authMethod` value selecting the client-credentials mode of a provider whose default is a pasted token (a token provider, or the Atlassian service account). */
 export const CLIENT_CREDENTIALS_AUTH_METHOD = 'client_credentials' as const
 
+/** `authMethod` value selecting a token provider's pasted-token mode, its default. */
+export const TOKEN_AUTH_METHOD = 'token' as const
+
 /** A token provider's sign-in modes: the pasted token (the default) or its client-credentials grant. */
-export type TokenServiceAccountAuthMethod = 'token' | typeof CLIENT_CREDENTIALS_AUTH_METHOD
+export type TokenServiceAccountAuthMethod =
+  | typeof TOKEN_AUTH_METHOD
+  | typeof CLIENT_CREDENTIALS_AUTH_METHOD
 
 /** Whether a descriptor field belongs to the given sign-in mode. */
 export function tokenFieldBelongsToAuthMethod(
@@ -235,6 +240,7 @@ export const ROOTLY_SERVICE_ACCOUNT_PROVIDER_ID = 'rootly-service-account' as co
 export const RESEND_SERVICE_ACCOUNT_PROVIDER_ID = 'resend-service-account' as const
 export const PAGERDUTY_SERVICE_ACCOUNT_PROVIDER_ID = 'pagerduty-service-account' as const
 export const LEMLIST_SERVICE_ACCOUNT_PROVIDER_ID = 'lemlist-service-account' as const
+export const MONACO_SERVICE_ACCOUNT_PROVIDER_ID = 'monaco-service-account' as const
 export const GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID = 'granola-service-account' as const
 export const GRAIN_SERVICE_ACCOUNT_PROVIDER_ID = 'grain-service-account' as const
 export const FATHOM_SERVICE_ACCOUNT_PROVIDER_ID = 'fathom-service-account' as const
@@ -373,6 +379,7 @@ export type TokenServiceAccountProviderId =
   | typeof RESEND_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof PAGERDUTY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof LEMLIST_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof MONACO_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof GRAIN_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof FATHOM_SERVICE_ACCOUNT_PROVIDER_ID
@@ -1849,6 +1856,27 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
     helpText:
       'Create a personal or workspace access token in Grain under Settings > Integrations > API. A personal token has the same access you have in Grain.',
   },
+  [MONACO_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: MONACO_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Monaco',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'mks_...',
+        secret: true,
+        hintPattern: /^mks_/,
+        hintMessage: 'Monaco API keys start with mks_.',
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/monaco',
+    helpText:
+      'Create an API key in Monaco under Settings > API Keys. Monaco shows the key once, so copy it before closing the dialog. The key acts as the user it is tied to, or as the user who created it.',
+    invalidCredentialsHelp:
+      'Monaco rejected this key. Check that it starts with mks_ and has not been deactivated in Settings > API Keys.',
+  },
   [GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: GRANOLA_SERVICE_ACCOUNT_PROVIDER_ID,
     serviceLabel: 'Granola',
@@ -2647,7 +2675,7 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
         label: 'Username',
         placeholder: 'Enter the ServiceNow username',
         secret: false,
-        requiredForAuthMethods: ['token'],
+        requiredForAuthMethods: [TOKEN_AUTH_METHOD],
       },
       {
         id: 'domain',
@@ -2692,11 +2720,14 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'domain',
         label: 'Data residency',
-        placeholder: 'us or eu',
+        placeholder: 'Select a region',
         secret: false,
+        options: [
+          { value: 'us', label: 'US (app.amplitude.com)' },
+          { value: 'eu', label: 'EU (app.eu.amplitude.com)' },
+        ],
         defaultValue: 'us',
-        hintPattern: /^(us|eu|US|EU)$/,
-        hintMessage: 'Enter us or eu, the region your Amplitude project stores data in.',
+        hintMessage: 'us (default) or eu: the region your Amplitude project stores data in.',
       },
     ],
     docsUrl: 'https://docs.sim.ai/integrations/amplitude',
@@ -2806,10 +2837,14 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'domain',
         label: 'Token type',
-        placeholder: 'account, workspace, or project',
+        placeholder: 'Select a token type',
         secret: false,
-        hintPattern: /^(account|workspace|project)$/i,
-        hintMessage: 'Enter account, workspace, or project: the scope you chose for this token.',
+        options: [
+          { value: 'account', label: 'Account token' },
+          { value: 'workspace', label: 'Workspace token' },
+          { value: 'project', label: 'Project token' },
+        ],
+        hintMessage: 'account, workspace, or project: the scope you chose for this token.',
       },
       {
         id: 'providerWorkspaceId',
@@ -2856,9 +2891,13 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
 
 /**
  * Whether a create must give the field: every field is required unless it is optional or has a
- * default.
+ * default. Given a sign-in mode, a field that does not belong to that mode is not required either.
  */
-export function isTokenServiceAccountFieldRequired(field: TokenServiceAccountField): boolean {
+export function isTokenServiceAccountFieldRequired(
+  field: TokenServiceAccountField,
+  authMethod?: TokenServiceAccountAuthMethod
+): boolean {
+  if (authMethod && !tokenFieldBelongsToAuthMethod(field, authMethod)) return false
   return !field.optional && field.defaultValue === undefined
 }
 
@@ -2880,8 +2919,7 @@ export const TOKEN_SERVICE_ACCOUNT_CLIENT_CREDENTIAL_FIELDS: Record<
         'clientSecret',
         ...descriptor.fields.flatMap((field) =>
           field.id === 'apiToken' ||
-          !tokenFieldBelongsToAuthMethod(field, CLIENT_CREDENTIALS_AUTH_METHOD) ||
-          !isTokenServiceAccountFieldRequired(field)
+          !isTokenServiceAccountFieldRequired(field, CLIENT_CREDENTIALS_AUTH_METHOD)
             ? []
             : [field.id]
         ),
@@ -2899,7 +2937,9 @@ export const TOKEN_SERVICE_ACCOUNT_REQUIRED_FIELDS: Record<string, TokenServiceA
   Object.fromEntries(
     Object.values(TOKEN_SERVICE_ACCOUNT_DESCRIPTORS).map((descriptor) => [
       descriptor.providerId,
-      descriptor.fields.filter(isTokenServiceAccountFieldRequired).map((field) => field.id),
+      descriptor.fields
+        .filter((field) => isTokenServiceAccountFieldRequired(field, TOKEN_AUTH_METHOD))
+        .map((field) => field.id),
     ])
   )
 
