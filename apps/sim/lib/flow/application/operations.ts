@@ -7,8 +7,8 @@ export const flowWorkspaceOperations = {
     workspaceApiKey: 'deny',
     principalKinds: ['session', 'oauth_access_token'],
     oauthScope: 'api:read',
-    // No module capability applies to this operator-owned metadata read. OAuth's
-    // principal-wide policy is still enforced by the authorization funnel.
+    // permission-group-exempt: no module capability applies to this operator-owned metadata
+    // read; OAuth's principal-wide permission-group policy is still enforced by the funnel.
     capability: 'none',
   }),
 } as const
