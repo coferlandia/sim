@@ -1,3 +1,4 @@
+import type { Principal } from '@sim/auth/principal'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -274,7 +275,7 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
   }, 30_000)
 
   async function expectDeniedWithoutFlow(
-    principal: Parameters<typeof runtime.readFlowWorkspaceSummaryUseCase.execute>[0]['principal'],
+    principal: Principal,
     workspaceId: string,
     code?: string
   ) {
@@ -339,14 +340,21 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
       })
     ).resolves.toBeUndefined()
 
-    await runtime.db.delete(runtime.schema.member).where(runtime.eq(runtime.schema.member.userId, adminId))
+    await runtime.db
+      .delete(runtime.schema.member)
+      .where(runtime.eq(runtime.schema.member.userId, adminId))
     await expectDeniedWithoutFlow(session(adminId), operatorWorkspaceId, 'forbidden')
   })
 
   it.each([
     [
       'personal API key',
-      () => ({ kind: 'personal_api_key' as const, userId: ownerId, keyId: generateId(), access: 'write' as const }),
+      () => ({
+        kind: 'personal_api_key' as const,
+        userId: ownerId,
+        keyId: generateId(),
+        access: 'write' as const,
+      }),
     ],
     [
       'workspace API key',
