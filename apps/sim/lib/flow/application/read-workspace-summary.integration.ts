@@ -1,0 +1,410 @@
+import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
+import { generateId } from '@sim/utils/id'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/core/config/env-flags', () => ({
+  ...envFlagsMock,
+  isHosted: true,
+  isBillingEnabled: true,
+  isAuthDisabled: false,
+}))
+
+async function loadRuntime() {
+  const [{ db }, schema, { eq, inArray }, workspaceFixtures, flowApplication] = await Promise.all([
+    import('@sim/db'),
+    import('@sim/db/schema'),
+    import('drizzle-orm'),
+    import('@sim/db/testing/workspace-fixtures'),
+    import('@/lib/flow/application/read-workspace-summary'),
+  ])
+
+  return { db, schema, eq, inArray, ...workspaceFixtures, ...flowApplication }
+}
+
+describe('Flow workspace summary authorization on the provisioned PostgreSQL schema', () => {
+  let runtime: Awaited<ReturnType<typeof loadRuntime>>
+  let operatorOrganizationId: string
+  let foreignOrganizationId: string
+  let ownerId: string
+  let adminId: string
+  let memberId: string
+  let workspaceAdminId: string
+  let foreignAdminId: string
+  let operatorWorkspaceId: string
+  let foreignWorkspaceId: string
+  let personalWorkspaceId: string
+  let archivedWorkspaceId: string
+  let defaultGroupId: string
+  let fetchMock: ReturnType<typeof vi.fn>
+  const oldEnv = new Map<string, string | undefined>()
+
+  function session(userId: string) {
+    return { kind: 'session' as const, userId, sessionId: generateId() }
+  }
+
+  function oauth(userId: string, scopes: string[] = ['api:read']) {
+    return {
+      kind: 'oauth_access_token' as const,
+      userId,
+      clientId: generateId(),
+      tokenId: generateId(),
+      scopes,
+      expiresAt: new Date(Date.now() + 60_000),
+    }
+  }
+
+  beforeAll(async () => {
+    runtime = await loadRuntime()
+    operatorOrganizationId = generateId()
+    foreignOrganizationId = generateId()
+    ownerId = generateId()
+    adminId = generateId()
+    memberId = generateId()
+    workspaceAdminId = generateId()
+    foreignAdminId = generateId()
+    operatorWorkspaceId = generateId()
+    foreignWorkspaceId = generateId()
+    personalWorkspaceId = generateId()
+    archivedWorkspaceId = generateId()
+    defaultGroupId = generateId()
+
+    const now = new Date()
+    await runtime.db.insert(runtime.schema.user).values(
+      [ownerId, adminId, memberId, workspaceAdminId, foreignAdminId].map((id) => ({
+        id,
+        name: `Flow B1 ${id}`,
+        email: `${id}@example.com`,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+    await runtime.db.insert(runtime.schema.organization).values([
+      { id: operatorOrganizationId, name: 'Flow operator', slug: operatorOrganizationId },
+      { id: foreignOrganizationId, name: 'Foreign organization', slug: foreignOrganizationId },
+    ])
+    await runtime.db.insert(runtime.schema.member).values([
+      { id: generateId(), userId: ownerId, organizationId: operatorOrganizationId, role: 'owner' },
+      { id: generateId(), userId: adminId, organizationId: operatorOrganizationId, role: 'admin' },
+      { id: generateId(), userId: memberId, organizationId: operatorOrganizationId, role: 'member' },
+      {
+        id: generateId(),
+        userId: workspaceAdminId,
+        organizationId: operatorOrganizationId,
+        role: 'member',
+      },
+      {
+        id: generateId(),
+        userId: foreignAdminId,
+        organizationId: foreignOrganizationId,
+        role: 'admin',
+      },
+    ])
+    await runtime.db.insert(runtime.schema.subscription).values({
+      id: generateId(),
+      plan: 'enterprise',
+      referenceId: operatorOrganizationId,
+      status: 'active',
+      seats: 5,
+      periodStart: now,
+      periodEnd: new Date(now.getTime() + 86_400_000),
+      metadata: {
+        plan: 'enterprise',
+        referenceId: operatorOrganizationId,
+        seats: 5,
+        monthlyPrice: 100,
+      },
+    })
+    await runtime.db.insert(runtime.schema.permissionGroup).values({
+      id: defaultGroupId,
+      organizationId: operatorOrganizationId,
+      createdBy: ownerId,
+      name: 'Default',
+      isDefault: true,
+      config: {},
+    })
+
+    await runtime.insertWorkspaceFixture(runtime.db, [
+      {
+        id: operatorWorkspaceId,
+        name: 'Operator workspace',
+        ownerId,
+        billedAccountUserId: ownerId,
+        organizationId: operatorOrganizationId,
+      },
+      {
+        id: foreignWorkspaceId,
+        name: 'Foreign workspace',
+        ownerId: foreignAdminId,
+        billedAccountUserId: foreignAdminId,
+        organizationId: foreignOrganizationId,
+      },
+      {
+        id: personalWorkspaceId,
+        name: 'Personal workspace',
+        ownerId,
+        billedAccountUserId: ownerId,
+        organizationId: null,
+      },
+      {
+        id: archivedWorkspaceId,
+        name: 'Archived operator workspace',
+        ownerId,
+        billedAccountUserId: ownerId,
+        organizationId: operatorOrganizationId,
+        archivedAt: now,
+      },
+    ])
+
+    await runtime.db.insert(runtime.schema.permissions).values([
+      {
+        id: generateId(),
+        userId: memberId,
+        entityType: 'workspace',
+        entityId: operatorWorkspaceId,
+        permissionType: 'write',
+      },
+      {
+        id: generateId(),
+        userId: workspaceAdminId,
+        entityType: 'workspace',
+        entityId: operatorWorkspaceId,
+        permissionType: 'admin',
+      },
+      {
+        id: generateId(),
+        userId: ownerId,
+        entityType: 'workspace',
+        entityId: personalWorkspaceId,
+        permissionType: 'admin',
+      },
+    ])
+
+    for (const key of [
+      'FLOW_STUDIO_ENABLED',
+      'FLOW_OPERATOR_ORG_ID',
+      'FLOW_STUDIO_ADMIN_TOKEN',
+      'FLOW_STUDIO_BASE_URL',
+    ]) {
+      oldEnv.set(key, process.env[key])
+    }
+    process.env.FLOW_STUDIO_ENABLED = 'true'
+    process.env.FLOW_OPERATOR_ORG_ID = operatorOrganizationId
+    process.env.FLOW_STUDIO_ADMIN_TOKEN = 'integration-only-admin-token'
+    process.env.FLOW_STUDIO_BASE_URL = 'https://flow.integration.test/'
+  }, 30_000)
+
+  beforeEach(() => {
+    fetchMock = vi.fn().mockImplementation(async (_url, init: RequestInit) => {
+      const requestBody = JSON.parse(String(init.body))
+      return new Response(
+        JSON.stringify({
+          workspaceId: requestBody.workspaceId,
+          flowTenantId: 'f9247846-98ad-42a8-a87f-cefa612f2d61',
+          status: 'ready',
+        }),
+        { status: 200 }
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(async () => {
+    vi.unstubAllGlobals()
+    await runtime.db
+      .update(runtime.schema.permissionGroup)
+      .set({ config: {} })
+      .where(runtime.eq(runtime.schema.permissionGroup.id, defaultGroupId))
+
+    const [adminMembership] = await runtime.db
+      .select({ id: runtime.schema.member.id })
+      .from(runtime.schema.member)
+      .where(runtime.eq(runtime.schema.member.userId, adminId))
+      .limit(1)
+    if (!adminMembership) {
+      await runtime.db.insert(runtime.schema.member).values({
+        id: generateId(),
+        userId: adminId,
+        organizationId: operatorOrganizationId,
+        role: 'admin',
+      })
+    }
+  })
+
+  afterAll(async () => {
+    for (const [key, value] of oldEnv) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+
+    const workspaceIds = [
+      operatorWorkspaceId,
+      foreignWorkspaceId,
+      personalWorkspaceId,
+      archivedWorkspaceId,
+    ]
+    if (runtime && workspaceIds.every(Boolean)) {
+      await runtime.deleteWorkspaceFixture(
+        runtime.db,
+        runtime.inArray(runtime.schema.workspace.id, workspaceIds)
+      )
+      await runtime.db
+        .delete(runtime.schema.subscription)
+        .where(runtime.eq(runtime.schema.subscription.referenceId, operatorOrganizationId))
+      await runtime.db
+        .delete(runtime.schema.organization)
+        .where(
+          runtime.inArray(runtime.schema.organization.id, [
+            operatorOrganizationId,
+            foreignOrganizationId,
+          ])
+        )
+      await runtime.db
+        .delete(runtime.schema.user)
+        .where(
+          runtime.inArray(runtime.schema.user.id, [
+            ownerId,
+            adminId,
+            memberId,
+            workspaceAdminId,
+            foreignAdminId,
+          ])
+        )
+    }
+  }, 30_000)
+
+  async function expectDeniedWithoutFlow(
+    principal: Parameters<typeof runtime.readFlowWorkspaceSummaryUseCase.execute>[0]['principal'],
+    workspaceId: string,
+    code?: string
+  ) {
+    fetchMock.mockClear()
+    const pending = runtime.readFlowWorkspaceSummaryUseCase.execute({
+      principal,
+      input: { workspaceId },
+    })
+    if (code) await expect(pending).rejects.toMatchObject({ code })
+    else await expect(pending).rejects.toBeDefined()
+    expect(fetchMock).not.toHaveBeenCalled()
+  }
+
+  it.each([
+    ['owner', () => session(ownerId)],
+    ['admin', () => session(adminId)],
+  ])('accepts the current organization %s and only execute contacts Flow', async (_role, make) => {
+    const principal = make()
+    await expect(
+      runtime.readFlowWorkspaceSummaryUseCase.authorize({
+        principal,
+        input: { workspaceId: operatorWorkspaceId },
+      })
+    ).resolves.toBeUndefined()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await expect(
+      runtime.readFlowWorkspaceSummaryUseCase.execute({
+        principal,
+        input: { workspaceId: operatorWorkspaceId },
+      })
+    ).resolves.toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('accepts OAuth with api:read and current admin membership', async () => {
+    await expect(
+      runtime.readFlowWorkspaceSummaryUseCase.execute({
+        principal: oauth(adminId),
+        input: { workspaceId: operatorWorkspaceId },
+      })
+    ).resolves.toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['ordinary member', () => session(memberId), operatorWorkspaceId, 'forbidden'],
+    ['workspace-only admin', () => session(workspaceAdminId), operatorWorkspaceId, 'forbidden'],
+    ['foreign organization admin', () => session(foreignAdminId), foreignWorkspaceId, 'not_found'],
+    ['personal workspace admin', () => session(ownerId), personalWorkspaceId, 'not_found'],
+    ['archived workspace', () => session(ownerId), archivedWorkspaceId, 'not_found'],
+    ['unknown workspace', () => session(ownerId), generateId(), 'not_found'],
+  ])('denies %s before contacting Flow', async (_case, make, workspaceId, code) => {
+    await expectDeniedWithoutFlow(make(), workspaceId, code)
+  })
+
+  it('rechecks organization membership on every authorization', async () => {
+    await expect(
+      runtime.readFlowWorkspaceSummaryUseCase.authorize({
+        principal: session(adminId),
+        input: { workspaceId: operatorWorkspaceId },
+      })
+    ).resolves.toBeUndefined()
+
+    await runtime.db.delete(runtime.schema.member).where(runtime.eq(runtime.schema.member.userId, adminId))
+    await expectDeniedWithoutFlow(session(adminId), operatorWorkspaceId, 'forbidden')
+  })
+
+  it.each([
+    [
+      'personal API key',
+      () => ({ kind: 'personal_api_key' as const, userId: ownerId, keyId: generateId(), access: 'write' as const }),
+    ],
+    [
+      'workspace API key',
+      () => ({
+        kind: 'workspace_api_key' as const,
+        workspaceId: operatorWorkspaceId,
+        keyId: generateId(),
+        access: 'write' as const,
+      }),
+    ],
+    [
+      'delegated principal',
+      () => ({
+        kind: 'delegated' as const,
+        serviceId: 'copilot' as const,
+        workspaceId: operatorWorkspaceId,
+        delegationId: generateId(),
+        audience: 'flow-b1-test',
+        issuedAt: new Date(),
+        expiresAt: new Date(Date.now() + 60_000),
+        subjectUserId: ownerId,
+      }),
+    ],
+    [
+      'auth-disabled synthetic principal',
+      () => ({
+        kind: 'personal_api_key' as const,
+        userId: 'anonymous',
+        keyId: 'auth-disabled',
+        access: 'write' as const,
+      }),
+    ],
+  ])('rejects %s at the principal gate and never contacts Flow', async (_case, make) => {
+    await expectDeniedWithoutFlow(make(), operatorWorkspaceId, 'forbidden')
+  })
+
+  it.each([
+    ['missing scope', []],
+    ['wrong scope', ['search:read']],
+  ])('rejects OAuth with %s before protected execution', async (_case, scopes) => {
+    await expectDeniedWithoutFlow(oauth(adminId, scopes), operatorWorkspaceId, 'forbidden')
+  })
+
+  it('rechecks OAuth permission-group policy and leaves session admins unaffected', async () => {
+    await runtime.db
+      .update(runtime.schema.permissionGroup)
+      .set({ config: { disableOAuthAppAccess: true } })
+      .where(runtime.eq(runtime.schema.permissionGroup.id, defaultGroupId))
+
+    await expectDeniedWithoutFlow(oauth(adminId), operatorWorkspaceId, 'forbidden')
+
+    fetchMock.mockClear()
+    await expect(
+      runtime.readFlowWorkspaceSummaryUseCase.execute({
+        principal: session(adminId),
+        input: { workspaceId: operatorWorkspaceId },
+      })
+    ).resolves.toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
