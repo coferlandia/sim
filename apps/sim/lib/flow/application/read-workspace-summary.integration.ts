@@ -309,6 +309,13 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
       })
     ).resolves.toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    const [, init] = fetchMock.mock.calls[0]
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      organizationId: operatorOrganizationId,
+      workspaceId: operatorWorkspaceId,
+      actorUserId: principal.userId,
+    })
   })
 
   it('accepts OAuth with api:read and current admin membership', async () => {
