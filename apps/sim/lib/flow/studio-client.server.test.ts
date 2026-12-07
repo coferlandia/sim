@@ -79,6 +79,24 @@ describe('Flow Studio workspace summary client', () => {
     expect(String(init.body)).not.toContain('server-admin-token')
   })
 
+  it('refuses a non-configured organization before opening the network boundary', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      requestFlowWorkspaceSummary({
+        organizationId: 'foreign-org',
+        workspaceId,
+        actorUserId: 'actor-user',
+      })
+    ).rejects.toMatchObject({
+      name: 'FlowStudioUnavailableError',
+      code: 'unavailable',
+      message: 'Flow Studio is unavailable',
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('accepts the strict unconfigured response', async () => {
     vi.stubGlobal(
       'fetch',
