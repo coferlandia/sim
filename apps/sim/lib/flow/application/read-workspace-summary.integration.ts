@@ -1,14 +1,13 @@
 import type { Principal } from '@sim/auth/principal'
-import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
+import {
+  envFlagsMock,
+  resetEnvFlagsMock,
+  setEnvFlags,
+} from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/core/config/env-flags', () => ({
-  ...envFlagsMock,
-  isHosted: true,
-  isBillingEnabled: true,
-  isAuthDisabled: false,
-}))
+vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
 
 async function loadRuntime() {
   const [{ db }, schema, { eq, inArray }, workspaceFixtures, flowApplication] = await Promise.all([
@@ -55,6 +54,7 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
   }
 
   beforeAll(async () => {
+    setEnvFlags({ isHosted: true, isBillingEnabled: true, isAuthDisabled: false })
     runtime = await loadRuntime()
     operatorOrganizationId = generateId()
     foreignOrganizationId = generateId()
@@ -208,6 +208,7 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
   }, 30_000)
 
   beforeEach(() => {
+    setEnvFlags({ isHosted: true, isBillingEnabled: true, isAuthDisabled: false })
     fetchMock = vi.fn().mockImplementation(async (_url, init: RequestInit) => {
       const requestBody = JSON.parse(String(init.body))
       return new Response(
@@ -224,6 +225,7 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
 
   afterEach(async () => {
     vi.unstubAllGlobals()
+    resetEnvFlagsMock()
     await runtime.db
       .update(runtime.schema.permissionGroup)
       .set({ config: {} })
@@ -245,6 +247,7 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
   })
 
   afterAll(async () => {
+    resetEnvFlagsMock()
     for (const [key, value] of oldEnv) {
       if (value === undefined) delete process.env[key]
       else process.env[key] = value
@@ -416,6 +419,11 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
     ],
   ])('rejects %s at the principal gate and never contacts Flow', async (_case, make) => {
     await expectDeniedWithoutFlow(make(), operatorWorkspaceId, 'forbidden')
+  })
+
+  it('fails closed under auth-disabled mode for an otherwise authorized session', async () => {
+    setEnvFlags({ isAuthDisabled: true })
+    await expectDeniedWithoutFlow(session(ownerId), operatorWorkspaceId, 'unavailable')
   })
 
   it.each([
