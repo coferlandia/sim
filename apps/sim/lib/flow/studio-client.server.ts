@@ -8,6 +8,7 @@ import {
   type FlowWorkspaceSummaryRequest,
 } from '@/lib/flow/contracts'
 import {
+  FlowStudioInternalError,
   FlowStudioReconciliationConflictError,
   FlowStudioUnavailableError,
   FlowStudioWorkspaceNotFoundError,
@@ -28,11 +29,13 @@ function isSanitizedFlowStudioError(
 ): error is
   | FlowStudioWorkspaceNotFoundError
   | FlowStudioReconciliationConflictError
-  | FlowStudioUnavailableError {
+  | FlowStudioUnavailableError
+  | FlowStudioInternalError {
   return (
     error instanceof FlowStudioWorkspaceNotFoundError ||
     error instanceof FlowStudioReconciliationConflictError ||
-    error instanceof FlowStudioUnavailableError
+    error instanceof FlowStudioUnavailableError ||
+    error instanceof FlowStudioInternalError
   )
 }
 
@@ -82,30 +85,40 @@ export async function requestFlowWorkspaceSummary(
 
     const url = new URL(FLOW_STUDIO_SUMMARY_PATH, config.baseUrl).toString()
 
-    // egress-direct: Flow Studio is operator-owned Sim infrastructure, not tenant-routed egress.
-    const response = await fetch(url, {
-      method: 'POST',
-      redirect: 'error',
-      signal: controller.signal,
-      headers: {
-        accept: 'application/json',
-        authorization: `Bearer ${config.adminToken}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(assertion.data),
-    })
+    let response: Response
+    try {
+      // egress-direct: Flow Studio is operator-owned Sim infrastructure, not tenant-routed egress.
+      response = await fetch(url, {
+        method: 'POST',
+        redirect: 'error',
+        signal: controller.signal,
+        headers: {
+          accept: 'application/json',
+          authorization: `Bearer ${config.adminToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(assertion.data),
+      })
+    } catch {
+      throw new FlowStudioUnavailableError()
+    }
 
     if (!response.ok) {
       await discardResponseBody(response, controller.signal)
       throw statusError(response.status)
     }
 
-    const body = await readResponseToBufferWithLimit(response, {
-      maxBytes: FLOW_STUDIO_MAX_RESPONSE_BYTES,
-      label: 'Flow Studio response',
-      signal: controller.signal,
-      requestMethod: 'POST',
-    })
+    let body: Buffer
+    try {
+      body = await readResponseToBufferWithLimit(response, {
+        maxBytes: FLOW_STUDIO_MAX_RESPONSE_BYTES,
+        label: 'Flow Studio response',
+        signal: controller.signal,
+        requestMethod: 'POST',
+      })
+    } catch {
+      throw new FlowStudioUnavailableError()
+    }
 
     let decoded: unknown
     try {
@@ -122,7 +135,7 @@ export async function requestFlowWorkspaceSummary(
     return parsed.data
   } catch (error) {
     if (isSanitizedFlowStudioError(error)) throw error
-    throw new FlowStudioUnavailableError()
+    throw new FlowStudioInternalError()
   } finally {
     clearTimeout(timeout)
   }

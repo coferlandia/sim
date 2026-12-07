@@ -22,3 +22,10 @@ export class FlowStudioReconciliationConflictError extends OrchestrationError {
     this.name = 'FlowStudioReconciliationConflictError'
   }
 }
+
+export class FlowStudioInternalError extends OrchestrationError {
+  constructor() {
+    super('internal', 'Flow Studio request failed')
+    this.name = 'FlowStudioInternalError'
+  }
+}
