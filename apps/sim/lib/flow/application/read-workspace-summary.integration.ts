@@ -87,7 +87,12 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
     await runtime.db.insert(runtime.schema.member).values([
       { id: generateId(), userId: ownerId, organizationId: operatorOrganizationId, role: 'owner' },
       { id: generateId(), userId: adminId, organizationId: operatorOrganizationId, role: 'admin' },
-      { id: generateId(), userId: memberId, organizationId: operatorOrganizationId, role: 'member' },
+      {
+        id: generateId(),
+        userId: memberId,
+        organizationId: operatorOrganizationId,
+        role: 'member',
+      },
       {
         id: generateId(),
         userId: workspaceAdminId,
@@ -361,9 +366,7 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
     const [explicitWorkspaceAdmin] = await runtime.db
       .select({ permissionType: runtime.schema.permissions.permissionType })
       .from(runtime.schema.permissions)
-      .where(
-        runtime.eq(runtime.schema.permissions.userId, adminId)
-      )
+      .where(runtime.eq(runtime.schema.permissions.userId, adminId))
       .limit(1)
     expect(explicitWorkspaceAdmin?.permissionType).toBe('admin')
 
