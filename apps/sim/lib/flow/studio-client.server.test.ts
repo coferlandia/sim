@@ -1,7 +1,9 @@
+import { idMock, idMockFns, resetIdMock } from '@sim/testing/mocks/id.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const getFlowStudioEnabledConfigMock = vi.hoisted(() => vi.fn())
 
+vi.mock('@sim/utils/id', () => idMock)
 vi.mock('@/lib/flow/config.server', () => ({
   getFlowStudioEnabledConfig: getFlowStudioEnabledConfigMock,
 }))
@@ -21,6 +23,7 @@ function request() {
 
 describe('Flow Studio workspace summary client', () => {
   beforeEach(() => {
+    resetIdMock()
     getFlowStudioEnabledConfigMock.mockReturnValue({
       enabled: true,
       organizationId: 'operator-org',
@@ -268,6 +271,21 @@ describe('Flow Studio workspace summary client', () => {
       code: 'unavailable',
       message: 'Flow Studio is unavailable',
     })
+  })
+
+  it('maps an unexpected internal failure to sanitized internal without opening the network', async () => {
+    idMockFns.mockGenerateId.mockImplementationOnce(() => {
+      throw new Error('private request-id failure')
+    })
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(request()).rejects.toMatchObject({
+      name: 'FlowStudioInternalError',
+      code: 'internal',
+      message: 'Flow Studio request failed',
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('maps redirect refusal/network failure to unavailable', async () => {
