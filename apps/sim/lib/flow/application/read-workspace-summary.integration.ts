@@ -160,6 +160,13 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
     await runtime.db.insert(runtime.schema.permissions).values([
       {
         id: generateId(),
+        userId: adminId,
+        entityType: 'workspace',
+        entityId: operatorWorkspaceId,
+        permissionType: 'admin',
+      },
+      {
+        id: generateId(),
         userId: memberId,
         entityType: 'workspace',
         entityId: operatorWorkspaceId,
@@ -339,7 +346,7 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
     await expectDeniedWithoutFlow(make(), workspaceId, code)
   })
 
-  it('rechecks organization membership on every authorization', async () => {
+  it('rechecks organization membership even when explicit workspace admin remains', async () => {
     await expect(
       runtime.readFlowWorkspaceSummaryUseCase.authorize({
         principal: session(adminId),
@@ -350,6 +357,16 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
     await runtime.db
       .delete(runtime.schema.member)
       .where(runtime.eq(runtime.schema.member.userId, adminId))
+
+    const [explicitWorkspaceAdmin] = await runtime.db
+      .select({ permissionType: runtime.schema.permissions.permissionType })
+      .from(runtime.schema.permissions)
+      .where(
+        runtime.eq(runtime.schema.permissions.userId, adminId)
+      )
+      .limit(1)
+    expect(explicitWorkspaceAdmin?.permissionType).toBe('admin')
+
     await expectDeniedWithoutFlow(session(adminId), operatorWorkspaceId, 'forbidden')
   })
 
