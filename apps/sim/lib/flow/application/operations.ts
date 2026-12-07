@@ -5,6 +5,7 @@ export const flowWorkspaceOperations = {
     id: 'flow.workspace.summary.read',
     minimumRole: 'admin',
     workspaceApiKey: 'deny',
+    // principal-kind-parity-exempt: B1 requires scoped OAuth and intentionally denies personal API keys.
     principalKinds: ['session', 'oauth_access_token'],
     oauthScope: 'api:read',
     // permission-group-exempt: no module capability applies to this operator-owned metadata

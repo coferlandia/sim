@@ -3,6 +3,10 @@
  * Keeps personal API keys and OAuth access tokens admitted together in semantic
  * operation policies. Resolves local named arrays and spreads; an unreadable
  * value policy fails the audit instead of disappearing from its coverage.
+ *
+ * Reviewed OAuth-only operations may opt out with an immediately adjacent
+ * `principal-kind-parity-exempt:` comment carrying a non-empty rationale.
+ * The exemption never applies to personal-key-only or unresolved policies.
  * Principal branching and declarations outside application/operations.ts still
  * require application authorization tests.
  */
@@ -14,8 +18,9 @@ import ts from '@typescript/typescript6'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SCAN_ROOT = 'apps/sim/lib'
 const OPERATIONS_FILE = 'operations.ts'
+const OAUTH_ONLY_EXEMPTION = /^\/\/\s*principal-kind-parity-exempt:\s*(\S.*)$/
 
-/** The pair that must travel together. */
+/** The pair that must travel together unless an OAuth-only policy is explicitly reviewed. */
 export const USER_CREDENTIAL_PRINCIPAL_KINDS = ['personal_api_key', 'oauth_access_token'] as const
 
 interface Finding {
@@ -38,6 +43,7 @@ interface PrincipalKindDeclaration {
   line: number
   kinds: string[]
   unresolved?: boolean
+  oauthOnlyExemption?: string
 }
 
 /** Reads value policies and literal tuple declarations, without matching comments or strings. */
@@ -45,6 +51,7 @@ export function parsePrincipalKindLiterals(source: string): PrincipalKindDeclara
   const file = ts.createSourceFile(OPERATIONS_FILE, source, ts.ScriptTarget.Latest, true)
   const constants = new Map<string, ts.Expression>()
   const declarations: PrincipalKindDeclaration[] = []
+  const lines = source.split(/\r?\n/)
 
   function collect(node: ts.Node): void {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
@@ -93,6 +100,12 @@ export function parsePrincipalKindLiterals(source: string): PrincipalKindDeclara
     return undefined
   }
 
+  function readOAuthOnlyExemption(node: ts.Node): string | undefined {
+    const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line
+    if (line === 0) return undefined
+    return lines[line - 1]?.trim().match(OAUTH_ONLY_EXEMPTION)?.[1]?.trim() || undefined
+  }
+
   function visit(node: ts.Node): void {
     if (
       (ts.isPropertyAssignment(node) || ts.isPropertySignature(node)) &&
@@ -106,6 +119,9 @@ export function parsePrincipalKindLiterals(source: string): PrincipalKindDeclara
           line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
           kinds: kinds ?? [],
           ...(kinds ? {} : { unresolved: true }),
+          ...(readOAuthOnlyExemption(node)
+            ? { oauthOnlyExemption: readOAuthOnlyExemption(node) }
+            : {}),
         })
       }
     }
@@ -131,6 +147,7 @@ export function auditSource(file: string, source: string): { findings: Finding[]
       })
       continue
     }
+
     const hasPersonal = literal.kinds.includes(personal)
     const hasOauth = literal.kinds.includes(oauth)
     if (hasPersonal && hasOauth) {
@@ -138,6 +155,8 @@ export function auditSource(file: string, source: string): { findings: Finding[]
       continue
     }
     if (!hasPersonal && !hasOauth) continue
+    if (hasOauth && !hasPersonal && literal.oauthOnlyExemption) continue
+
     const named = hasPersonal ? personal : oauth
     const missing = hasPersonal ? oauth : personal
     findings.push({
@@ -146,7 +165,11 @@ export function auditSource(file: string, source: string): { findings: Finding[]
       message:
         `principalKinds names '${named}' without '${missing}'. A personal API key and an OAuth ` +
         'access token are the same authorization class — a person acting through their own ' +
-        'bearer credential — so an operation admits both or neither. Add the missing kind.',
+        'bearer credential — so an operation admits both or neither. ' +
+        (hasOauth
+          ? 'For an intentionally OAuth-only operation, use an immediately adjacent ' +
+            "'principal-kind-parity-exempt:' rationale after architecture review."
+          : 'Add the missing kind.'),
     })
   }
 
