@@ -1,4 +1,6 @@
-import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application/authorized-workspace-use-case'
+import {
+  defineAuthorizedWorkspaceUseCase,
+} from '@/lib/core/application/authorized-workspace-use-case'
 import { requireOrganizationMembership } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { flowWorkspaceOperations } from '@/lib/flow/application/operations'
