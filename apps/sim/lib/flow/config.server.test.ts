@@ -47,6 +47,9 @@ describe('Flow Studio server configuration', () => {
   it.each([
     ['missing organization', { ...validSource, operatorOrganizationId: undefined }],
     ['blank organization', { ...validSource, operatorOrganizationId: '   ' }],
+    ['organization with spaces', { ...validSource, operatorOrganizationId: 'operator org' }],
+    ['non-ASCII organization', { ...validSource, operatorOrganizationId: 'operátor' }],
+    ['overlong organization', { ...validSource, operatorOrganizationId: 'o'.repeat(161) }],
     ['missing token', { ...validSource, adminToken: undefined }],
     ['blank token', { ...validSource, adminToken: '   ' }],
     ['missing base URL', { ...validSource, baseUrl: undefined }],

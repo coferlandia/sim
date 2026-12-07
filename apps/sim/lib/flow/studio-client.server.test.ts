@@ -95,6 +95,55 @@ describe('Flow Studio workspace summary client', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it.each([
+    [
+      'an empty workspace ID',
+      { organizationId: 'operator-org', workspaceId: '', actorUserId: 'actor-user' },
+      'operator-org',
+    ],
+    [
+      'a workspace ID containing spaces',
+      { organizationId: 'operator-org', workspaceId: 'workspace id', actorUserId: 'actor-user' },
+      'operator-org',
+    ],
+    [
+      'a non-ASCII workspace ID',
+      { organizationId: 'operator-org', workspaceId: 'workspace-é', actorUserId: 'actor-user' },
+      'operator-org',
+    ],
+    [
+      'an overlong workspace ID',
+      { organizationId: 'operator-org', workspaceId: 'w'.repeat(161), actorUserId: 'actor-user' },
+      'operator-org',
+    ],
+    [
+      'an actor ID containing spaces',
+      { organizationId: 'operator-org', workspaceId, actorUserId: 'actor user' },
+      'operator-org',
+    ],
+    [
+      'a configured organization ID containing spaces',
+      { organizationId: 'operator org', workspaceId, actorUserId: 'actor-user' },
+      'operator org',
+    ],
+  ])('rejects %s before opening the network boundary', async (_label, assertion, configuredOrg) => {
+    getFlowStudioEnabledConfigMock.mockReturnValue({
+      enabled: true,
+      organizationId: configuredOrg,
+      adminToken: 'server-admin-token',
+      baseUrl: 'https://flow.internal/',
+    })
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(requestFlowWorkspaceSummary(assertion)).rejects.toMatchObject({
+      name: 'FlowStudioUnavailableError',
+      code: 'unavailable',
+      message: 'Flow Studio is unavailable',
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('accepts the strict unconfigured response', async () => {
     vi.stubGlobal(
       'fetch',
