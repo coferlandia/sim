@@ -2,6 +2,7 @@ import { generateId } from '@sim/utils/id'
 import { readResponseToBufferWithLimit } from '@/lib/core/utils/stream-limits'
 import { getFlowStudioEnabledConfig } from '@/lib/flow/config.server'
 import {
+  flowWorkspaceAssertionSchema,
   flowWorkspaceSummarySchema,
   type FlowWorkspaceSummary,
   type FlowWorkspaceSummaryRequest,
@@ -71,7 +72,14 @@ export async function requestFlowWorkspaceSummary(
   )
 
   try {
-    const requestId = generateId()
+    const assertion = flowWorkspaceAssertionSchema.safeParse({
+      organizationId: request.organizationId,
+      workspaceId: request.workspaceId,
+      actorUserId: request.actorUserId,
+      requestId: generateId(),
+    })
+    if (!assertion.success) throw new FlowStudioUnavailableError()
+
     const url = new URL(FLOW_STUDIO_SUMMARY_PATH, config.baseUrl).toString()
 
     // egress-direct: Flow Studio is operator-owned Sim infrastructure, not tenant-routed egress.
@@ -84,12 +92,7 @@ export async function requestFlowWorkspaceSummary(
         authorization: `Bearer ${config.adminToken}`,
         'content-type': 'application/json',
       },
-      body: JSON.stringify({
-        organizationId: request.organizationId,
-        workspaceId: request.workspaceId,
-        actorUserId: request.actorUserId,
-        requestId,
-      }),
+      body: JSON.stringify(assertion.data),
     })
 
     if (!response.ok) {

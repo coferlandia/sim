@@ -1,5 +1,6 @@
 import { getEnv } from '@/lib/core/config/env'
 import { isAuthDisabled } from '@/lib/core/config/env-flags'
+import { flowOpaqueIdSchema } from '@/lib/flow/contracts'
 import { FlowStudioUnavailableError } from '@/lib/flow/errors'
 
 interface DisabledFlowStudioConfig {
@@ -44,6 +45,12 @@ function requireNonBlank(value: string | undefined): string {
   return normalized
 }
 
+function requireOpaqueId(value: string | undefined): string {
+  const parsed = flowOpaqueIdSchema.safeParse(value)
+  if (!parsed.success) throw new FlowStudioUnavailableError()
+  return parsed.data
+}
+
 function requireBaseUrl(value: string | undefined): string {
   const raw = requireNonBlank(value)
 
@@ -82,7 +89,7 @@ export function resolveFlowStudioConfig(source: FlowStudioConfigSource): FlowStu
 
   return {
     enabled: true,
-    organizationId: requireNonBlank(source.operatorOrganizationId),
+    organizationId: requireOpaqueId(source.operatorOrganizationId),
     adminToken: requireNonBlank(source.adminToken),
     baseUrl: requireBaseUrl(source.baseUrl),
   }
