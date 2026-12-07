@@ -1,6 +1,4 @@
-import {
-  defineAuthorizedWorkspaceUseCase,
-} from '@/lib/core/application/authorized-workspace-use-case'
+import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application/authorized-workspace-use-case'
 import { requireOrganizationMembership } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { flowWorkspaceOperations } from '@/lib/flow/application/operations'
@@ -10,7 +8,7 @@ import { FlowStudioUnavailableError } from '@/lib/flow/errors'
 import { requestFlowWorkspaceSummary } from '@/lib/flow/studio-client.server'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
-export interface ReadFlowWorkspaceSummaryInput {
+interface ReadFlowWorkspaceSummaryInput {
   workspaceId: string
 }
 

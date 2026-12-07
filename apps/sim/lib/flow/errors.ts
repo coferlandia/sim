@@ -1,6 +1,6 @@
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
-export const FLOW_STUDIO_UNAVAILABLE_MESSAGE = 'Flow Studio is unavailable'
+const FLOW_STUDIO_UNAVAILABLE_MESSAGE = 'Flow Studio is unavailable'
 
 export class FlowStudioUnavailableError extends OrchestrationError {
   constructor() {

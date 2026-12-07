@@ -2,20 +2,20 @@ import { getEnv } from '@/lib/core/config/env'
 import { isAuthDisabled } from '@/lib/core/config/env-flags'
 import { FlowStudioUnavailableError } from '@/lib/flow/errors'
 
-export interface DisabledFlowStudioConfig {
+interface DisabledFlowStudioConfig {
   enabled: false
 }
 
-export interface EnabledFlowStudioConfig {
+interface EnabledFlowStudioConfig {
   enabled: true
   organizationId: string
   adminToken: string
   baseUrl: string
 }
 
-export type FlowStudioConfig = DisabledFlowStudioConfig | EnabledFlowStudioConfig
+type FlowStudioConfig = DisabledFlowStudioConfig | EnabledFlowStudioConfig
 
-export interface FlowStudioConfigSource {
+interface FlowStudioConfigSource {
   enabled: string | boolean | number | undefined
   operatorOrganizationId: string | undefined
   adminToken: string | undefined
