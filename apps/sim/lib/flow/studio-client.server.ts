@@ -1,0 +1,126 @@
+import { generateId } from '@sim/utils/id'
+import { readResponseToBufferWithLimit } from '@/lib/core/utils/stream-limits'
+import { getFlowStudioEnabledConfig } from '@/lib/flow/config.server'
+import {
+  flowWorkspaceSummarySchema,
+  type FlowWorkspaceSummary,
+  type FlowWorkspaceSummaryRequest,
+} from '@/lib/flow/contracts'
+import {
+  FlowStudioReconciliationConflictError,
+  FlowStudioUnavailableError,
+  FlowStudioWorkspaceNotFoundError,
+} from '@/lib/flow/errors'
+
+const FLOW_STUDIO_SUMMARY_PATH = '/internal/studio/workspace-summary'
+const FLOW_STUDIO_TIMEOUT_MS = 5_000
+const FLOW_STUDIO_MAX_RESPONSE_BYTES = 64 * 1024
+
+function statusError(status: number): Error {
+  if (status === 404) return new FlowStudioWorkspaceNotFoundError()
+  if (status === 409) return new FlowStudioReconciliationConflictError()
+  return new FlowStudioUnavailableError()
+}
+
+function isSanitizedFlowStudioError(
+  error: unknown
+): error is
+  | FlowStudioWorkspaceNotFoundError
+  | FlowStudioReconciliationConflictError
+  | FlowStudioUnavailableError {
+  return (
+    error instanceof FlowStudioWorkspaceNotFoundError ||
+    error instanceof FlowStudioReconciliationConflictError ||
+    error instanceof FlowStudioUnavailableError
+  )
+}
+
+async function discardResponseBody(response: Response, signal: AbortSignal): Promise<void> {
+  try {
+    await readResponseToBufferWithLimit(response, {
+      maxBytes: FLOW_STUDIO_MAX_RESPONSE_BYTES,
+      label: 'Flow Studio response',
+      signal,
+      allowNoBodyFallback: true,
+      requestMethod: 'POST',
+    })
+  } catch {
+    await response.body?.cancel().catch(() => {})
+  }
+}
+
+/**
+ * Calls Flow's operator-owned private Studio boundary.
+ *
+ * This deliberately uses the platform's direct fetch rather than outboundFetch:
+ * the destination is Sim infrastructure configured by the operator, not a
+ * customer/vendor endpoint that should inherit tenant-specific egress routing.
+ */
+export async function requestFlowWorkspaceSummary(
+  request: FlowWorkspaceSummaryRequest
+): Promise<FlowWorkspaceSummary> {
+  const config = getFlowStudioEnabledConfig()
+  if (request.organizationId !== config.organizationId) {
+    throw new FlowStudioUnavailableError()
+  }
+
+  const controller = new AbortController()
+  const timeout = setTimeout(
+    () => controller.abort(new Error('Flow Studio request timed out')),
+    FLOW_STUDIO_TIMEOUT_MS
+  )
+
+  try {
+    const requestId = generateId()
+    const url = new URL(FLOW_STUDIO_SUMMARY_PATH, config.baseUrl).toString()
+
+    // egress-direct: Flow Studio is operator-owned Sim infrastructure, not tenant-routed egress.
+    const response = await fetch(url, {
+      method: 'POST',
+      redirect: 'error',
+      signal: controller.signal,
+      headers: {
+        accept: 'application/json',
+        authorization: `Bearer ${config.adminToken}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        organizationId: request.organizationId,
+        workspaceId: request.workspaceId,
+        actorUserId: request.actorUserId,
+        requestId,
+      }),
+    })
+
+    if (!response.ok) {
+      await discardResponseBody(response, controller.signal)
+      throw statusError(response.status)
+    }
+
+    const body = await readResponseToBufferWithLimit(response, {
+      maxBytes: FLOW_STUDIO_MAX_RESPONSE_BYTES,
+      label: 'Flow Studio response',
+      signal: controller.signal,
+      requestMethod: 'POST',
+    })
+
+    let decoded: unknown
+    try {
+      decoded = JSON.parse(body.toString('utf-8'))
+    } catch {
+      throw new FlowStudioUnavailableError()
+    }
+
+    const parsed = flowWorkspaceSummarySchema.safeParse(decoded)
+    if (!parsed.success || parsed.data.workspaceId !== request.workspaceId) {
+      throw new FlowStudioUnavailableError()
+    }
+
+    return parsed.data
+  } catch (error) {
+    if (isSanitizedFlowStudioError(error)) throw error
+    throw new FlowStudioUnavailableError()
+  } finally {
+    clearTimeout(timeout)
+  }
+}
