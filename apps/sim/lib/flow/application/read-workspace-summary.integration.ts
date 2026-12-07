@@ -370,7 +370,7 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
       .limit(1)
     expect(explicitWorkspaceAdmin?.permissionType).toBe('admin')
 
-    await expectDeniedWithoutFlow(session(adminId), operatorWorkspaceId, 'forbidden')
+    await expectDeniedWithoutFlow(session(adminId), operatorWorkspaceId, 'not_found')
   })
 
   it.each([
