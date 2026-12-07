@@ -30,9 +30,7 @@ describe('Flow Studio workspace summary client', () => {
   })
 
   afterEach(() => {
-    vi.unstubAllGlobals()
     vi.useRealTimers()
-    vi.restoreAllMocks()
   })
 
   it('posts only to the fixed private summary endpoint with server authority', async () => {
