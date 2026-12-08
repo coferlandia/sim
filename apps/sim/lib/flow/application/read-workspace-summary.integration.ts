@@ -1,9 +1,5 @@
 import type { Principal } from '@sim/auth/principal'
-import {
-  envFlagsMock,
-  resetEnvFlagsMock,
-  setEnvFlags,
-} from '@sim/testing/mocks/env-flags.mock'
+import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -289,11 +285,7 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
     }
   }, 30_000)
 
-  async function expectDeniedWithoutFlow(
-    principal: Principal,
-    workspaceId: string,
-    code?: string
-  ) {
+  async function expectDeniedWithoutFlow(principal: Principal, workspaceId: string, code?: string) {
     fetchMock.mockClear()
     const pending = runtime.readFlowWorkspaceSummaryUseCase.execute({
       principal,
@@ -344,14 +336,19 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
   })
 
   it.each([
-    ['ordinary member', () => session(memberId), operatorWorkspaceId, 'forbidden'],
-    ['workspace-only admin', () => session(workspaceAdminId), operatorWorkspaceId, 'forbidden'],
-    ['foreign organization admin', () => session(foreignAdminId), foreignWorkspaceId, 'not_found'],
-    ['personal workspace admin', () => session(ownerId), personalWorkspaceId, 'not_found'],
-    ['archived workspace', () => session(ownerId), archivedWorkspaceId, 'not_found'],
-    ['unknown workspace', () => session(ownerId), generateId(), 'not_found'],
-  ])('denies %s before contacting Flow', async (_case, make, workspaceId, code) => {
-    await expectDeniedWithoutFlow(make(), workspaceId, code)
+    ['ordinary member', () => session(memberId), () => operatorWorkspaceId, 'forbidden'],
+    ['workspace-only admin', () => session(workspaceAdminId), () => operatorWorkspaceId, 'forbidden'],
+    [
+      'foreign organization admin',
+      () => session(foreignAdminId),
+      () => foreignWorkspaceId,
+      'not_found',
+    ],
+    ['personal workspace admin', () => session(ownerId), () => personalWorkspaceId, 'not_found'],
+    ['archived workspace', () => session(ownerId), () => archivedWorkspaceId, 'not_found'],
+    ['unknown workspace', () => session(ownerId), () => generateId(), 'not_found'],
+  ])('denies %s before contacting Flow', async (_case, make, getWorkspaceId, code) => {
+    await expectDeniedWithoutFlow(make(), getWorkspaceId(), code)
   })
 
   it('rechecks organization membership even when explicit workspace admin remains', async () => {

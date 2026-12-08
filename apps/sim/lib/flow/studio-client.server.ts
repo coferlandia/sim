@@ -2,10 +2,10 @@ import { generateId } from '@sim/utils/id'
 import { readResponseToBufferWithLimit } from '@/lib/core/utils/stream-limits'
 import { getFlowStudioEnabledConfig } from '@/lib/flow/config.server'
 import {
-  flowWorkspaceAssertionSchema,
-  flowWorkspaceSummarySchema,
   type FlowWorkspaceSummary,
   type FlowWorkspaceSummaryRequest,
+  flowWorkspaceAssertionSchema,
+  flowWorkspaceSummarySchema,
 } from '@/lib/flow/contracts'
 import {
   FlowStudioInternalError,

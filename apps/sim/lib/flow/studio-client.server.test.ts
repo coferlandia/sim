@@ -170,10 +170,7 @@ describe('Flow Studio workspace summary client', () => {
   })
 
   it.each([
-    [
-      'an extra field',
-      { workspaceId, flowTenantId, status: 'ready', internal: 'do-not-expose' },
-    ],
+    ['an extra field', { workspaceId, flowTenantId, status: 'ready', internal: 'do-not-expose' }],
     ['a mismatched workspace', { workspaceId: 'other-workspace', flowTenantId, status: 'ready' }],
     ['a non-UUID tenant', { workspaceId, flowTenantId: 'tenant-1', status: 'ready' }],
     ['ready with no tenant', { workspaceId, flowTenantId: null, status: 'ready' }],
@@ -263,14 +260,13 @@ describe('Flow Studio workspace summary client', () => {
       })
     )
 
-    const pending = request()
-    await vi.advanceTimersByTimeAsync(60_000)
-
-    await expect(pending).rejects.toMatchObject({
+    const pending = expect(request()).rejects.toMatchObject({
       name: 'FlowStudioUnavailableError',
       code: 'unavailable',
       message: 'Flow Studio is unavailable',
     })
+    await vi.advanceTimersByTimeAsync(60_000)
+    await pending
   })
 
   it('maps an unexpected internal failure to sanitized internal without opening the network', async () => {

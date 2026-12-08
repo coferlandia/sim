@@ -1,7 +1,11 @@
 import { z } from 'zod'
 
 /** Flow 306-A OpaqueId: printable non-space ASCII, bounded for the private assertion boundary. */
-export const flowOpaqueIdSchema = z.string().min(1).max(160).regex(/^[!-~]+$/)
+export const flowOpaqueIdSchema = z
+  .string()
+  .min(1)
+  .max(160)
+  .regex(/^[!-~]+$/)
 
 export const flowWorkspaceAssertionSchema = z.strictObject({
   organizationId: flowOpaqueIdSchema,
