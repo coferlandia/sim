@@ -337,7 +337,12 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
 
   it.each([
     ['ordinary member', () => session(memberId), () => operatorWorkspaceId, 'forbidden'],
-    ['workspace-only admin', () => session(workspaceAdminId), () => operatorWorkspaceId, 'forbidden'],
+    [
+      'workspace-only admin',
+      () => session(workspaceAdminId),
+      () => operatorWorkspaceId,
+      'forbidden',
+    ],
     [
       'foreign organization admin',
       () => session(foreignAdminId),
