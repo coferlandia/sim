@@ -170,11 +170,11 @@ describe('createWorkflowWithState against PostgreSQL', () => {
         `)
         await db.execute(sql`
           CREATE FUNCTION import_fixture_refuse_delete() RETURNS trigger
-          LANGUAGE plpgsql AS $
+          LANGUAGE plpgsql AS $$
           BEGIN
             RAISE EXCEPTION 'Import fixture: compensating delete unavailable';
           END;
-          $
+          $$
         `)
         await db.execute(sql`
           CREATE TRIGGER import_fixture_refuse_delete_trigger
