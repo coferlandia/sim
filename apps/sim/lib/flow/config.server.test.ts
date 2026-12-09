@@ -45,7 +45,7 @@ describe('Flow Studio server configuration', () => {
   })
 
   it('preserves the exact visible ASCII token without imposing an ID length limit', () => {
-    const adminToken = '!' + 'a'.repeat(160) + '~'
+    const adminToken = `!${'a'.repeat(160)}~`
     expect(resolveFlowStudioConfig({ ...validSource, adminToken })).toMatchObject({
       enabled: true,
       adminToken,

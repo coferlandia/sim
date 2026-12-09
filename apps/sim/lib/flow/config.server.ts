@@ -45,6 +45,11 @@ function requireNonBlank(value: string | undefined): string {
   return normalized
 }
 
+function requireAdminToken(value: string | undefined): string {
+  if (!value || /[^!-~]/.test(value)) throw new FlowStudioUnavailableError()
+  return value
+}
+
 function requireOpaqueId(value: string | undefined): string {
   const parsed = flowOpaqueIdSchema.safeParse(value)
   if (!parsed.success) throw new FlowStudioUnavailableError()
@@ -90,7 +95,7 @@ export function resolveFlowStudioConfig(source: FlowStudioConfigSource): FlowStu
   return {
     enabled: true,
     organizationId: requireOpaqueId(source.operatorOrganizationId),
-    adminToken: requireNonBlank(source.adminToken),
+    adminToken: requireAdminToken(source.adminToken),
     baseUrl: requireBaseUrl(source.baseUrl),
   }
 }
