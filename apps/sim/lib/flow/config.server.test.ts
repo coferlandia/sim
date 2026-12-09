@@ -44,6 +44,14 @@ describe('Flow Studio server configuration', () => {
     })
   })
 
+  it('preserves the exact visible ASCII token without imposing an ID length limit', () => {
+    const adminToken = '!' + 'a'.repeat(160) + '~'
+    expect(resolveFlowStudioConfig({ ...validSource, adminToken })).toMatchObject({
+      enabled: true,
+      adminToken,
+    })
+  })
+
   it.each([
     ['missing organization', { ...validSource, operatorOrganizationId: undefined }],
     ['blank organization', { ...validSource, operatorOrganizationId: '   ' }],
@@ -52,6 +60,15 @@ describe('Flow Studio server configuration', () => {
     ['overlong organization', { ...validSource, operatorOrganizationId: 'o'.repeat(161) }],
     ['missing token', { ...validSource, adminToken: undefined }],
     ['blank token', { ...validSource, adminToken: '   ' }],
+    ['empty token', { ...validSource, adminToken: '' }],
+    ['leading space in token', { ...validSource, adminToken: ' token' }],
+    ['trailing space in token', { ...validSource, adminToken: 'token ' }],
+    ['internal space in token', { ...validSource, adminToken: 'to ken' }],
+    ['tab in token', { ...validSource, adminToken: 'to\tken' }],
+    ['trailing newline in token', { ...validSource, adminToken: 'token\n' }],
+    ['control in token', { ...validSource, adminToken: 'to\u0001ken' }],
+    ['DEL in token', { ...validSource, adminToken: 'to\u007fken' }],
+    ['non-ASCII token', { ...validSource, adminToken: 'tóken' }],
     ['missing base URL', { ...validSource, baseUrl: undefined }],
     ['auth disabled', { ...validSource, authDisabled: true }],
     ['invalid enable flag', { ...validSource, enabled: 'sometimes' }],
