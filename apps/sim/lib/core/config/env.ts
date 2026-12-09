@@ -346,6 +346,12 @@ export const env = createEnv({
     MOTHERSHIP_STAGING_URL:                z.string().url().optional(),            // Mothership staging environment URL
     MOTHERSHIP_PROD_URL:                   z.string().url().optional(),            // Mothership production environment URL
 
+    // Flow Studio operator integration (server-only)
+    FLOW_STUDIO_ENABLED:                   z.boolean().optional(),                 // Opt-in; disabled by default and fail-closed when enabled with incomplete authority
+    FLOW_OPERATOR_ORG_ID:                  z.string().min(1).optional(),           // Canonical Sim organization allowed to use Flow Studio
+    FLOW_STUDIO_ADMIN_TOKEN:               z.string().min(1).optional(),           // Server-only bearer authority for Flow's private Studio boundary
+    FLOW_STUDIO_BASE_URL:                  z.string().url().optional(),            // Operator-configured Flow service root; caller input never controls it
+
     // Infrastructure & Deployment
     NEXT_RUNTIME:                          z.string().optional(),                  // Next.js runtime environment
     DOCKER_BUILD:                          z.boolean().optional(),                 // Flag indicating Docker build environment
