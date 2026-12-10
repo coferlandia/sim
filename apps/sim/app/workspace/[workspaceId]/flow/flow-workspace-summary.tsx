@@ -1,0 +1,93 @@
+'use client'
+
+import { useSession } from '@/lib/auth/client'
+import { useFlowWorkspaceSummary } from '@/hooks/queries/flow'
+
+interface FlowWorkspaceSummaryProps {
+  workspaceId: string
+}
+
+export function FlowWorkspaceSummary({ workspaceId }: FlowWorkspaceSummaryProps) {
+  const { data: session } = useSession()
+  const userId = session?.user?.id
+  const summary = useFlowWorkspaceSummary(workspaceId, userId)
+
+  if (!userId) return null
+
+  if (summary.isPending) {
+    return (
+      <main className='flex min-h-full items-center justify-center p-6'>
+        <p className='text-[var(--text-muted)] text-sm'>Loading Flow…</p>
+      </main>
+    )
+  }
+
+  if (summary.isError) {
+    return (
+      <main className='mx-auto flex min-h-full w-full max-w-3xl items-center p-4 sm:p-8'>
+        <section className='w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-5 sm:p-6'>
+          <h1 className='font-semibold text-[var(--text-primary)] text-lg'>Flow</h1>
+          <p className='mt-2 text-[var(--text-muted)] text-sm'>
+            Flow is unavailable for this workspace.
+          </p>
+          <button
+            type='button'
+            className='mt-4 rounded-md border border-[var(--border)] px-3 py-2 font-medium text-[var(--text-primary)] text-sm hover:bg-[var(--surface-2)]'
+            disabled={summary.isFetching}
+            onClick={() => void summary.refetch()}
+          >
+            {summary.isFetching ? 'Retrying…' : 'Retry'}
+          </button>
+        </section>
+      </main>
+    )
+  }
+
+  const data = summary.data
+
+  return (
+    <main className='mx-auto w-full max-w-3xl p-4 sm:p-8'>
+      <header>
+        <h1 className='font-semibold text-2xl text-[var(--text-primary)]'>Flow</h1>
+        <p className='mt-1 text-[var(--text-muted)] text-sm'>
+          Native Flow administration for this Sim workspace.
+        </p>
+      </header>
+
+      <section className='mt-6 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-5 sm:p-6'>
+        <div className='flex flex-col gap-1'>
+          <span className='font-medium text-[var(--text-muted)] text-xs uppercase tracking-wide'>
+            Status
+          </span>
+          <span className='font-medium text-[var(--text-primary)] text-base'>
+            {data.status === 'ready' ? 'Connected' : 'Not configured'}
+          </span>
+        </div>
+
+        <dl className='mt-5 grid gap-4 sm:grid-cols-2'>
+          <div>
+            <dt className='text-[var(--text-muted)] text-xs'>Sim workspace</dt>
+            <dd className='mt-1 break-all text-[var(--text-primary)] text-sm'>
+              {data.workspaceId}
+            </dd>
+          </div>
+          {data.status === 'ready' && (
+            <div>
+              <dt className='text-[var(--text-muted)] text-xs'>Flow tenant</dt>
+              <dd className='mt-1 break-all text-[var(--text-primary)] text-sm'>
+                {data.flowTenantId}
+              </dd>
+            </div>
+          )}
+        </dl>
+
+        {data.status === 'unconfigured' && (
+          <p className='mt-5 text-[var(--text-muted)] text-sm'>
+            This workspace does not have a Flow tenant binding yet. Initialization is handled
+            separately from this read-only page.
+          </p>
+        )}
+      </section>
+    </main>
+  )
+}

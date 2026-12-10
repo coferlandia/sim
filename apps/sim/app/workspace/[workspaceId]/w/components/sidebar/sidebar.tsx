@@ -377,6 +377,8 @@ interface SidebarProps {
   organizationHref: string | null
   /** Whether the user has a desktop registered to run their turns, so chats show desktop activity. */
   desktopExecutorRegistered: boolean
+  /** Presentation-only server decision; route/application authorization remains authoritative. */
+  flowStudioEnabled: boolean
 }
 
 /**
@@ -398,6 +400,7 @@ interface SidebarProps {
 export const Sidebar = memo(function Sidebar({
   organizationHref,
   desktopExecutorRegistered,
+  flowStudioEnabled,
 }: SidebarProps) {
   const { isCollapsed: isCollapsedProp, isPeeking, onToggle: toggleCollapsed } = useSidebarChrome()
   const isCollapsed = isCollapsedProp && !isPeeking
@@ -825,6 +828,14 @@ export const Sidebar = memo(function Sidebar({
     () =>
       [
         {
+          id: 'flow',
+          label: 'Flow',
+          icon: Workflow,
+          href: `/workspace/${workspaceId}/flow`,
+          hidden: !flowStudioEnabled,
+          restricted: false,
+        },
+        {
           id: 'tables',
           label: 'Tables',
           icon: Table,
@@ -870,6 +881,7 @@ export const Sidebar = memo(function Sidebar({
       ].filter((item) => !item.hidden),
     [
       workspaceId,
+      flowStudioEnabled,
       permissionConfig.hideFilesTab,
       permissionConfig.hideKnowledgeBaseTab,
       permissionConfig.hideTablesTab,
