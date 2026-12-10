@@ -68,17 +68,55 @@ jobs:
           mapfile -d '' sources < "$RUNNER_TEMP/flow-sources"
           bunx --no-install biome check "${sources[@]}"
 
-      - name: Check app types and native boundaries
+      - name: Check affected source and test types
+        shell: bash
         run: |
-          bun run --cwd apps/sim type-check
+          # Reuse the changed-root strategy certified by Flow's B1 delta gate.
+          # Explicit roots include selected tests; imports are checked transitively.
+          # The full app/test-type ratchet is separate Qualification evidence.
+          config=apps/sim/tsconfig.flow-delta.json
+          test ! -e "$config"
+          trap 'rm -f "$config"' EXIT
+          python3 - "$config" <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import sys
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          app = Path("apps/sim").resolve()
+          roots = {
+              "./" + Path(path).resolve().relative_to(app).as_posix()
+              for name in ("flow-sources", "flow-tests")
+              for path in (temp / name).read_bytes().decode().split("\0")
+              if path
+          }
+          if not roots:
+              raise ValueError("Missing affected type-check roots")
+          Path(sys.argv[1]).write_text(json.dumps({
+              "extends": "./tsconfig.json",
+              "compilerOptions": {"incremental": False},
+              "files": sorted(roots),
+              "include": ["**/*.d.ts", "../next-env.d.ts"],
+          }))
+          print("Scoped type-check roots:", *sorted(roots), sep="\n")
+          PY
+          bun run --cwd apps/sim type-check --project tsconfig.flow-delta.json
+
+      - name: Check native API contracts
+        run: |
           bun run check:api-validation:strict
           bun run check:api-contract-routes
+          bun run check:route-verbs
+
+      - name: Check native application boundaries
+        run: |
           bun run check:application-graph
           bun run check:client-boundary
-          bun run check:route-verbs
           bun run check:boundaries
-          bun run check:test-patterns
-          bun run check:test-types
+
+      - name: Check native test patterns
+        run: bun run check:test-patterns
 
       - name: Record exact-head Development result
         shell: bash
