@@ -1,0 +1,147 @@
+name: Flow Qualification — one-shot #341
+
+# Disposable control PR. Never merge this workflow. Activate only after exact-head review.
+on:
+  pull_request:
+    branches: [main]
+    types: [ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flow-qualification-once-341
+  cancel-in-progress: false
+
+jobs:
+  qualify:
+    if: github.repository == 'coferlandia/sim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/341-public-qualification-once' && github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CONTROL_HEAD: ${{ github.event.pull_request.head.sha }}
+      CONTROL_PR: ${{ github.event.pull_request.number }}
+      BASE_SHA: d65fca256b7fd68c38717a86278b33308da5b296
+      SIM_SHA: d90a8e4a8f12875499a4d9e9fd3404a132936dd0
+      EFFECTIVE_SHA: 4ab2918c2ea8e8a3871fbcdf710e12f80926fcbd
+      SIM_TREE: c4913412c8e94492df8d17a5d6d8633231b1eda6
+    steps:
+      - name: Checkout exact reviewed control
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Bind control and frozen target
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          [[ "$CONTROL_PR" =~ ^[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$CONTROL_HEAD"
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/qualification/base \
+            "+refs/pull/$CONTROL_PR/head:refs/qualification/control" \
+            "+refs/pull/$CONTROL_PR/merge:refs/qualification/control-merge" \
+            +refs/pull/12/head:refs/qualification/head \
+            +refs/pull/12/merge:refs/qualification/effective
+          test "$(git rev-parse refs/qualification/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/qualification/control)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/qualification/control-merge)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 "$GITHUB_SHA")" = "$GITHUB_SHA $BASE_SHA $CONTROL_HEAD"
+          test "$(git rev-parse "$GITHUB_SHA^{tree}")" = "$(git rev-parse "$CONTROL_HEAD^{tree}")"
+          git merge-base --is-ancestor "$BASE_SHA" "$CONTROL_HEAD"
+          test "$(git diff --name-status --no-renames "$BASE_SHA" "$CONTROL_HEAD")" = $'A\t.github/workflows/flow-qualification-once.yml'
+          test "$(git rev-parse refs/qualification/head)" = "$SIM_SHA"
+          test "$(git rev-parse refs/qualification/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-list --parents -n 1 "$EFFECTIVE_SHA")" = "$EFFECTIVE_SHA $BASE_SHA $SIM_SHA"
+          test "$(git rev-parse "$SIM_SHA^{tree}")" = "$SIM_TREE"
+          test "$(git rev-parse "$EFFECTIVE_SHA^{tree}")" = "$SIM_TREE"
+          git merge-base --is-ancestor "$BASE_SHA" "$SIM_SHA"
+          git diff --check "$BASE_SHA" "$SIM_SHA"
+          printf 'Control head: %s\nControl merge: %s\nTarget head: %s\nTarget base: %s\nTarget merge: %s\n' \
+            "$CONTROL_HEAD" "$GITHUB_SHA" "$SIM_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Install checksum-verified actionlint
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL -o "$archive" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color -shellcheck= -pyflakes= .github/workflows/flow-qualification-once.yml
+
+      - name: Switch to frozen Sim target and validate gate policy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git checkout --detach "$SIM_SHA"
+          test "$(git rev-parse HEAD)" = "$SIM_SHA"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          "$RUNNER_TEMP/actionlint" -color -shellcheck= -pyflakes= .github/workflows/flow-development.yml
+          python3 -B .github/scripts/test-flow-development-scope.py -v
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        with:
+          node-version: '24'
+
+      - name: Install frozen dependencies and verify native compiler
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(bun --version)" = 1.4.4
+          node --version
+          free -h
+          df -h .
+          bun install --frozen-lockfile --ignore-scripts
+          bun run check:native-typecheck
+
+      - name: Full native app types and test-type ratchet
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          app_status=0
+          /usr/bin/time -v bun run --cwd apps/sim type-check || app_status=$?
+          ratchet_status=0
+          /usr/bin/time -v bun run scripts/check-test-types.ts --report "$RUNNER_TEMP/test-types" || ratchet_status=$?
+          printf 'Full app type-check status: %s\nNative test-type ratchet status: %s\n' \
+            "$app_status" "$ratchet_status" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$app_status" = 0
+          test "$ratchet_status" = 0
+
+      - name: Upload native test-type diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qualification-test-types
+          path: ${{ runner.temp }}/test-types/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Revalidate refs and record exact Qualification PASS
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/qualification/base \
+            "+refs/pull/$CONTROL_PR/head:refs/qualification/control" \
+            "+refs/pull/$CONTROL_PR/merge:refs/qualification/control-merge" \
+            +refs/pull/12/head:refs/qualification/head \
+            +refs/pull/12/merge:refs/qualification/effective
+          test "$(git rev-parse refs/qualification/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/qualification/control)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/qualification/control-merge)" = "$GITHUB_SHA"
+          test "$(git rev-parse refs/qualification/head)" = "$SIM_SHA"
+          test "$(git rev-parse refs/qualification/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-parse HEAD)" = "$SIM_SHA"
+          git diff --exit-code
+          git diff --cached --exit-code
+          printf 'CI-only Qualification PASS\nControl: %s\nControl merge: %s\nCandidate: %s\nBase: %s\nEffective: %s\nTree: %s\n' \
+            "$CONTROL_HEAD" "$GITHUB_SHA" "$SIM_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" "$SIM_TREE" | tee -a "$GITHUB_STEP_SUMMARY"
