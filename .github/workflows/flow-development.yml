@@ -95,9 +95,15 @@ jobs:
               raise ValueError("Missing affected type-check roots")
           Path(sys.argv[1]).write_text(json.dumps({
               "extends": "./tsconfig.json",
-              "compilerOptions": {"incremental": False},
+              # A clean checkout has no generated next-env.d.ts. Load the
+              # actual framework types, not a local approximation of RequestInit.
+              "compilerOptions": {"incremental": False, "types": ["node", "next"]},
               "files": sorted(roots),
-              "include": ["**/*.d.ts", "../next-env.d.ts"],
+              "include": [
+                  "**/*.d.ts",
+                  "../next-env.d.ts",
+                  "../../packages/emcn/src/css-modules.d.ts",
+              ],
           }))
           print("Scoped type-check roots:", *sorted(roots), sep="\n")
           PY
