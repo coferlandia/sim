@@ -1,0 +1,120 @@
+name: Flow B2a Qualification — one-shot
+on:
+  pull_request:
+    branches: [main]
+    types: [ready_for_review]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.repository == 'coferlandia/sim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/306-b2a-qualification-once' && github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CONTROL_HEAD: ${{ github.event.pull_request.head.sha }}
+      CONTROL_PR: ${{ github.event.pull_request.number }}
+      BASE_SHA: bc3114ca964571f35dd4718584e5df91f359f9b4
+      TARGET_SHA: ddeb6a0a190020a845a5b3ba4fc25c5f9bd97d72
+      EFFECTIVE_SHA: e8f1199b51e3813eaf8c570dc4906329886de038
+    steps:
+      - name: Checkout reviewed control
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind control and exact B2a candidate
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/qualification/base \
+            "+refs/pull/$CONTROL_PR/head:refs/qualification/control" \
+            "+refs/pull/$CONTROL_PR/merge:refs/qualification/control-merge" \
+            +refs/pull/14/head:refs/qualification/target \
+            +refs/pull/14/merge:refs/qualification/effective
+          test "$(git rev-parse HEAD)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/qualification/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/qualification/control)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/qualification/control-merge)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 "$GITHUB_SHA")" = "$GITHUB_SHA $BASE_SHA $CONTROL_HEAD"
+          test "$(git diff --name-status --no-renames "$BASE_SHA" "$CONTROL_HEAD")" = $'A\t.github/workflows/flow-b2a-qualification-once.yml'
+          test "$(git rev-parse refs/qualification/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/qualification/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-list --parents -n 1 "$EFFECTIVE_SHA")" = "$EFFECTIVE_SHA $BASE_SHA $TARGET_SHA"
+          git checkout --detach "$TARGET_SHA"
+          expected=$'A\tapps/sim/app/api/flow/workspaces/[workspaceId]/summary/route.test.ts\nA\tapps/sim/app/api/flow/workspaces/[workspaceId]/summary/route.ts\nA\tapps/sim/lib/api/contracts/flow.ts'
+          test "$(git diff --name-status --no-renames "$BASE_SHA" "$TARGET_SHA")" = "$expected"
+          test "$(git rev-parse "$TARGET_SHA:apps/sim/app/api/flow/workspaces/[workspaceId]/summary/route.test.ts")" = c1eb424af5b8a4d3f33f3bcf8c092c3372a779a5
+          test "$(git rev-parse "$TARGET_SHA:apps/sim/app/api/flow/workspaces/[workspaceId]/summary/route.ts")" = a47ac8519fd2c8b1e702c50a76281da19f347d15
+          test "$(git rev-parse "$TARGET_SHA:apps/sim/lib/api/contracts/flow.ts")" = 5cd82a42452b386f96c78c544e8423bf01c2f424
+          git diff --check "$BASE_SHA" "$TARGET_SHA"
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Select exact Test Impact and validate
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 -B .github/scripts/test-flow-development-scope.py -v
+          python3 - <<'PY'
+          import json, os
+          fence = chr(96) * 3
+          body = fence + 'flow-test-impact\n' + json.dumps({'apps/sim/lib/api/contracts/flow.ts':['apps/sim/app/api/flow/workspaces/[workspaceId]/summary/route.test.ts']}) + '\n' + fence
+          open(os.environ['RUNNER_TEMP'] + '/b2a-event.json','w').write(json.dumps({'pull_request':{'body':body}}))
+          PY
+          export HEAD_SHA="$TARGET_SHA"
+          export GITHUB_EVENT_PATH="$RUNNER_TEMP/b2a-event.json"
+          python3 -B .github/scripts/flow-development-scope.py select
+          mapfile -d '' tests < "$RUNNER_TEMP/flow-tests"
+          bun run --cwd apps/sim test --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/flow-vitest.json" "${tests[@]}"
+          python3 -B .github/scripts/flow-development-scope.py verify
+          mapfile -d '' sources < "$RUNNER_TEMP/flow-sources"
+          bunx --no-install biome check "${sources[@]}"
+      - name: Native compiler identity and changed-root types
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bun run check:native-typecheck
+          config=apps/sim/tsconfig.flow-qualification.json
+          trap 'rm -f "$config"' EXIT
+          python3 - "$config" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          temp=Path(os.environ['RUNNER_TEMP'])
+          app=Path('apps/sim').resolve()
+          roots={'./'+Path(p).resolve().relative_to(app).as_posix() for n in ('flow-sources','flow-tests') for p in (temp/n).read_bytes().decode().split('\0') if p}
+          Path(sys.argv[1]).write_text(json.dumps({'extends':'./tsconfig.json','compilerOptions':{'incremental':False,'types':['node','next']},'files':sorted(roots),'include':['**/*.d.ts','../next-env.d.ts','../../packages/emcn/src/css-modules.d.ts']}))
+          PY
+          bun run --cwd apps/sim type-check --project tsconfig.flow-qualification.json
+      - name: Native API and architecture audits
+        run: |
+          bun run check:api-validation:strict
+          bun run check:api-contract-routes
+          bun run check:route-verbs
+          bun run check:application-graph
+          bun run check:client-boundary
+          bun run check:boundaries
+          bun run check:test-patterns
+      - name: Revalidate target and record PASS
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/qualification/base \
+            +refs/pull/14/head:refs/qualification/target \
+            +refs/pull/14/merge:refs/qualification/effective
+          test "$(git rev-parse refs/qualification/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/qualification/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/qualification/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          git diff --exit-code
+          git diff --cached --exit-code
+          printf 'B2a Qualification PASS\nCandidate: %s\nBase: %s\nEffective: %s\n' "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
