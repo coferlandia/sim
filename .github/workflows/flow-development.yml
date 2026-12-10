@@ -1,0 +1,196 @@
+name: Flow Development
+
+# Focused source feedback only. This is not Qualification or release authority.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flow-development-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Gate
+    if: github.repository == 'coferlandia/sim' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'issue-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Test focused gate policy
+        run: python3 -B .github/scripts/test-flow-development-scope.py -v
+
+      - name: Bind candidate and select native tests
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA"
+          git diff --check "$BASE_SHA" "$HEAD_SHA"
+          printf 'Development candidate: %s\nBase: %s\n' "$HEAD_SHA" "$BASE_SHA"
+          python3 -B .github/scripts/flow-development-scope.py select
+
+      - name: Exercise product-mode acceptance on gate bootstrap
+        shell: bash
+        run: |
+          if [[ "$(cat "$RUNNER_TEMP/flow-mode")" != bootstrap ]]; then
+            echo 'Ordinary product PR: no acceptance fixture needed.'
+            exit 0
+          fi
+          # The fixture stays in this disposable checkout. Never push its commit
+          # or report it as product Development for the actual PR.
+          cp "$RUNNER_TEMP/flow-impact" "$RUNNER_TEMP/flow-bootstrap-impact"
+          source=apps/sim/lib/api/contracts/project-file-uploads.ts
+          test_file=apps/sim/lib/api/server/routes/internal-json-route.test.ts
+          test -f "$source"
+          test -f "$test_file"
+          test ! -e "${source%.ts}.test.ts"
+          test ! -e "${source%.ts}.test.tsx"
+          printf '// Flow Development acceptance fixture (runner-local only).\n' >> "$source"
+          printf '// Flow Development acceptance fixture (runner-local only).\n' >> "$test_file"
+          git add -- "$source" "$test_file"
+          git -c user.name='Flow CI fixture' -c user.email='fixture@invalid.example' \
+            -c commit.gpgsign=false -c core.hooksPath=/dev/null \
+            commit -m 'Temporary product-mode acceptance fixture'
+          fixture_head="$(git rev-parse HEAD)"
+          test "$(git rev-parse HEAD^)" = "$HEAD_SHA"
+          git diff --check "$HEAD_SHA" "$fixture_head"
+          printf '%s\n' "$fixture_head" > "$RUNNER_TEMP/flow-fixture-head"
+          printf 'Controlled fixture head: %s; base: %s\n' "$fixture_head" "$HEAD_SHA"
+          python3 - "$source" "$test_file" <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import sys
+
+          mapping = {sys.argv[1]: [sys.argv[2]]}
+          fence = chr(96) * 3
+          body = fence + "flow-test-impact\n" + json.dumps(mapping) + "\n" + fence
+          Path(os.environ["RUNNER_TEMP"], "flow-fixture-event.json").write_text(
+              json.dumps({"pull_request": {"body": body}})
+          )
+          print("Controlled fixture Test Impact:", json.dumps(mapping))
+          PY
+          BASE_SHA="$HEAD_SHA" HEAD_SHA="$fixture_head" \
+            GITHUB_EVENT_PATH="$RUNNER_TEMP/flow-fixture-event.json" \
+            python3 -B .github/scripts/flow-development-scope.py select
+          test "$(cat "$RUNNER_TEMP/flow-mode")" = product
+          test "$(cat "$RUNNER_TEMP/flow-impact")" != "$(cat "$RUNNER_TEMP/flow-bootstrap-impact")"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        with:
+          node-version: '24'
+
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Run affected native Vitest files
+        shell: bash
+        run: |
+          mapfile -d '' tests < "$RUNNER_TEMP/flow-tests"
+          bun run --cwd apps/sim test --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/flow-vitest.json" "${tests[@]}"
+          python3 -B .github/scripts/flow-development-scope.py verify
+
+      - name: Check changed source with Biome
+        shell: bash
+        run: |
+          mapfile -d '' sources < "$RUNNER_TEMP/flow-sources"
+          bunx --no-install biome check "${sources[@]}"
+
+      - name: Check affected source and test types
+        shell: bash
+        run: |
+          # Reuse the changed-root strategy certified by Flow's B1 delta gate.
+          # Explicit roots include selected tests; imports are checked transitively.
+          # The full app/test-type ratchet is separate Qualification evidence.
+          config=apps/sim/tsconfig.flow-delta.json
+          test ! -e "$config"
+          trap 'rm -f "$config"' EXIT
+          python3 - "$config" <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import sys
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          app = Path("apps/sim").resolve()
+          roots = {
+              "./" + Path(path).resolve().relative_to(app).as_posix()
+              for name in ("flow-sources", "flow-tests")
+              for path in (temp / name).read_bytes().decode().split("\0")
+              if path
+          }
+          if not roots:
+              raise ValueError("Missing affected type-check roots")
+          Path(sys.argv[1]).write_text(json.dumps({
+              "extends": "./tsconfig.json",
+              # A clean checkout has no generated next-env.d.ts. Load the
+              # actual framework types, not a local approximation of RequestInit.
+              "compilerOptions": {"incremental": False, "types": ["node", "next"]},
+              "files": sorted(roots),
+              "include": [
+                  "**/*.d.ts",
+                  "../next-env.d.ts",
+                  "../../packages/emcn/src/css-modules.d.ts",
+              ],
+          }))
+          print("Scoped type-check roots:", *sorted(roots), sep="\n")
+          PY
+          bun run --cwd apps/sim type-check --project tsconfig.flow-delta.json
+
+      - name: Check native API contracts
+        run: |
+          bun run check:api-validation:strict
+          bun run check:api-contract-routes
+          bun run check:route-verbs
+
+      - name: Check native application boundaries
+        run: |
+          bun run check:application-graph
+          bun run check:client-boundary
+          bun run check:boundaries
+
+      - name: Check native test patterns
+        run: bun run check:test-patterns
+
+      - name: Record exact-head Development result
+        shell: bash
+        run: |
+          mode="$(cat "$RUNNER_TEMP/flow-mode")"
+          impact="$(cat "$RUNNER_TEMP/flow-impact")"
+          if [[ -f "$RUNNER_TEMP/flow-fixture-head" ]]; then
+            fixture_head="$(cat "$RUNNER_TEMP/flow-fixture-head")"
+            test "$mode" = product
+            test "$(git rev-parse HEAD)" = "$fixture_head"
+            test "$(git rev-parse HEAD^)" = "$HEAD_SHA"
+            git diff --exit-code
+            git diff --cached --exit-code
+            printf 'Controlled product-mode acceptance PASS: %s (base %s; Test Impact %s)\n' \
+              "$fixture_head" "$HEAD_SHA" "$impact" | tee -a "$GITHUB_STEP_SUMMARY"
+            git checkout --detach "$HEAD_SHA"
+            mode=bootstrap
+            impact="$(cat "$RUNNER_TEMP/flow-bootstrap-impact")"
+          fi
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          git diff --exit-code
+          git diff --cached --exit-code
+          printf 'Focused Development PASS: %s (base %s; mode %s; Test Impact %s)\n' \
+            "$HEAD_SHA" "$BASE_SHA" "$mode" "$impact" | tee -a "$GITHUB_STEP_SUMMARY"
