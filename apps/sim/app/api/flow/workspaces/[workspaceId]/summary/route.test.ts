@@ -21,7 +21,6 @@ vi.mock('@/lib/flow/application/read-workspace-summary', async () => {
   }
 })
 
-import { GET } from '@/app/api/flow/workspaces/[workspaceId]/summary/route'
 import {
   InsufficientWorkspacePermissionsError,
   NoWorkspaceAccessError,
@@ -30,6 +29,7 @@ import {
   FlowStudioReconciliationConflictError,
   FlowStudioUnavailableError,
 } from '@/lib/flow/errors'
+import { GET } from '@/app/api/flow/workspaces/[workspaceId]/summary/route'
 
 const workspaceId = 'workspace-1'
 const ready = {
@@ -42,7 +42,7 @@ const unconfigured = { workspaceId, flowTenantId: null, status: 'unconfigured' }
 async function request(method = 'GET', query = '', id = workspaceId) {
   const response = await GET(
     new NextRequest(
-      'http://localhost/api/flow/workspaces/' + encodeURIComponent(id) + '/summary' + query,
+      `http://localhost/api/flow/workspaces/${encodeURIComponent(id)}/summary${query}`,
       { method }
     ),
     createRouteContext({ workspaceId: id })
