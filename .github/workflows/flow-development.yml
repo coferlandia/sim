@@ -42,6 +42,53 @@ jobs:
           printf 'Development candidate: %s\nBase: %s\n' "$HEAD_SHA" "$BASE_SHA"
           python3 -B .github/scripts/flow-development-scope.py select
 
+      - name: Exercise product-mode acceptance on gate bootstrap
+        shell: bash
+        run: |
+          if [[ "$(cat "$RUNNER_TEMP/flow-mode")" != bootstrap ]]; then
+            echo 'Ordinary product PR: no acceptance fixture needed.'
+            exit 0
+          fi
+          # The fixture stays in this disposable checkout. Never push its commit
+          # or report it as product Development for the actual PR.
+          cp "$RUNNER_TEMP/flow-impact" "$RUNNER_TEMP/flow-bootstrap-impact"
+          source=apps/sim/lib/api/contracts/project-file-uploads.ts
+          test_file=apps/sim/lib/api/server/routes/internal-json-route.test.ts
+          test -f "$source"
+          test -f "$test_file"
+          test ! -e "${source%.ts}.test.ts"
+          test ! -e "${source%.ts}.test.tsx"
+          printf '// Flow Development acceptance fixture (runner-local only).\n' >> "$source"
+          printf '// Flow Development acceptance fixture (runner-local only).\n' >> "$test_file"
+          git add -- "$source" "$test_file"
+          git -c user.name='Flow CI fixture' -c user.email='fixture@invalid.example' \
+            -c commit.gpgsign=false -c core.hooksPath=/dev/null \
+            commit -m 'Temporary product-mode acceptance fixture'
+          fixture_head="$(git rev-parse HEAD)"
+          test "$(git rev-parse HEAD^)" = "$HEAD_SHA"
+          git diff --check "$HEAD_SHA" "$fixture_head"
+          printf '%s\n' "$fixture_head" > "$RUNNER_TEMP/flow-fixture-head"
+          printf 'Controlled fixture head: %s; base: %s\n' "$fixture_head" "$HEAD_SHA"
+          python3 - "$source" "$test_file" <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import sys
+
+          mapping = {sys.argv[1]: [sys.argv[2]]}
+          fence = chr(96) * 3
+          body = fence + "flow-test-impact\n" + json.dumps(mapping) + "\n" + fence
+          Path(os.environ["RUNNER_TEMP"], "flow-fixture-event.json").write_text(
+              json.dumps({"pull_request": {"body": body}})
+          )
+          print("Controlled fixture Test Impact:", json.dumps(mapping))
+          PY
+          BASE_SHA="$HEAD_SHA" HEAD_SHA="$fixture_head" \
+            GITHUB_EVENT_PATH="$RUNNER_TEMP/flow-fixture-event.json" \
+            python3 -B .github/scripts/flow-development-scope.py select
+          test "$(cat "$RUNNER_TEMP/flow-mode")" = product
+          test "$(cat "$RUNNER_TEMP/flow-impact")" != "$(cat "$RUNNER_TEMP/flow-bootstrap-impact")"
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -127,8 +174,23 @@ jobs:
       - name: Record exact-head Development result
         shell: bash
         run: |
+          mode="$(cat "$RUNNER_TEMP/flow-mode")"
+          impact="$(cat "$RUNNER_TEMP/flow-impact")"
+          if [[ -f "$RUNNER_TEMP/flow-fixture-head" ]]; then
+            fixture_head="$(cat "$RUNNER_TEMP/flow-fixture-head")"
+            test "$mode" = product
+            test "$(git rev-parse HEAD)" = "$fixture_head"
+            test "$(git rev-parse HEAD^)" = "$HEAD_SHA"
+            git diff --exit-code
+            git diff --cached --exit-code
+            printf 'Controlled product-mode acceptance PASS: %s (base %s; Test Impact %s)\n' \
+              "$fixture_head" "$HEAD_SHA" "$impact" | tee -a "$GITHUB_STEP_SUMMARY"
+            git checkout --detach "$HEAD_SHA"
+            mode=bootstrap
+            impact="$(cat "$RUNNER_TEMP/flow-bootstrap-impact")"
+          fi
           test "$(git rev-parse HEAD)" = "$HEAD_SHA"
           git diff --exit-code
+          git diff --cached --exit-code
           printf 'Focused Development PASS: %s (base %s; mode %s; Test Impact %s)\n' \
-            "$HEAD_SHA" "$BASE_SHA" "$(cat "$RUNNER_TEMP/flow-mode")" "$(cat "$RUNNER_TEMP/flow-impact")" \
-            | tee -a "$GITHUB_STEP_SUMMARY"
+            "$HEAD_SHA" "$BASE_SHA" "$mode" "$impact" | tee -a "$GITHUB_STEP_SUMMARY"
