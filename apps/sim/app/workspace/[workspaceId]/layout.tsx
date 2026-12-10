@@ -12,6 +12,7 @@ import { hasDesktopBackgroundExecutor } from '@/lib/desktop/executor/availabilit
 import { isMothershipModelSelectorEnabled, isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { resolveOrganizationEntryPath } from '@/lib/navigation/resolve-app-entry'
 import { isProjectsEnabled } from '@/lib/projects/rollout.server'
+import { isFlowWorkspaceNavigationEnabled } from '@/lib/flow/navigation.server'
 import { resolveSimLinkOrganization } from '@/lib/sim-links/application/organization'
 import { isWorkflowTestsEnabled } from '@/lib/workflow-tests/feature-flag'
 import { isWorkflowCodeEnabled } from '@/lib/workflows/code/feature-flag'
@@ -97,6 +98,7 @@ async function WorkspaceContent({
     userId: session.user.id,
     sessionId: session.session.id,
   } as const
+  const flowStudioEnabled = isFlowWorkspaceNavigationEnabled(hostContext)
   const [
     cookieStore,
     ,
@@ -171,6 +173,7 @@ async function WorkspaceContent({
                         <Sidebar
                           organizationHref={organizationHref}
                           desktopExecutorRegistered={desktopExecutorRegistered}
+                          flowStudioEnabled={flowStudioEnabled}
                         />
                       }
                       initialSidebarCollapsed={initialSidebarCollapsed}
