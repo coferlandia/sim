@@ -3,6 +3,7 @@
  */
 
 import { act, type ReactNode } from 'react'
+import { sleep } from '@sim/utils/helpers'
 import {
   apiClientRequestMock,
   apiClientRequestMockFns,
@@ -56,7 +57,10 @@ function renderHookWithClient<T>(useHook: () => T) {
 
 async function flush() {
   await act(async () => {
-    for (let i = 0; i < 5; i++) await Promise.resolve()
+    for (let i = 0; i < 5; i++) {
+      await Promise.resolve()
+      await sleep(1)
+    }
   })
 }
 
