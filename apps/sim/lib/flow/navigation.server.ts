@@ -13,9 +13,7 @@ interface FlowWorkspaceNavigationContext {
  * Authorization still happens in the Flow application use case. Any malformed Flow
  * configuration hides the entry instead of making the rest of Sim unavailable.
  */
-export function isFlowWorkspaceNavigationEnabled(
-  context: FlowWorkspaceNavigationContext
-): boolean {
+export function isFlowWorkspaceNavigationEnabled(context: FlowWorkspaceNavigationContext): boolean {
   try {
     const config = getFlowStudioConfig()
     return (
