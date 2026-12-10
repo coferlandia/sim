@@ -1,0 +1,134 @@
+name: Flow B3 Qualification — one-shot
+on:
+  pull_request:
+    branches: [main]
+    types: [ready_for_review]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.repository == 'coferlandia/sim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/306-b3-qualification-once' && github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CONTROL_HEAD: ${{ github.event.pull_request.head.sha }}
+      CONTROL_PR: ${{ github.event.pull_request.number }}
+      BASE_SHA: 065d60e2b05d1ececeec1f006869fb1b4c7142cf
+      TARGET_SHA: 0357bbb8b40b4e08dd44b41eac5d7d7560585afb
+      EFFECTIVE_SHA: a8ac5ed0891f293b217d41a8a1eb7958ad8fdf00
+      EFFECTIVE_TREE: 7f8c4940f99b47552001ce9b995f7a5cab1f00e5
+    steps:
+      - name: Checkout reviewed control
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind control and exact B3 candidate
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/qualification/base \
+            "+refs/pull/$CONTROL_PR/head:refs/qualification/control" \
+            "+refs/pull/$CONTROL_PR/merge:refs/qualification/control-merge" \
+            +refs/pull/16/head:refs/qualification/target \
+            +refs/pull/16/merge:refs/qualification/effective
+          test "$(git rev-parse HEAD)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/qualification/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/qualification/control)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/qualification/control-merge)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 "$GITHUB_SHA")" = "$GITHUB_SHA $BASE_SHA $CONTROL_HEAD"
+          test "$(git diff --name-status --no-renames "$BASE_SHA" "$CONTROL_HEAD")" = $'A\t.github/workflows/flow-b3-qualification-once.yml'
+          test "$(git rev-parse refs/qualification/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/qualification/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-list --parents -n 1 "$EFFECTIVE_SHA")" = "$EFFECTIVE_SHA $BASE_SHA $TARGET_SHA"
+          test "$(git rev-parse "$EFFECTIVE_SHA^{tree}")" = "$EFFECTIVE_TREE"
+          git checkout --detach "$TARGET_SHA"
+          test "$(git rev-parse "$TARGET_SHA:apps/sim/app/workspace/[workspaceId]/flow/flow-workspace-summary.tsx")" = 4669e8f40aa9ecb7f11127543a03ba3ffa466ee9
+          test "$(git rev-parse "$TARGET_SHA:apps/sim/app/workspace/[workspaceId]/flow/page.tsx")" = ed1d4a929a4a7d5ebb84184ce8b67ec7aacb97a9
+          test "$(git rev-parse "$TARGET_SHA:apps/sim/app/workspace/[workspaceId]/layout.tsx")" = 9b087c68ed8531bd0c6198b164f06f800c54af02
+          test "$(git rev-parse "$TARGET_SHA:apps/sim/app/workspace/[workspaceId]/w/components/sidebar/sidebar.tsx")" = 3bbb6d168d246ab58ac37b3752cb511320fa221c
+          test "$(git rev-parse "$TARGET_SHA:apps/sim/hooks/queries/flow.test.tsx")" = 7d639fc0331c2143292a185837fd0e2c0d5a9fbf
+          test "$(git rev-parse "$TARGET_SHA:apps/sim/hooks/queries/flow.ts")" = dcea7ddadf6a86c944a2b0c3246bcb7a7bec5ead
+          test "$(git rev-parse "$TARGET_SHA:apps/sim/lib/flow/navigation.server.test.ts")" = 1103f04a1029916c717259018b729592bb000507
+          test "$(git rev-parse "$TARGET_SHA:apps/sim/lib/flow/navigation.server.ts")" = aa867a4e81ae09160e8becc67297690510b83de8
+          git diff --check "$BASE_SHA" "$TARGET_SHA"
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Select exact Test Impact and validate
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 -B .github/scripts/test-flow-development-scope.py -v
+          python3 - <<'PY'
+          import json, os
+          mapping = {
+            "apps/sim/lib/flow/navigation.server.ts": ["apps/sim/lib/flow/navigation.server.test.ts"],
+            "apps/sim/hooks/queries/flow.ts": ["apps/sim/hooks/queries/flow.test.tsx"],
+            "apps/sim/app/workspace/[workspaceId]/layout.tsx": ["apps/sim/lib/flow/navigation.server.test.ts"],
+            "apps/sim/app/workspace/[workspaceId]/w/components/sidebar/sidebar.tsx": ["apps/sim/lib/flow/navigation.server.test.ts"],
+            "apps/sim/app/workspace/[workspaceId]/flow/page.tsx": ["apps/sim/hooks/queries/flow.test.tsx"],
+            "apps/sim/app/workspace/[workspaceId]/flow/flow-workspace-summary.tsx": ["apps/sim/hooks/queries/flow.test.tsx"]
+          }
+          fence = chr(96) * 3
+          body = fence + "flow-test-impact\n" + json.dumps(mapping) + "\n" + fence
+          open(os.environ["RUNNER_TEMP"] + "/b3-event.json", "w").write(json.dumps({"pull_request":{"body":body}}))
+          PY
+          export HEAD_SHA="$TARGET_SHA"
+          export GITHUB_EVENT_PATH="$RUNNER_TEMP/b3-event.json"
+          python3 -B .github/scripts/flow-development-scope.py select
+          mapfile -d '' tests < "$RUNNER_TEMP/flow-tests"
+          bun run --cwd apps/sim test --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/flow-vitest.json" "${tests[@]}"
+          python3 -B .github/scripts/flow-development-scope.py verify
+          mapfile -d '' sources < "$RUNNER_TEMP/flow-sources"
+          bunx --no-install biome check "${sources[@]}"
+      - name: Native compiler identity and changed-root types
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bun run check:native-typecheck
+          config=apps/sim/tsconfig.flow-qualification.json
+          trap 'rm -f "$config"' EXIT
+          python3 - "$config" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          temp=Path(os.environ["RUNNER_TEMP"])
+          app=Path("apps/sim").resolve()
+          roots={"./"+Path(p).resolve().relative_to(app).as_posix() for n in ("flow-sources","flow-tests") for p in (temp/n).read_bytes().decode().split("\0") if p}
+          Path(sys.argv[1]).write_text(json.dumps({"extends":"./tsconfig.json","compilerOptions":{"incremental":False,"types":["node","next"]},"files":sorted(roots),"include":["**/*.d.ts","../next-env.d.ts","../../packages/emcn/src/css-modules.d.ts"]}))
+          PY
+          bun run --cwd apps/sim type-check --project tsconfig.flow-qualification.json
+      - name: Native API and architecture audits
+        run: |
+          bun run check:api-validation:strict
+          bun run check:api-contract-routes
+          bun run check:route-verbs
+          bun run check:application-graph
+          bun run check:client-boundary
+          bun run check:boundaries
+          bun run check:test-patterns
+      - name: Revalidate target and record PASS
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/qualification/base \
+            +refs/pull/16/head:refs/qualification/target \
+            +refs/pull/16/merge:refs/qualification/effective
+          test "$(git rev-parse refs/qualification/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/qualification/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/qualification/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-parse "$EFFECTIVE_SHA^{tree}")" = "$EFFECTIVE_TREE"
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          git diff --exit-code
+          git diff --cached --exit-code
+          printf 'B3 Qualification PASS\nCandidate: %s\nBase: %s\nEffective: %s\nTree: %s\n' "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" "$EFFECTIVE_TREE" | tee -a "$GITHUB_STEP_SUMMARY"
