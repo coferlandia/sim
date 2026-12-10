@@ -3,11 +3,11 @@
  */
 
 import { act, type ReactNode } from 'react'
+import { flushMacrotask } from '@sim/testing'
 import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
-import { sleep } from '@sim/utils/helpers'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -57,10 +57,8 @@ function renderHookWithClient<T>(useHook: () => T) {
 
 async function flush() {
   await act(async () => {
-    for (let i = 0; i < 5; i++) {
-      await Promise.resolve()
-      await sleep(1)
-    }
+    await flushMacrotask()
+    await flushMacrotask()
   })
 }
 
