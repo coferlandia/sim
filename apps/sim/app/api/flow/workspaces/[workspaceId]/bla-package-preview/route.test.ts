@@ -90,7 +90,9 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
       .mockReset()
       .mockResolvedValue(applicationContext)
     authorizeFlowWorkspace.mockReset().mockResolvedValue(undefined)
-    workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockReset().mockResolvedValue('admin')
+    workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission
+      .mockReset()
+      .mockResolvedValue('admin')
     requestFlowBlaPackagePreview.mockReset().mockResolvedValue(projection)
     authMockFns.mockGetSession.mockReset().mockResolvedValue({
       user: { id: 'operator-1', email: 'operator@example.invalid' },
@@ -107,7 +109,9 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
       NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 })
     )
     expect((await request()).status).toBe(429)
-    expect(workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext).not.toHaveBeenCalled()
+    expect(
+      workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext
+    ).not.toHaveBeenCalled()
     expect(requestFlowBlaPackagePreview).not.toHaveBeenCalled()
   })
 
@@ -116,7 +120,9 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual(projection)
 
-    expect(workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext).toHaveBeenCalledWith(workspaceId)
+    expect(
+      workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext
+    ).toHaveBeenCalledWith(workspaceId)
     expect(authorizeFlowWorkspace).toHaveBeenCalledTimes(1)
     expect(requestFlowBlaPackagePreview).toHaveBeenCalledWith({
       organizationId: 'operator-org',
