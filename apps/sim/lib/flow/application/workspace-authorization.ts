@@ -3,6 +3,7 @@ import { requireOrganizationMembership } from '@/lib/core/application/organizati
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getFlowStudioConfig } from '@/lib/flow/config.server'
 import { FlowStudioUnavailableError } from '@/lib/flow/errors'
+import { isFlowOperatorCredentialFreshForMembership } from '@/lib/flow/operator-admission.server'
 import type { ActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 
 export function requireFlowWorkspaceOrganizationId(context: ActiveWorkspaceApplicationContext) {
@@ -28,4 +29,7 @@ export async function authorizeFlowWorkspace({
   }
 
   await requireOrganizationMembership(principal, organizationId, 'admin', 'none')
+  if (!(await isFlowOperatorCredentialFreshForMembership(principal, organizationId))) {
+    throw new OrchestrationError('forbidden', 'Flow operator access denied')
+  }
 }
