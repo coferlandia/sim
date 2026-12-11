@@ -7,6 +7,7 @@ import { getAccessControlConfig, isEmailBlockedByAccessControl } from '@/lib/aut
 import { getAuthDatabase } from '@/lib/auth/database-context'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { assertSsoRequirementSatisfied, satisfiesSsoRequirement } from '@/lib/auth/sso-policy'
+import { enforceFlowOperatorSessionAdmission } from '@/lib/flow/operator-admission.server'
 
 const logger = createLogger('SessionHooks')
 
@@ -60,6 +61,17 @@ export async function prepareSessionForCreation<T extends Session>(
     logger.error('Error reading organization membership', { error, userId: session.userId })
     return { data: session }
   }
+
+  membership =
+    (await enforceFlowOperatorSessionAdmission(
+      {
+        userId: session.userId,
+        userEmail: sessionUser?.email,
+        membership: membership ?? null,
+        context,
+      },
+      { executor }
+    )) ?? undefined
 
   if (!membership) return { data: session }
 
