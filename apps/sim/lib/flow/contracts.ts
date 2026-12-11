@@ -37,3 +37,43 @@ export type FlowWorkspaceSummaryRequest = Omit<
   z.infer<typeof flowWorkspaceAssertionSchema>,
   'requestId'
 >
+
+const flowDigestSchema = z.string().regex(/^[0-9a-f]{64}$/)
+const flowSafeIntegerSchema = z
+  .number()
+  .int()
+  .min(Number.MIN_SAFE_INTEGER)
+  .max(Number.MAX_SAFE_INTEGER)
+
+export const flowBlaPackagePreviewInputSchema = z.strictObject({
+  payload: z.string(),
+})
+
+const flowBlaPreviewFlowSchema = z.strictObject({
+  flowId: z.string(),
+  flowVersion: flowSafeIntegerSchema,
+  semanticHash: flowDigestSchema,
+  startable: z.boolean(),
+})
+
+const flowBlaPreviewActionSchema = z.strictObject({
+  name: z.string(),
+  version: flowSafeIntegerSchema,
+  resultCodes: z.array(z.string()),
+})
+
+export const flowBlaPackagePreviewResponseSchema = z.strictObject({
+  workspaceId: flowOpaqueIdSchema,
+  payloadSha256: flowDigestSchema,
+  applicationId: z.string(),
+  packageVersion: z.string(),
+  applicationContractHash: flowDigestSchema,
+  corpusSemanticHash: flowDigestSchema,
+  flows: z.array(flowBlaPreviewFlowSchema),
+  declaredActions: z.array(flowBlaPreviewActionSchema),
+  slotCount: flowSafeIntegerSchema,
+})
+
+export type FlowBlaPackagePreview = z.infer<typeof flowBlaPackagePreviewResponseSchema>
+export type FlowBlaPackagePreviewInput = z.infer<typeof flowBlaPackagePreviewInputSchema>
+export type FlowBlaPackagePreviewRequest = FlowWorkspaceSummaryRequest & FlowBlaPackagePreviewInput
