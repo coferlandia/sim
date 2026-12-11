@@ -43,9 +43,9 @@ jobs:
       CONTROL_HEAD: ${{ github.event.pull_request.head.sha }}
       CONTROL_PR: ${{ github.event.pull_request.number }}
       BASE_SHA: 699b004694ceae7c7357d137df44bdc6d277a57e
-      TARGET_SHA: 044cb996e9379f16cc090403df2738f992ab07ef
-      EFFECTIVE_SHA: ba2d9218b9bf584b284c86dd475a783200ead9f1
-      EFFECTIVE_TREE: a65028e262a2652b36641ec913dc25b088af0b3d
+      TARGET_SHA: 656757a40d4acc4a70c875687f1a9e5376f34af0
+      EFFECTIVE_SHA: 6c862bf375926d68c2689591b7ce07ac43865a62
+      EFFECTIVE_TREE: c295f3706eb998f241136e0a427c412c4db90a24
       TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
       MIGRATION_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
@@ -99,7 +99,7 @@ jobs:
           git diff --check "$BASE_SHA" "$EFFECTIVE_SHA"
 
           git checkout --detach "$EFFECTIVE_SHA"
-          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/app/api/flow/workspaces/[workspaceId]/bla-package-preview/route.test.ts")" = 917161dbe19c12f89a88f2dd1ce8b9793145e1d8
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/app/api/flow/workspaces/[workspaceId]/bla-package-preview/route.test.ts")" = ef1e7ca26653d1e54cf6f233902b2d06c7a06524
           test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/app/api/flow/workspaces/[workspaceId]/bla-package-preview/route.ts")" = 061758e66395348553af5be3688cadc9fd48f4dc
           test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/api/contracts/flow.ts")" = f1fe9afef38365c4acebefa7fc6897aa7c975820
           test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/flow/application/operations.ts")" = e0e8dd3707bd7d551e70743a6f234e25d353c776
