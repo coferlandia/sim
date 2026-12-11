@@ -71,6 +71,10 @@ import {
 import { bindOAuthIssuedResource, oauthResourcePlugin } from '@/lib/auth/oauth-resource'
 import { getSessionCookieCacheVersion } from '@/lib/auth/security-policy'
 import { prepareSessionForCreation } from '@/lib/auth/session-hooks'
+import {
+  assertFlowOperatorUserCreationAllowed,
+  captureFlowOperatorGoogleIdentity,
+} from '@/lib/flow/operator-admission.server'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { createSimAuthAdapter } from '@/lib/auth/sim-auth-adapter'
@@ -396,6 +400,7 @@ export const auth = betterAuth({
           }
           if (isHosted) await refuseDisposableAccountEmail(user.email, context?.path)
           await refuseSsoCallbackEmailOutsideProviderDomain(user.email, context)
+          await assertFlowOperatorUserCreationAllowed(user, context)
           return { data: user }
         },
         after: async (user, context) => {
@@ -525,6 +530,7 @@ export const auth = betterAuth({
     account: {
       create: {
         before: async (account, context) => {
+          captureFlowOperatorGoogleIdentity(account, context)
           const modifiedAccount = { ...account }
           let reconnectDraftId: string | undefined
 
@@ -792,6 +798,10 @@ export const auth = betterAuth({
         },
       },
       update: {
+        before: async (account, context) => {
+          captureFlowOperatorGoogleIdentity(account, context)
+          return { data: account }
+        },
         /**
          * Relinking an identity that already has a row updates it in place instead of creating
          * one, and keeps the old refresh token when the provider issues none, so the fresh
