@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { Principal } from '@sim/auth/principal'
 import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
@@ -6,20 +7,37 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
 
 async function loadRuntime() {
-  const [{ db }, schema, { eq, inArray }, workspaceFixtures, flowApplication, initialization] =
-    await Promise.all([
-      import('@sim/db'),
-      import('@sim/db/schema'),
-      import('drizzle-orm'),
-      import('@sim/db/testing/workspace-fixtures'),
-      import('@/lib/flow/application/read-workspace-summary'),
-      import('@/lib/flow/application/initialize-workspace'),
-    ])
+  const [
+    { db },
+    schema,
+    { eq, inArray },
+    workspaceFixtures,
+    flowApplication,
+    initialization,
+    preview,
+  ] = await Promise.all([
+    import('@sim/db'),
+    import('@sim/db/schema'),
+    import('drizzle-orm'),
+    import('@sim/db/testing/workspace-fixtures'),
+    import('@/lib/flow/application/read-workspace-summary'),
+    import('@/lib/flow/application/initialize-workspace'),
+    import('@/lib/flow/application/preview-bla-package'),
+  ])
 
-  return { db, schema, eq, inArray, ...workspaceFixtures, ...flowApplication, ...initialization }
+  return {
+    db,
+    schema,
+    eq,
+    inArray,
+    ...workspaceFixtures,
+    ...flowApplication,
+    ...initialization,
+    ...preview,
+  }
 }
 
-describe.each(['summary', 'initialize'] as const)('Flow %s authorization', (operation) => {
+describe.each(['summary', 'initialize', 'preview'] as const)('Flow %s authorization', (operation) => {
   let runtime: Awaited<ReturnType<typeof loadRuntime>>
   let operatorOrganizationId: string
   let foreignOrganizationId: string
@@ -207,8 +225,25 @@ describe.each(['summary', 'initialize'] as const)('Flow %s authorization', (oper
 
   beforeEach(() => {
     setEnvFlags({ isHosted: true, isBillingEnabled: true, isAuthDisabled: false })
-    fetchMock = vi.fn().mockImplementation(async (_url, init: RequestInit) => {
+    fetchMock = vi.fn().mockImplementation(async (url, init: RequestInit) => {
       const requestBody = JSON.parse(String(init.body))
+      if (String(url).endsWith('/bla-package-preview')) {
+        const payload = String(requestBody.payload)
+        return new Response(
+          JSON.stringify({
+            workspaceId: requestBody.assertion.workspaceId,
+            payloadSha256: createHash('sha256').update(Buffer.from(payload, 'utf8')).digest('hex'),
+            applicationId: 'demo',
+            packageVersion: '1.0.0',
+            applicationContractHash: 'a'.repeat(64),
+            corpusSemanticHash: 'b'.repeat(64),
+            flows: [],
+            declaredActions: [],
+            slotCount: 0,
+          }),
+          { status: 200 }
+        )
+      }
       return new Response(
         JSON.stringify({
           workspaceId: requestBody.workspaceId,
@@ -287,18 +322,49 @@ describe.each(['summary', 'initialize'] as const)('Flow %s authorization', (oper
     }
   }, 30_000)
 
-  function useCase() {
-    return operation === 'summary'
-      ? runtime.readFlowWorkspaceSummaryUseCase
-      : runtime.initializeFlowWorkspaceUseCase
+  const previewPayload = '{\n  "applicationId": "demo"\n}\n'
+
+  function executeOperation(principal: Principal, workspaceId: string) {
+    if (operation === 'summary') {
+      return runtime.readFlowWorkspaceSummaryUseCase.execute({
+        principal,
+        input: { workspaceId },
+      })
+    }
+    if (operation === 'initialize') {
+      return runtime.initializeFlowWorkspaceUseCase.execute({
+        principal,
+        input: { workspaceId },
+      })
+    }
+    return runtime.previewFlowBlaPackageUseCase.execute({
+      principal,
+      input: { workspaceId, payload: previewPayload },
+    })
+  }
+
+  function authorizeOperation(principal: Principal, workspaceId: string) {
+    if (operation === 'summary') {
+      return runtime.readFlowWorkspaceSummaryUseCase.authorize({
+        principal,
+        input: { workspaceId },
+      })
+    }
+    if (operation === 'initialize') {
+      return runtime.initializeFlowWorkspaceUseCase.authorize({
+        principal,
+        input: { workspaceId },
+      })
+    }
+    return runtime.previewFlowBlaPackageUseCase.authorize({
+      principal,
+      input: { workspaceId, payload: previewPayload },
+    })
   }
 
   async function expectDeniedWithoutFlow(principal: Principal, workspaceId: string, code?: string) {
     fetchMock.mockClear()
-    const pending = useCase().execute({
-      principal,
-      input: { workspaceId },
-    })
+    const pending = executeOperation(principal, workspaceId)
     if (code) await expect(pending).rejects.toMatchObject({ code })
     else await expect(pending).rejects.toBeDefined()
     expect(fetchMock).not.toHaveBeenCalled()
@@ -309,40 +375,49 @@ describe.each(['summary', 'initialize'] as const)('Flow %s authorization', (oper
     ['admin', () => session(adminId)],
   ])('accepts the current organization %s and only execute contacts Flow', async (_role, make) => {
     const principal = make()
-    await expect(
-      useCase().authorize({
-        principal,
-        input: { workspaceId: operatorWorkspaceId },
-      })
-    ).resolves.toBeUndefined()
+    await expect(authorizeOperation(principal, operatorWorkspaceId)).resolves.toBeUndefined()
     expect(fetchMock).not.toHaveBeenCalled()
 
-    await expect(
-      useCase().execute({
-        principal,
-        input: { workspaceId: operatorWorkspaceId },
-      })
-    ).resolves.toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+    const result = await executeOperation(principal, operatorWorkspaceId)
+    if (operation === 'preview') {
+      expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, applicationId: 'demo' })
+    } else {
+      expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+    }
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
     const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe(`https://flow.integration.test/internal/studio/workspace-${operation}`)
+    expect(url).toBe(
+      operation === 'preview'
+        ? 'https://flow.integration.test/internal/studio/bla-package-preview'
+        : `https://flow.integration.test/internal/studio/workspace-${operation}`
+    )
     expect(init.method).toBe('POST')
-    expect(JSON.parse(String(init.body))).toMatchObject({
-      organizationId: operatorOrganizationId,
-      workspaceId: operatorWorkspaceId,
-      actorUserId: principal.userId,
-    })
+    const requestBody = JSON.parse(String(init.body))
+    if (operation === 'preview') {
+      expect(requestBody).toMatchObject({
+        assertion: {
+          organizationId: operatorOrganizationId,
+          workspaceId: operatorWorkspaceId,
+          actorUserId: principal.userId,
+        },
+        payload: previewPayload,
+      })
+    } else {
+      expect(requestBody).toMatchObject({
+        organizationId: operatorOrganizationId,
+        workspaceId: operatorWorkspaceId,
+        actorUserId: principal.userId,
+      })
+    }
   })
 
   if (operation === 'summary') {
     it('accepts OAuth with api:read and current admin membership', async () => {
-      await expect(
-        useCase().execute({
-          principal: oauth(adminId),
-          input: { workspaceId: operatorWorkspaceId },
-        })
-      ).resolves.toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+      await expect(executeOperation(oauth(adminId), operatorWorkspaceId)).resolves.toMatchObject({
+        workspaceId: operatorWorkspaceId,
+        status: 'ready',
+      })
       expect(fetchMock).toHaveBeenCalledTimes(1)
     })
   } else {
@@ -377,12 +452,7 @@ describe.each(['summary', 'initialize'] as const)('Flow %s authorization', (oper
   })
 
   it('rechecks organization membership even when explicit workspace admin remains', async () => {
-    await expect(
-      useCase().authorize({
-        principal: session(adminId),
-        input: { workspaceId: operatorWorkspaceId },
-      })
-    ).resolves.toBeUndefined()
+    await expect(authorizeOperation(session(adminId), operatorWorkspaceId)).resolves.toBeUndefined()
 
     await runtime.db
       .delete(runtime.schema.member)
@@ -464,12 +534,12 @@ describe.each(['summary', 'initialize'] as const)('Flow %s authorization', (oper
     await expectDeniedWithoutFlow(oauth(adminId), operatorWorkspaceId, 'forbidden')
 
     fetchMock.mockClear()
-    await expect(
-      useCase().execute({
-        principal: session(adminId),
-        input: { workspaceId: operatorWorkspaceId },
-      })
-    ).resolves.toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+    const result = await executeOperation(session(adminId), operatorWorkspaceId)
+    if (operation === 'preview') {
+      expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, applicationId: 'demo' })
+    } else {
+      expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+    }
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
