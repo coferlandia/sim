@@ -6,18 +6,20 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
 
 async function loadRuntime() {
-  const [{ db }, schema, { eq, inArray }, workspaceFixtures, flowApplication] = await Promise.all([
-    import('@sim/db'),
-    import('@sim/db/schema'),
-    import('drizzle-orm'),
-    import('@sim/db/testing/workspace-fixtures'),
-    import('@/lib/flow/application/read-workspace-summary'),
-  ])
+  const [{ db }, schema, { eq, inArray }, workspaceFixtures, flowApplication, initialization] =
+    await Promise.all([
+      import('@sim/db'),
+      import('@sim/db/schema'),
+      import('drizzle-orm'),
+      import('@sim/db/testing/workspace-fixtures'),
+      import('@/lib/flow/application/read-workspace-summary'),
+      import('@/lib/flow/application/initialize-workspace'),
+    ])
 
-  return { db, schema, eq, inArray, ...workspaceFixtures, ...flowApplication }
+  return { db, schema, eq, inArray, ...workspaceFixtures, ...flowApplication, ...initialization }
 }
 
-describe('Flow workspace summary authorization on the provisioned PostgreSQL schema', () => {
+describe.each(['summary', 'initialize'] as const)('Flow %s authorization', (operation) => {
   let runtime: Awaited<ReturnType<typeof loadRuntime>>
   let operatorOrganizationId: string
   let foreignOrganizationId: string
@@ -285,9 +287,15 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
     }
   }, 30_000)
 
+  function useCase() {
+    return operation === 'summary'
+      ? runtime.readFlowWorkspaceSummaryUseCase
+      : runtime.initializeFlowWorkspaceUseCase
+  }
+
   async function expectDeniedWithoutFlow(principal: Principal, workspaceId: string, code?: string) {
     fetchMock.mockClear()
-    const pending = runtime.readFlowWorkspaceSummaryUseCase.execute({
+    const pending = useCase().execute({
       principal,
       input: { workspaceId },
     })
@@ -302,7 +310,7 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
   ])('accepts the current organization %s and only execute contacts Flow', async (_role, make) => {
     const principal = make()
     await expect(
-      runtime.readFlowWorkspaceSummaryUseCase.authorize({
+      useCase().authorize({
         principal,
         input: { workspaceId: operatorWorkspaceId },
       })
@@ -310,14 +318,16 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
     expect(fetchMock).not.toHaveBeenCalled()
 
     await expect(
-      runtime.readFlowWorkspaceSummaryUseCase.execute({
+      useCase().execute({
         principal,
         input: { workspaceId: operatorWorkspaceId },
       })
     ).resolves.toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
-    const [, init] = fetchMock.mock.calls[0]
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe(`https://flow.integration.test/internal/studio/workspace-${operation}`)
+    expect(init.method).toBe('POST')
     expect(JSON.parse(String(init.body))).toMatchObject({
       organizationId: operatorOrganizationId,
       workspaceId: operatorWorkspaceId,
@@ -325,15 +335,28 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
     })
   })
 
-  it('accepts OAuth with api:read and current admin membership', async () => {
-    await expect(
-      runtime.readFlowWorkspaceSummaryUseCase.execute({
-        principal: oauth(adminId),
-        input: { workspaceId: operatorWorkspaceId },
-      })
-    ).resolves.toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-  })
+  if (operation === 'summary') {
+    it('accepts OAuth with api:read and current admin membership', async () => {
+      await expect(
+        useCase().execute({
+          principal: oauth(adminId),
+          input: { workspaceId: operatorWorkspaceId },
+        })
+      ).resolves.toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+  } else {
+    it.each([
+      { scopes: ['api:read'] },
+      { scopes: ['api:write'] },
+      { scopes: ['api:read', 'api:write'] },
+    ])(
+      'rejects OAuth with scope %j even for an organization administrator',
+      async ({ scopes }) => {
+        await expectDeniedWithoutFlow(oauth(adminId, scopes), operatorWorkspaceId, 'forbidden')
+      }
+    )
+  }
 
   it.each([
     ['ordinary member', () => session(memberId), () => operatorWorkspaceId, 'forbidden'],
@@ -358,7 +381,7 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
 
   it('rechecks organization membership even when explicit workspace admin remains', async () => {
     await expect(
-      runtime.readFlowWorkspaceSummaryUseCase.authorize({
+      useCase().authorize({
         principal: session(adminId),
         input: { workspaceId: operatorWorkspaceId },
       })
@@ -445,7 +468,7 @@ describe('Flow workspace summary authorization on the provisioned PostgreSQL sch
 
     fetchMock.mockClear()
     await expect(
-      runtime.readFlowWorkspaceSummaryUseCase.execute({
+      useCase().execute({
         principal: session(adminId),
         input: { workspaceId: operatorWorkspaceId },
       })
