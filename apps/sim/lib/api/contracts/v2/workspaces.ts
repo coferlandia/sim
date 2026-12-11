@@ -6,6 +6,7 @@ import {
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { flowWorkspaceSummarySchema } from '@/lib/flow/contracts'
 import {
   v2CursorListResponse,
   v2DataResponse,
@@ -104,6 +105,20 @@ export const v2GetWorkspaceContract = defineRouteContract({
   query: noInputSchema,
   params: v2WorkspaceParamsSchema,
   response: { mode: 'json', schema: v2DataResponse(v2WorkspaceSchema) },
+})
+
+export const v2FlowWorkspaceSummarySchema = flowWorkspaceSummarySchema.meta({
+  id: 'V2FlowWorkspaceSummary',
+  title: 'Flow workspace summary',
+  description: 'Persistent Flow tenant binding state for an authorized Sim workspace.',
+})
+
+export const v2GetFlowWorkspaceSummaryContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/v2/workspaces/[workspaceId]/flow/summary',
+  query: noInputSchema,
+  params: v2WorkspaceParamsSchema,
+  response: { mode: 'json', schema: v2DataResponse(v2FlowWorkspaceSummarySchema) },
 })
 
 const v2UpdateWorkspaceParamsSchema = z
