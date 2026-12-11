@@ -26,8 +26,8 @@ vi.mock('@/lib/workspaces/application/context', () => ({
 }))
 vi.mock('@/lib/flow/application/workspace-authorization', () => ({
   authorizeFlowWorkspace,
-  requireFlowWorkspaceOrganizationId: (context: { organizationId: string }) =>
-    context.organizationId,
+  requireFlowWorkspaceOrganizationId: (context: { workspaceOrganizationId: string }) =>
+    context.workspaceOrganizationId,
 }))
 vi.mock('@/lib/flow/studio-client.server', () => ({
   requestFlowBlaPackagePreview,
@@ -164,7 +164,11 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
       413,
       'BLA package is too large',
     ],
-    [new OrchestrationError('not_found', 'Flow workspace not found'), 404, 'Workspace not found'],
+    [
+      new OrchestrationError('not_found', 'Flow workspace not found'),
+      404,
+      'Flow workspace not found',
+    ],
     [
       new OrchestrationError('unavailable', 'Flow Studio is unavailable'),
       503,
