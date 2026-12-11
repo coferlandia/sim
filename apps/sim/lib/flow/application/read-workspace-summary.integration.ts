@@ -350,12 +350,9 @@ describe.each(['summary', 'initialize'] as const)('Flow %s authorization', (oper
       { scopes: ['api:read'] },
       { scopes: ['api:write'] },
       { scopes: ['api:read', 'api:write'] },
-    ])(
-      'rejects OAuth with scope %j even for an organization administrator',
-      async ({ scopes }) => {
-        await expectDeniedWithoutFlow(oauth(adminId, scopes), operatorWorkspaceId, 'forbidden')
-      }
-    )
+    ])('rejects OAuth with scope %j even for an organization administrator', async ({ scopes }) => {
+      await expectDeniedWithoutFlow(oauth(adminId, scopes), operatorWorkspaceId, 'forbidden')
+    })
   }
 
   it.each([
