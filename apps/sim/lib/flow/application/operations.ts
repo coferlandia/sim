@@ -12,4 +12,13 @@ export const flowWorkspaceOperations = {
     oauthScope: 'api:read',
     capability: 'none',
   }),
+  // permission-group-exempt: explicit operator administration has no module capability.
+  initialize: defineWorkspaceOperation({
+    id: 'flow.workspace.initialize',
+    minimumRole: 'admin',
+    workspaceApiKey: 'deny',
+    // principal-kind-parity-exempt: initialization is a native operator session action only.
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
 } as const
