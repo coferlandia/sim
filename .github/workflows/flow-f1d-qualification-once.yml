@@ -1,0 +1,163 @@
+name: Flow F1d-B Qualification — one-shot
+on:
+  pull_request:
+    branches: [main]
+    types: [ready_for_review]
+permissions:
+  contents: read
+jobs:
+  postgres:
+    if: github.repository == 'coferlandia/sim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/353-f1d-b-qualification-once' && github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        provision: [push, migrate]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sim_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sim_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:8.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CONTROL_HEAD: ${{ github.event.pull_request.head.sha }}
+      CONTROL_PR: ${{ github.event.pull_request.number }}
+      BASE_SHA: 8eb3d6ba9f9c44163f75ccbab0776dd47052fe3c
+      SOURCE_SHA: 6af8baef9630cff12348a99e9da6dc1faccf6ae1
+      TARGET_SHA: af672e22dea1e69a453f84f7c5220a4c473b1dc5
+      EFFECTIVE_SHA: 0d0fd06b7aeacfa6ea906d2dbaca2a956373a5ad
+      TARGET_TREE: 6769cefd56eeabfedc751bfe58f4b6727782467f
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
+      MIGRATION_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
+      TEST_REDIS_URL: redis://127.0.0.1:6379/15
+    steps:
+      - name: Checkout reviewed control
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind exact product and source receipt
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/validation/base \
+            "+refs/pull/$CONTROL_PR/head:refs/validation/control" \
+            "+refs/pull/$CONTROL_PR/merge:refs/validation/control-merge" \
+            +refs/pull/18/head:refs/validation/target \
+            +refs/pull/18/merge:refs/validation/effective
+          test "$(git rev-parse HEAD)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/control)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/control-merge)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 "$GITHUB_SHA")" = "$GITHUB_SHA $BASE_SHA $CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/base)" = "$BASE_SHA"
+          test "$(git diff --name-only "$BASE_SHA" "$CONTROL_HEAD")" = '.github/workflows/flow-f1d-qualification-once.yml'
+          test "$(git rev-parse refs/validation/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/validation/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-list --parents -n 1 "$EFFECTIVE_SHA")" = "$EFFECTIVE_SHA $BASE_SHA $TARGET_SHA"
+          test "$(git rev-parse "$EFFECTIVE_SHA^{tree}")" = "$TARGET_TREE"
+          test "$(git rev-parse "$TARGET_SHA^{tree}")" = "$TARGET_TREE"
+          git merge-base --is-ancestor "$SOURCE_SHA" "$TARGET_SHA"
+          test "$(git diff --name-only "$SOURCE_SHA" "$TARGET_SHA")" = 'apps/sim/hooks/queries/flow.test.tsx'
+          git diff --check "$BASE_SHA" "$TARGET_SHA"
+          git checkout --detach "$EFFECTIVE_SHA"
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/app/api/flow/workspaces/[workspaceId]/initialize/route.test.ts")" = 393fbdb46343dbbe332f333725e6ee3a902b11de
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/app/api/flow/workspaces/[workspaceId]/initialize/route.ts")" = 7e3ef4340753b0284424f6a5793f49761565c8c7
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/app/workspace/[workspaceId]/flow/flow-workspace-summary.tsx")" = 66e40cfe6e332fe3a49e3b5f51e03056834b4935
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/hooks/queries/flow.test.tsx")" = a71df189543900afefee9d117310fe8bc932068c
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/hooks/queries/flow.ts")" = 0de1185807cf40632914a754a5970a3d25b4bbf0
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/api/contracts/flow.ts")" = d195908efff974645fb89ad2d5af0fb99438bc6f
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/flow/application/initialize-workspace.ts")" = 71b8a4e7e3299321f6b7cf32d4f9b78f8d7ab2d9
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/flow/application/operations.ts")" = f1e192566cb7a24517bf7c7632156513700a4484
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/flow/application/read-workspace-summary.integration.ts")" = 8e4bd47c166e1a3dec66ceb60a1ee6eaa8eec8c8
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/flow/application/read-workspace-summary.ts")" = d58319e20889d4f6925a2b712474bbd52f2b97b0
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/flow/application/workspace-authorization.ts")" = 08ac9e4eaf52fca99dea8d94fe9186c882fb536d
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/flow/contracts.ts")" = f15d15a8389619ce31a5c8340593c4aac03f1ece
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/flow/studio-client.server.test.ts")" = 874adb9d0027d9cf6023a06bcd0e6ac8407602eb
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/flow/studio-client.server.ts")" = 3cb54fb3298eec005d54b3f90371a6c7c5e7b4f4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Validate exact owner tests, style, native types and audits
+        if: matrix.provision == 'push'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 -B .github/scripts/test-flow-development-scope.py -v
+          bun run --cwd apps/sim test 'app/api/flow/workspaces/[workspaceId]/initialize/route.test.ts' 'app/api/flow/workspaces/[workspaceId]/summary/route.test.ts' 'hooks/queries/flow.test.tsx' 'lib/flow/studio-client.server.test.ts'
+          bunx --no-install biome check 'apps/sim/app/api/flow/workspaces/[workspaceId]/initialize/route.test.ts' 'apps/sim/app/api/flow/workspaces/[workspaceId]/initialize/route.ts' 'apps/sim/app/workspace/[workspaceId]/flow/flow-workspace-summary.tsx' 'apps/sim/hooks/queries/flow.test.tsx' 'apps/sim/hooks/queries/flow.ts' 'apps/sim/lib/api/contracts/flow.ts' 'apps/sim/lib/flow/application/initialize-workspace.ts' 'apps/sim/lib/flow/application/operations.ts' 'apps/sim/lib/flow/application/read-workspace-summary.integration.ts' 'apps/sim/lib/flow/application/read-workspace-summary.ts' 'apps/sim/lib/flow/application/workspace-authorization.ts' 'apps/sim/lib/flow/contracts.ts' 'apps/sim/lib/flow/studio-client.server.test.ts' 'apps/sim/lib/flow/studio-client.server.ts'
+          bun run check:native-typecheck
+          config=apps/sim/tsconfig.flow-integration-once.json
+          test ! -e "$config"
+          trap 'rm -f "$config"' EXIT
+          python3 - "$config" <<'PY'
+          import json, sys
+          from pathlib import Path
+          Path(sys.argv[1]).write_text(json.dumps({
+            "extends":"./tsconfig.json",
+            "compilerOptions":{"incremental":False,"types":["node","next"]},
+            "files":["./app/api/flow/workspaces/[workspaceId]/initialize/route.test.ts","./app/api/flow/workspaces/[workspaceId]/initialize/route.ts","./app/api/flow/workspaces/[workspaceId]/summary/route.test.ts","./app/workspace/[workspaceId]/flow/flow-workspace-summary.tsx","./hooks/queries/flow.test.tsx","./hooks/queries/flow.ts","./lib/api/contracts/flow.ts","./lib/flow/application/initialize-workspace.ts","./lib/flow/application/operations.ts","./lib/flow/application/read-workspace-summary.integration.ts","./lib/flow/application/read-workspace-summary.ts","./lib/flow/application/workspace-authorization.ts","./lib/flow/contracts.ts","./lib/flow/studio-client.server.test.ts","./lib/flow/studio-client.server.ts"],
+            "include":["**/*.d.ts","../next-env.d.ts","../../packages/emcn/src/css-modules.d.ts"]
+          }))
+          PY
+          bun run --cwd apps/sim type-check --project tsconfig.flow-integration-once.json
+          bun run check:api-validation:strict
+          bun run check:api-contract-routes
+          bun run check:route-verbs
+          bun run check:application-graph
+          bun run check:client-boundary
+          bun run check:boundaries
+          bun run check:principal-kind-parity
+          bun run check:permission-group-enforcement
+          bun run check:egress-boundary
+          bun run check:test-patterns
+      - name: Provision isolated database using native command
+        working-directory: packages/db
+        run: |
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const extension of ["vector", "btree_gin", "pg_trgm"]) await sql`CREATE EXTENSION IF NOT EXISTS ${sql(extension)}`; await sql.end()'
+          bun run db:${{ matrix.provision }}
+      - name: Run real authorization suite
+        run: bun run --cwd apps/sim test --mode integration lib/flow/application/read-workspace-summary.integration.ts
+      - name: Revalidate exact candidate and source identity
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/validation/base \
+            +refs/pull/18/head:refs/validation/target \
+            +refs/pull/18/merge:refs/validation/effective
+          test "$(git rev-parse refs/validation/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/validation/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/validation/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-parse HEAD)" = "$EFFECTIVE_SHA"
+          test "$(git rev-parse "$EFFECTIVE_SHA^{tree}")" = "$TARGET_TREE"
+          git diff --exit-code
+          git diff --cached --exit-code
+          printf 'F1d-B Qualification PASS: %s (source receipt %s; base %s; effective %s; tree %s; provision %s)\n' "$TARGET_SHA" "$SOURCE_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" "$TARGET_TREE" '${{ matrix.provision }}' | tee -a "$GITHUB_STEP_SUMMARY"
