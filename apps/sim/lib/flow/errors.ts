@@ -30,7 +30,6 @@ export class FlowStudioInternalError extends OrchestrationError {
   }
 }
 
-
 export class FlowStudioBlaPackageInvalidError extends OrchestrationError {
   constructor() {
     super('validation', 'BLA package is invalid')
