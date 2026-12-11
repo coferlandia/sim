@@ -1,29 +1,28 @@
 import { authMockFns } from '@sim/testing'
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { rateLimiterMock, rateLimiterMockFns } from '@sim/testing/mocks/rate-limiter.mock'
+import {
+  workspaceAuthzMock,
+  workspaceAuthzMockFns,
+} from '@sim/testing/mocks/workspace-authz.mock'
+import {
+  workspaceContextMock,
+  workspaceContextMockFns,
+} from '@sim/testing/mocks/workspace-context.mock'
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
-  resolveActiveWorkspaceApplicationContext,
   authorizeFlowWorkspace,
   requestFlowBlaPackagePreview,
-  resolveEffectiveWorkspacePermission,
 } = vi.hoisted(() => ({
-  resolveActiveWorkspaceApplicationContext: vi.fn(),
   authorizeFlowWorkspace: vi.fn(),
   requestFlowBlaPackagePreview: vi.fn(),
-  resolveEffectiveWorkspacePermission: vi.fn(),
 }))
 
 vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
-vi.mock('@sim/platform-authz/workspace', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@sim/platform-authz/workspace')>()
-  return { ...actual, resolveEffectiveWorkspacePermission }
-})
-vi.mock('@/lib/workspaces/application/context', () => ({
-  resolveActiveWorkspaceApplicationContext,
-}))
+vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
+vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 vi.mock('@/lib/flow/application/workspace-authorization', () => ({
   authorizeFlowWorkspace,
   requireFlowWorkspaceOrganizationId: (context: { workspaceOrganizationId: string }) =>
@@ -87,9 +86,11 @@ async function request(body: unknown = { payload }, query = '', options?: { rawB
 
 describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
   beforeEach(() => {
-    resolveActiveWorkspaceApplicationContext.mockReset().mockResolvedValue(applicationContext)
+    workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext
+      .mockReset()
+      .mockResolvedValue(applicationContext)
     authorizeFlowWorkspace.mockReset().mockResolvedValue(undefined)
-    resolveEffectiveWorkspacePermission.mockReset().mockResolvedValue('admin')
+    workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockReset().mockResolvedValue('admin')
     requestFlowBlaPackagePreview.mockReset().mockResolvedValue(projection)
     authMockFns.mockGetSession.mockReset().mockResolvedValue({
       user: { id: 'operator-1', email: 'operator@example.invalid' },
@@ -106,7 +107,7 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
       NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 })
     )
     expect((await request()).status).toBe(429)
-    expect(resolveActiveWorkspaceApplicationContext).not.toHaveBeenCalled()
+    expect(workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext).not.toHaveBeenCalled()
     expect(requestFlowBlaPackagePreview).not.toHaveBeenCalled()
   })
 
@@ -115,7 +116,7 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual(projection)
 
-    expect(resolveActiveWorkspaceApplicationContext).toHaveBeenCalledWith(workspaceId)
+    expect(workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext).toHaveBeenCalledWith(workspaceId)
     expect(authorizeFlowWorkspace).toHaveBeenCalledTimes(1)
     expect(requestFlowBlaPackagePreview).toHaveBeenCalledWith({
       organizationId: 'operator-org',
@@ -137,7 +138,7 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
     const json = await response.json()
     expect(json).toMatchObject({ error: 'Invalid BLA preview request' })
     expect(json).not.toHaveProperty('details')
-    expect(resolveActiveWorkspaceApplicationContext).not.toHaveBeenCalled()
+    expect(workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext).not.toHaveBeenCalled()
     expect(requestFlowBlaPackagePreview).not.toHaveBeenCalled()
   })
 
