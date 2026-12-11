@@ -4,28 +4,38 @@ import { rateLimiterMock, rateLimiterMockFns } from '@sim/testing/mocks/rate-lim
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { execute, authorize } = vi.hoisted(() => ({
-  execute: vi.fn(),
-  authorize: vi.fn(),
+const {
+  resolveActiveWorkspaceApplicationContext,
+  authorizeFlowWorkspace,
+  requestFlowBlaPackagePreview,
+} = vi.hoisted(() => ({
+  resolveActiveWorkspaceApplicationContext: vi.fn(),
+  authorizeFlowWorkspace: vi.fn(),
+  requestFlowBlaPackagePreview: vi.fn(),
 }))
 
 vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
-vi.mock('@/lib/flow/application/preview-bla-package', async () => {
-  const { flowWorkspaceOperations } = await import('@/lib/flow/application/operations')
-  return {
-    previewFlowBlaPackageUseCase: {
-      operation: flowWorkspaceOperations.blaPreview,
-      execute,
-      authorize,
-    },
-  }
-})
+vi.mock('@/lib/workspaces/application/context', () => ({
+  resolveActiveWorkspaceApplicationContext,
+}))
+vi.mock('@/lib/flow/application/workspace-authorization', () => ({
+  authorizeFlowWorkspace,
+  requireFlowWorkspaceOrganizationId: (context: { organizationId: string }) =>
+    context.organizationId,
+}))
+vi.mock('@/lib/flow/studio-client.server', () => ({
+  requestFlowBlaPackagePreview,
+}))
 
 import { POST } from '@/app/api/flow/workspaces/[workspaceId]/bla-package-preview/route'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 const workspaceId = 'workspace-1'
 const payload = '{\n  "applicationId": "demo"\n}\n'
+const applicationContext = {
+  workspaceId,
+  organizationId: 'operator-org',
+}
 const projection = {
   workspaceId,
   payloadSha256: 'a'.repeat(64),
@@ -70,8 +80,9 @@ async function request(
 
 describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
   beforeEach(() => {
-    execute.mockReset().mockResolvedValue(projection)
-    authorize.mockReset().mockResolvedValue(undefined)
+    resolveActiveWorkspaceApplicationContext.mockReset().mockResolvedValue(applicationContext)
+    authorizeFlowWorkspace.mockReset().mockResolvedValue(undefined)
+    requestFlowBlaPackagePreview.mockReset().mockResolvedValue(projection)
     authMockFns.mockGetSession.mockReset().mockResolvedValue({
       user: { id: 'operator-1', email: 'operator@example.invalid' },
       session: { id: 'session-1' },
@@ -87,20 +98,23 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
       NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 })
     )
     expect((await request()).status).toBe(429)
-    expect(execute).not.toHaveBeenCalled()
+    expect(resolveActiveWorkspaceApplicationContext).not.toHaveBeenCalled()
+    expect(requestFlowBlaPackagePreview).not.toHaveBeenCalled()
   })
 
-  it('maps only the route workspace and original payload into the application operation', async () => {
+  it('derives the trusted Studio assertion from the native session and active workspace context', async () => {
     const response = await request()
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual(projection)
-    expect(execute).toHaveBeenCalledTimes(1)
-    expect(execute).toHaveBeenCalledWith(
-      expect.objectContaining({
-        principal: { kind: 'session', userId: 'operator-1', sessionId: 'session-1' },
-        input: { workspaceId, payload },
-      })
-    )
+
+    expect(resolveActiveWorkspaceApplicationContext).toHaveBeenCalledWith(workspaceId)
+    expect(authorizeFlowWorkspace).toHaveBeenCalledTimes(1)
+    expect(requestFlowBlaPackagePreview).toHaveBeenCalledWith({
+      organizationId: 'operator-org',
+      workspaceId,
+      actorUserId: 'operator-1',
+      payload,
+    })
   })
 
   it.each([
@@ -115,7 +129,8 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
     const json = await response.json()
     expect(json).toMatchObject({ error: 'Invalid BLA preview request' })
     expect(json).not.toHaveProperty('details')
-    expect(execute).not.toHaveBeenCalled()
+    expect(resolveActiveWorkspaceApplicationContext).not.toHaveBeenCalled()
+    expect(requestFlowBlaPackagePreview).not.toHaveBeenCalled()
   })
 
   it('rejects query assertions with the same fixed validation envelope', async () => {
@@ -124,29 +139,37 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
     const json = await response.json()
     expect(json).toMatchObject({ error: 'Invalid BLA preview request' })
     expect(json).not.toHaveProperty('details')
-    expect(execute).not.toHaveBeenCalled()
+    expect(requestFlowBlaPackagePreview).not.toHaveBeenCalled()
   })
 
   it('bounds the native JSON envelope before contract parsing', async () => {
     const response = await request(undefined, '', { rawBody: 'x'.repeat(6 * 1024 * 1024 + 4097) })
     expect(response.status).toBe(413)
-    expect(execute).not.toHaveBeenCalled()
+    expect(requestFlowBlaPackagePreview).not.toHaveBeenCalled()
   })
 
   it.each([
     [new OrchestrationError('validation', 'BLA package is invalid'), 400, 'BLA package is invalid'],
-    [new OrchestrationError('payload_too_large', 'BLA package is too large'), 413, 'BLA package is too large'],
+    [
+      new OrchestrationError('payload_too_large', 'BLA package is too large'),
+      413,
+      'BLA package is too large',
+    ],
     [new OrchestrationError('not_found', 'Flow workspace not found'), 404, 'Workspace not found'],
-    [new OrchestrationError('unavailable', 'Flow Studio is unavailable'), 503, 'Flow Studio is unavailable'],
+    [
+      new OrchestrationError('unavailable', 'Flow Studio is unavailable'),
+      503,
+      'Flow Studio is unavailable',
+    ],
   ] as const)('maps application error %s to HTTP %i without losing no-store', async (error, status, message) => {
-    execute.mockRejectedValueOnce(error)
+    requestFlowBlaPackagePreview.mockRejectedValueOnce(error)
     const response = await request()
     expect(response.status).toBe(status)
     await expect(response.json()).resolves.toMatchObject({ error: message })
   })
 
   it('fails closed when the application result is outside the strict preview projection', async () => {
-    execute.mockResolvedValueOnce({ ...projection, internal: 'do-not-expose' })
+    requestFlowBlaPackagePreview.mockResolvedValueOnce({ ...projection, internal: 'do-not-expose' })
     const response = await request()
     expect(response.status).toBe(500)
   })
