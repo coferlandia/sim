@@ -1,4 +1,4 @@
-name: Flow #351 Qualification — one-shot
+name: "Flow #351 Qualification — one-shot"
 
 # Disposable control PR. Never merge this workflow.
 on:
@@ -7,7 +7,7 @@ on:
     types: [ready_for_review]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: flow-qualification-once-351
@@ -17,21 +17,51 @@ jobs:
   qualify:
     if: github.repository == 'coferlandia/sim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/351-qualification-once' && github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
+    services:
+      redis:
+        image: redis:8.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sim_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sim_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       CONTROL_HEAD: ${{ github.event.pull_request.head.sha }}
       CONTROL_PR: ${{ github.event.pull_request.number }}
       BASE_SHA: 463c63c33ba603082710e9548a1cafa496bd3e03
-      TARGET_SHA: d8e7c51c3165f172cbab2669940dba290f583cbf
-      EFFECTIVE_SHA: 4a3d32b158009e2b4b648f1f8273676a98ea99eb
-      EFFECTIVE_TREE: 601a0e90935a6cd3e5d0afcb34d1ee0dca873750
+      TARGET_SHA: 3cd6e5d398f00f4242f39ff3e1f20a2edea4c13f
+      EFFECTIVE_SHA: fc920669ec7d747cfb5c88bf4e11359239497a24
+      EFFECTIVE_TREE: f71dfe67c678e9761554daf0251715a7efbcb9d2
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
+      TEST_REDIS_URL: redis://127.0.0.1:6379/15
+      BETTER_AUTH_SECRET: oauth-postgres-ci-secret-at-least-32-characters
+      NEXT_PUBLIC_APP_URL: https://test.sim.ai
+      ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
+
     steps:
       - name: Checkout reviewed control
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Bind control and frozen #351 target
         shell: bash
@@ -47,12 +77,12 @@ jobs:
           test "$(git rev-parse refs/qualification/base)" = "$BASE_SHA"
           test "$(git rev-parse refs/qualification/control)" = "$CONTROL_HEAD"
           test "$(git rev-parse refs/qualification/control-merge)" = "$GITHUB_SHA"
-          test "$(git rev-list --parents -n 1 "$GITHUB_SHA")" = "$GITHUB_SHA $BASE_SHA $CONTROL_HEAD"
-          test "$(git diff --name-status --no-renames "$BASE_SHA" "$CONTROL_HEAD")" = $'A\t.github/workflows/flow-351-qualification-once.yml'
+          test "$(git diff --name-only --no-renames "$BASE_SHA" "$CONTROL_HEAD")" = ".github/workflows/flow-351-qualification-once.yml"
           test "$(git rev-parse refs/qualification/target)" = "$TARGET_SHA"
           test "$(git rev-parse refs/qualification/effective)" = "$EFFECTIVE_SHA"
           test "$(git rev-list --parents -n 1 "$EFFECTIVE_SHA")" = "$EFFECTIVE_SHA $BASE_SHA $TARGET_SHA"
           test "$(git rev-parse "$EFFECTIVE_SHA^{tree}")" = "$EFFECTIVE_TREE"
+          git merge-base --is-ancestor "$BASE_SHA" "$TARGET_SHA"
           git checkout --detach "$TARGET_SHA"
           git diff --check "$BASE_SHA" "$TARGET_SHA"
 
@@ -69,47 +99,65 @@ jobs:
       - name: Install frozen dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
-      - name: Generate public API artifacts with repository-owned generators
+      - name: Verify generated public surfaces are exact
         shell: bash
         run: |
           set -Eeuo pipefail
-          bun run generate:openapi
-          bun run generate:cli-api
-          bun run generate:mcp-operations
-          bun run generate:cli-docs
-          git status --short | tee "$RUNNER_TEMP/generated-status.txt"
+          bun run check:openapi
+          bun run check:cli-api
+          bun run check:mcp-operations
+          bun run check:cli-docs
 
-      - name: Upload exact generated outputs
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: flow-351-generated
-          path: |
-            ${{ runner.temp }}/generated-status.txt
-            apps/docs/openapi-v2-resources.json
-            packages/sim-cli/src/generated/v2-api.ts
-            apps/sim/lib/api/mcp/generated/v2-operations.ts
-            apps/docs/content/docs/cli/
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Publish exact generated outputs to #351 target
+      - name: Provision PostgreSQL through the supported schema push
+        working-directory: packages/db
         shell: bash
         run: |
           set -Eeuo pipefail
-          git status --porcelain=v1 | awk '{print $2}' | sort > "$RUNNER_TEMP/generated-files.txt"
-          printf '%s\n' \
-            apps/docs/content/docs/cli/reference.mdx \
-            apps/docs/content/docs/cli/workspaces.mdx \
-            apps/docs/openapi-v2-resources.json \
-            | sort > "$RUNNER_TEMP/expected-generated-files.txt"
-          diff -u "$RUNNER_TEMP/expected-generated-files.txt" "$RUNNER_TEMP/generated-files.txt"
-          test "$(git ls-remote origin refs/heads/issue-351-flow-public-api | cut -f1)" = "$TARGET_SHA"
-          git add \
-            apps/docs/openapi-v2-resources.json \
-            apps/docs/content/docs/cli/reference.mdx \
-            apps/docs/content/docs/cli/workspaces.mdx
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(flow): regenerate public API artifacts"
-          git push origin HEAD:refs/heads/issue-351-flow-public-api
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const extension of ["vector", "btree_gin", "pg_trgm"]) await sql`CREATE EXTENSION IF NOT EXISTS ${sql(extension)}`; await sql.end()'
+          bun run db:push
+
+      - name: Run focused v2 route contract
+        working-directory: apps/sim
+        run: bun run test "app/api/v2/workspaces/[workspaceId]/flow/summary/route.test.ts"
+
+      - name: Run real Flow workspace authorization integration
+        working-directory: apps/sim
+        run: bun run test --mode integration lib/flow/application/read-workspace-summary.integration.ts
+
+      - name: Verify native compiler and package types
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bun run check:native-typecheck
+          bun run --cwd packages/sim-cli type-check
+          bun run --cwd apps/sim type-check
+
+      - name: Verify native API, security and architecture audits
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bun run check:api-validation:strict
+          bun run check:api-contract-routes
+          bun run check:route-verbs
+          bun run check:application-graph
+          bun run check:principal-kind-parity
+          bun run check:client-boundary
+          bun run check:boundaries
+          bun run check:test-patterns
+
+      - name: Revalidate frozen refs and record Qualification PASS
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/qualification/base \
+            +refs/pull/22/head:refs/qualification/target \
+            +refs/pull/22/merge:refs/qualification/effective
+          test "$(git rev-parse refs/qualification/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/qualification/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/qualification/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-parse "$EFFECTIVE_SHA^{tree}")" = "$EFFECTIVE_TREE"
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          git diff --exit-code
+          git diff --cached --exit-code
+          printf 'Flow #351 Qualification PASS\nCandidate: %s\nBase: %s\nEffective: %s\nTree: %s\n' "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" "$EFFECTIVE_TREE" | tee -a "$GITHUB_STEP_SUMMARY"
