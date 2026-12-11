@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import type { Session } from 'better-auth'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DbOrTx } from '@/lib/db/types'
 
 const { isBlocked, enforceFlowOperatorSessionAdmission } = vi.hoisted(() => ({
   isBlocked: vi.fn(),
@@ -45,7 +46,7 @@ function transactionExecutor() {
           leftJoin: () => ({ where: () => ({ limit }) }),
         }),
       }),
-    },
+    } as unknown as DbOrTx,
   }
 }
 
