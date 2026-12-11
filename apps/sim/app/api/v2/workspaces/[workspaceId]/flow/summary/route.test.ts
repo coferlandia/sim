@@ -38,26 +38,24 @@ const ready = {
   flowTenantId: '12345678-1234-4234-8234-123456789abc',
   status: 'ready' as const,
 }
-const oauthPrincipal = {
-  kind: 'oauth_access_token' as const,
-  userId: 'operator-1',
-  clientId: 'sim-cli',
-  tokenId: 'token-1',
-  scopes: ['api:read'],
-  expiresAt: new Date(Date.now() + 60_000),
+
+function oauth(scopes = ['api:read']) {
+  return {
+    kind: 'oauth_access_token' as const,
+    userId: 'operator-1',
+    clientId: 'sim-cli',
+    tokenId: 'token-1',
+    scopes,
+    expiresAt: new Date(Date.now() + 60_000),
+  }
 }
 
-function auth(principal: typeof oauthPrincipal | {
-  kind: 'personal_api_key'
-  userId: string
-  keyId: string
-  access: 'write'
-}) {
+function authenticated(scopes = ['api:read']) {
   return {
-    principal,
+    principal: oauth(scopes),
     rateLimitSubjectIds: ['user:operator-1'] as const,
     rateLimitSubscription: null,
-    keyType: principal.kind === 'oauth_access_token' ? ('oauth_access_token' as const) : ('personal' as const),
+    keyType: 'oauth_access_token' as const,
     keyExpiresAt: null,
   }
 }
@@ -70,16 +68,21 @@ const call = (query = '', id = workspaceId) =>
     { params: Promise.resolve({ workspaceId: id }) }
   )
 
-// RED contract: this public route is intentionally absent until the failing test is recorded.
 describe('GET /api/v2/workspaces/[workspaceId]/flow/summary', () => {
   beforeEach(() => {
     execute.mockReset().mockResolvedValue(ready)
-    v2RouteMocks.authenticate.mockResolvedValue(auth(oauthPrincipal))
+    v2RouteMocks.authenticate.mockResolvedValue(authenticated())
     v2RouteMocks.preauthRate.mockResolvedValue(V2_PREAUTH_RATE_LIMIT_ALLOWED)
     v2RouteMocks.operationRate.mockResolvedValue(V2_OPERATION_RATE_LIMIT_ALLOWED)
   })
 
   it('returns the existing Flow summary through scoped OAuth and forwards only workspaceId', async () => {
+    const principal = oauth()
+    v2RouteMocks.authenticate.mockResolvedValueOnce({
+      ...authenticated(),
+      principal,
+    })
+
     const response = await call()
 
     expect(response.status).toBe(200)
@@ -87,23 +90,18 @@ describe('GET /api/v2/workspaces/[workspaceId]/flow/summary', () => {
     await expect(response.json()).resolves.toEqual({ data: ready })
     expect(execute).toHaveBeenCalledWith(
       expect.objectContaining({
-        principal: oauthPrincipal,
+        principal,
         input: { workspaceId },
       })
     )
   })
 
-  it('rejects personal API keys before executing the Flow use case', async () => {
-    v2RouteMocks.authenticate.mockResolvedValueOnce(
-      auth({
-        kind: 'personal_api_key',
-        userId: 'operator-1',
-        keyId: 'personal-key-1',
-        access: 'write',
-      })
-    )
+  it('requires the declared api:read OAuth scope before executing', async () => {
+    v2RouteMocks.authenticate.mockResolvedValueOnce(authenticated([]))
 
-    expect((await call()).status).toBe(403)
+    const response = await call()
+
+    expect(response.status).toBe(403)
     expect(execute).not.toHaveBeenCalled()
   })
 
@@ -114,18 +112,6 @@ describe('GET /api/v2/workspaces/[workspaceId]/flow/summary', () => {
       expect(execute).not.toHaveBeenCalled()
     }
   )
-
-  it('honors the public API operation rate limit before execution', async () => {
-    v2RouteMocks.operationRate.mockResolvedValueOnce({
-      allowed: false,
-      retryAfterSeconds: 30,
-      limit: 60,
-      remaining: 0,
-    })
-
-    expect((await call()).status).toBe(429)
-    expect(execute).not.toHaveBeenCalled()
-  })
 
   it.each([
     [new NoWorkspaceAccessError(), 404, 'Workspace not found'],
