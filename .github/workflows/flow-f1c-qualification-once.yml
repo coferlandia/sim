@@ -1,0 +1,364 @@
+name: Flow F1c Qualification — one-shot
+on:
+  pull_request:
+    branches: [main]
+    types: [ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    if: github.repository == 'coferlandia/sim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/352-f1c-qualification-once' && github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        provision: [push, migrate]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sim_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sim_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:8.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CONTROL_HEAD: \${{ github.event.pull_request.head.sha }}
+      CONTROL_PR: \${{ github.event.pull_request.number }}
+      BASE_SHA: 6233bebc1217ad918dd9f06f171d1be6bf19f923
+      TARGET_SHA: f4a6dc7b5f7ebfc39a581d88fc8e022e95321cea
+      EFFECTIVE_SHA: 388c03f66ad6e5a8dc7612458682dcf6bfe31e79
+      EFFECTIVE_TREE: 3c6ac942db96f6ecb43f15f33f76df294bd18f60
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
+      MIGRATION_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
+      TEST_REDIS_URL: redis://127.0.0.1:6379/15
+
+    steps:
+      - name: Checkout reviewed control
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: \${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Bind exact product candidate and effective merge
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/validation/base \
+            "+refs/pull/$CONTROL_PR/head:refs/validation/control" \
+            "+refs/pull/$CONTROL_PR/merge:refs/validation/control-merge" \
+            +refs/pull/25/head:refs/validation/target \
+            +refs/pull/25/merge:refs/validation/effective
+
+          test "$(git rev-parse HEAD)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/control)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/control-merge)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 "$GITHUB_SHA")" = "$GITHUB_SHA $BASE_SHA $CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/base)" = "$BASE_SHA"
+          test "$(git diff --name-only "$BASE_SHA" "$CONTROL_HEAD")" = '.github/workflows/flow-f1c-qualification-once.yml'
+
+          test "$(git rev-parse refs/validation/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/validation/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-list --parents -n 1 "$EFFECTIVE_SHA")" = "$EFFECTIVE_SHA $BASE_SHA $TARGET_SHA"
+          test "$(git rev-parse "$EFFECTIVE_SHA^{tree}")" = "$EFFECTIVE_TREE"
+
+          cat >"$RUNNER_TEMP/expected-files" <<'EOF'
+          apps/sim/lib/auth/auth.ts
+          apps/sim/lib/auth/session-hooks.test.ts
+          apps/sim/lib/auth/session-hooks.ts
+          apps/sim/lib/core/config/env.ts
+          apps/sim/lib/flow/application/workspace-authorization.ts
+          apps/sim/lib/flow/operator-admission.server.test.ts
+          apps/sim/lib/flow/operator-admission.server.ts
+          EOF
+          git diff --name-only "$BASE_SHA" "$EFFECTIVE_SHA" >"$RUNNER_TEMP/actual-files"
+          diff -u "$RUNNER_TEMP/expected-files" "$RUNNER_TEMP/actual-files"
+          git diff --check "$BASE_SHA" "$EFFECTIVE_SHA"
+
+          git checkout --detach "$EFFECTIVE_SHA"
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/auth/auth.ts")" = 9f8493daa1f94dc10b4ebdc7c36b3afe9f034f52
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/auth/session-hooks.test.ts")" = fa283fdcbcff145d1ee86138dd13b310d6acf9ae
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/auth/session-hooks.ts")" = 08a319d5de16d78592d5d08e533af8777c7c4392
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/core/config/env.ts")" = c0e2d36c5c2860872a29e10d1c10f29bbe03936d
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/flow/application/workspace-authorization.ts")" = afc77d59b0f9f161b6ea9939159265cea971e610
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/flow/operator-admission.server.test.ts")" = 6f55a5a3e1149fef2cb68b53de158bb43dbd1684
+          test "$(git rev-parse "$EFFECTIVE_SHA:apps/sim/lib/flow/operator-admission.server.ts")" = c2744ad142f4a4d925acaee625d73b541456b543
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Validate exact owner tests, style, native types and audits
+        if: matrix.provision == 'push'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 -B .github/scripts/test-flow-development-scope.py -v
+          bun run --cwd apps/sim test \
+            'lib/auth/session-hooks.test.ts' \
+            'lib/core/config/env.test.ts' \
+            'lib/flow/operator-admission.server.test.ts'
+          bunx --no-install biome check \
+            'apps/sim/lib/auth/auth.ts' \
+            'apps/sim/lib/auth/session-hooks.test.ts' \
+            'apps/sim/lib/auth/session-hooks.ts' \
+            'apps/sim/lib/core/config/env.ts' \
+            'apps/sim/lib/flow/application/workspace-authorization.ts' \
+            'apps/sim/lib/flow/operator-admission.server.test.ts' \
+            'apps/sim/lib/flow/operator-admission.server.ts'
+          bun run check:native-typecheck
+          config=apps/sim/tsconfig.flow-f1c-qualification-once.json
+          test ! -e "$config"
+          trap 'rm -f "$config"' EXIT
+          python3 - "$config" <<'PY'
+          import json, sys
+          from pathlib import Path
+          Path(sys.argv[1]).write_text(json.dumps({
+            "extends":"./tsconfig.json",
+            "compilerOptions":{"incremental":False,"types":["node","next"]},
+            "files":[
+              "./lib/auth/auth.ts",
+              "./lib/auth/session-hooks.test.ts",
+              "./lib/auth/session-hooks.ts",
+              "./lib/core/config/env.test.ts",
+              "./lib/core/config/env.ts",
+              "./lib/flow/application/read-workspace-summary.integration.ts",
+              "./lib/flow/application/workspace-authorization.ts",
+              "./lib/flow/operator-admission.server.test.ts",
+              "./lib/flow/operator-admission.server.ts"
+            ],
+            "include":["**/*.d.ts","../next-env.d.ts","../../packages/emcn/src/css-modules.d.ts"]
+          }))
+          PY
+          bun run --cwd apps/sim type-check --project tsconfig.flow-f1c-qualification-once.json
+          bun run check:api-validation:strict
+          bun run check:api-contract-routes
+          bun run check:route-verbs
+          bun run check:application-graph
+          bun run check:client-boundary
+          bun run check:boundaries
+          bun run check:principal-kind-parity
+          bun run check:permission-group-enforcement
+          bun run check:egress-boundary
+          bun run check:test-patterns
+
+      - name: Provision isolated database using native command
+        working-directory: packages/db
+        run: |
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const extension of ["vector", "btree_gin", "pg_trgm"]) await sql\`CREATE EXTENSION IF NOT EXISTS \${sql(extension)}\`; await sql.end()'
+          bun run db:\${{ matrix.provision }}
+
+      - name: Run real Flow authorization integration
+        run: bun run --cwd apps/sim test --mode integration lib/flow/application/read-workspace-summary.integration.ts
+
+      - name: Prove credential freshness against real PostgreSQL
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cat > apps/sim/scripts/.flow-f1c-qualification.ts <<'TS'
+          import { db } from '@sim/db'
+          import {
+            member,
+            oauthAccessToken,
+            oauthClient,
+            organization,
+            session,
+            user,
+          } from '@sim/db/schema'
+          import { generateId } from '@sim/utils/id'
+          import { and, eq, inArray } from 'drizzle-orm'
+          import { isFlowOperatorCredentialFreshForMembership } from '../lib/flow/operator-admission.server'
+
+          const userId = generateId()
+          const organizationId = generateId()
+          const clientId = generateId()
+          const staleSessionId = generateId()
+          const freshSessionId = generateId()
+          const staleTokenId = generateId()
+          const freshTokenId = generateId()
+          const membershipCreatedAt = new Date('2026-12-11T12:00:00.000Z')
+          const staleCreatedAt = new Date('2026-12-11T11:59:59.000Z')
+          const freshCreatedAt = new Date('2026-12-11T12:00:01.000Z')
+          const expiresAt = new Date('2026-12-12T12:00:00.000Z')
+          const config = {
+            enabled: true,
+            mode: 'organization',
+            organizationId,
+            googleClientId: 'qualification-client',
+          } as const
+
+          try {
+            await db.insert(user).values({
+              id: userId,
+              name: 'F1c qualification',
+              email: \`\${userId}@example.com\`,
+              emailVerified: true,
+              createdAt: staleCreatedAt,
+              updatedAt: staleCreatedAt,
+            })
+            await db.insert(organization).values({
+              id: organizationId,
+              name: 'F1c qualification',
+              slug: organizationId,
+            })
+            await db.insert(member).values({
+              id: generateId(),
+              userId,
+              organizationId,
+              role: 'admin',
+              createdAt: membershipCreatedAt,
+            })
+            await db.insert(session).values([
+              {
+                id: staleSessionId,
+                token: generateId(),
+                userId,
+                createdAt: staleCreatedAt,
+                updatedAt: staleCreatedAt,
+                expiresAt,
+              },
+              {
+                id: freshSessionId,
+                token: generateId(),
+                userId,
+                createdAt: freshCreatedAt,
+                updatedAt: freshCreatedAt,
+                expiresAt,
+              },
+            ])
+            await db.insert(oauthClient).values({
+              id: clientId,
+              clientId,
+              name: 'F1c qualification',
+              redirectUris: ['http://127.0.0.1/callback'],
+              createdAt: staleCreatedAt,
+              updatedAt: staleCreatedAt,
+            })
+            await db.insert(oauthAccessToken).values([
+              {
+                id: staleTokenId,
+                token: generateId(),
+                clientId,
+                userId,
+                createdAt: staleCreatedAt,
+                expiresAt,
+                scopes: ['api:read'],
+              },
+              {
+                id: freshTokenId,
+                token: generateId(),
+                clientId,
+                userId,
+                createdAt: freshCreatedAt,
+                expiresAt,
+                scopes: ['api:read'],
+              },
+            ])
+
+            const check = (principal: Parameters<typeof isFlowOperatorCredentialFreshForMembership>[0]) =>
+              isFlowOperatorCredentialFreshForMembership(principal, organizationId, { config, executor: db })
+
+            if (await check({ kind: 'session', userId, sessionId: staleSessionId })) {
+              throw new Error('stale session gained operator authority')
+            }
+            if (!(await check({ kind: 'session', userId, sessionId: freshSessionId }))) {
+              throw new Error('fresh session was denied')
+            }
+            if (await check({ kind: 'session', userId, sessionId: generateId() })) {
+              throw new Error('missing session gained operator authority')
+            }
+            if (
+              await check({
+                kind: 'oauth_access_token',
+                userId,
+                clientId,
+                tokenId: staleTokenId,
+                scopes: ['api:read'],
+                expiresAt,
+              })
+            ) {
+              throw new Error('stale OAuth token gained operator authority')
+            }
+            if (
+              !(await check({
+                kind: 'oauth_access_token',
+                userId,
+                clientId,
+                tokenId: freshTokenId,
+                scopes: ['api:read'],
+                expiresAt,
+              }))
+            ) {
+              throw new Error('fresh OAuth token was denied')
+            }
+            if (
+              await check({
+                kind: 'oauth_access_token',
+                userId,
+                clientId,
+                tokenId: generateId(),
+                scopes: ['api:read'],
+                expiresAt,
+              })
+            ) {
+              throw new Error('missing OAuth token gained operator authority')
+            }
+            console.log('F1c real credential freshness PASS')
+          } finally {
+            await db.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId))
+            await db.delete(session).where(eq(session.userId, userId))
+            await db.delete(member).where(and(eq(member.userId, userId), eq(member.organizationId, organizationId)))
+            await db.delete(oauthClient).where(eq(oauthClient.clientId, clientId))
+            await db.delete(organization).where(eq(organization.id, organizationId))
+            await db.delete(user).where(inArray(user.id, [userId]))
+          }
+          TS
+          bun run --cwd apps/sim scripts/.flow-f1c-qualification.ts
+          rm apps/sim/scripts/.flow-f1c-qualification.ts
+
+      - name: Revalidate exact candidate identity
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/validation/base \
+            +refs/pull/25/head:refs/validation/target \
+            +refs/pull/25/merge:refs/validation/effective
+          test "$(git rev-parse refs/validation/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/validation/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/validation/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-parse HEAD)" = "$EFFECTIVE_SHA"
+          test "$(git rev-parse "$EFFECTIVE_SHA^{tree}")" = "$EFFECTIVE_TREE"
+          test ! -e apps/sim/scripts/.flow-f1c-qualification.ts
+          git diff --exit-code
+          git diff --cached --exit-code
+          printf 'F1c Qualification PASS: %s (base %s; effective %s; tree %s; provision %s)\n' "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" "$EFFECTIVE_TREE" '\${{ matrix.provision }}' | tee -a "$GITHUB_STEP_SUMMARY"
