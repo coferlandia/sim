@@ -13,7 +13,6 @@ import {
   v2SortFields,
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
-import { flowWorkspaceSummarySchema } from '@/lib/flow/contracts'
 
 export const v2WorkspaceParamsSchema = z
   .object({ workspaceId: workspaceIdSchema.describe('Workspace to retrieve.') })
@@ -107,11 +106,35 @@ export const v2GetWorkspaceContract = defineRouteContract({
   response: { mode: 'json', schema: v2DataResponse(v2WorkspaceSchema) },
 })
 
-export const v2FlowWorkspaceSummarySchema = flowWorkspaceSummarySchema.meta({
-  id: 'V2FlowWorkspaceSummary',
-  title: 'Flow workspace summary',
-  description: 'Persistent Flow tenant binding state for an authorized Sim workspace.',
-})
+export const v2FlowWorkspaceSummarySchema = z
+  .discriminatedUnion('status', [
+    z
+      .object({
+        workspaceId: workspaceIdSchema.describe('Sim workspace whose Flow binding state is shown.'),
+        flowTenantId: z
+          .null()
+          .describe('No Flow tenant is bound while the workspace is unconfigured.'),
+        status: z
+          .literal('unconfigured')
+          .describe('The workspace has no persistent Flow tenant binding yet.'),
+      })
+      .strict(),
+    z
+      .object({
+        workspaceId: workspaceIdSchema.describe('Sim workspace whose Flow binding state is shown.'),
+        flowTenantId: z
+          .string()
+          .uuid()
+          .describe('Persistent Flow tenant identifier bound to this Sim workspace.'),
+        status: z.literal('ready').describe('The workspace has a usable persistent Flow tenant binding.'),
+      })
+      .strict(),
+  ])
+  .meta({
+    id: 'V2FlowWorkspaceSummary',
+    title: 'Flow workspace summary',
+    description: 'Persistent Flow tenant binding state for an authorized Sim workspace.',
+  })
 
 export const v2GetFlowWorkspaceSummaryContract = defineRouteContract({
   method: 'GET',
