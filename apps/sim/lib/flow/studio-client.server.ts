@@ -168,7 +168,6 @@ export async function requestFlowWorkspaceInitialization(
   return result
 }
 
-
 function isSanitizedFlowBlaPreviewError(
   error: unknown
 ): error is
