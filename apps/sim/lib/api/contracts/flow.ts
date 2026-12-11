@@ -32,7 +32,6 @@ export const initializeFlowWorkspaceContract = defineRouteContract({
   },
 })
 
-
 export const previewFlowBlaPackageContract = defineRouteContract({
   method: 'POST',
   path: '/api/flow/workspaces/[workspaceId]/bla-package-preview',
