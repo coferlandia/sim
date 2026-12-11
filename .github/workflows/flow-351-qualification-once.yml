@@ -97,8 +97,13 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          expected= M apps/docs/content/docs/cli/reference.mdx\n M apps/docs/content/docs/cli/workspaces.mdx\n M apps/docs/openapi-v2-resources.json'
-          test "$(git status --short)" = "$expected"
+          git status --porcelain=v1 | awk '{print $2}' | sort > "$RUNNER_TEMP/generated-files.txt"
+          printf '%s\n' \
+            apps/docs/content/docs/cli/reference.mdx \
+            apps/docs/content/docs/cli/workspaces.mdx \
+            apps/docs/openapi-v2-resources.json \
+            | sort > "$RUNNER_TEMP/expected-generated-files.txt"
+          diff -u "$RUNNER_TEMP/expected-generated-files.txt" "$RUNNER_TEMP/generated-files.txt"
           test "$(git ls-remote origin refs/heads/issue-351-flow-public-api | cut -f1)" = "$TARGET_SHA"
           git add \
             apps/docs/openapi-v2-resources.json \
