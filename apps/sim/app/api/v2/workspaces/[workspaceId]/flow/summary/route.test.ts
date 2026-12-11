@@ -70,6 +70,7 @@ const call = (query = '', id = workspaceId) =>
     { params: Promise.resolve({ workspaceId: id }) }
   )
 
+// RED contract: this public route is intentionally absent until the failing test is recorded.
 describe('GET /api/v2/workspaces/[workspaceId]/flow/summary', () => {
   beforeEach(() => {
     execute.mockReset().mockResolvedValue(ready)
