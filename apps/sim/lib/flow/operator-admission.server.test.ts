@@ -116,6 +116,16 @@ describe('Flow operator admission configuration', () => {
     })
   })
 
+  it('ignores dormant Flow-only values while admission is disabled', () => {
+    expect(
+      resolveFlowOperatorAdmissionConfig({
+        ...validSource,
+        enabled: false,
+        bootstrapEmail: 'not-an-email',
+      })
+    ).toEqual({ enabled: false })
+  })
+
   it('resolves organization mode without carrying the Google secret', () => {
     expect(resolveFlowOperatorAdmissionConfig(validSource)).toEqual(organizationConfig)
   })
