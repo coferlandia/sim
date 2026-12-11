@@ -190,6 +190,7 @@ jobs:
             member,
             oauthAccessToken,
             oauthClient,
+            oauthConsent,
             organization,
             session,
             user,
@@ -203,6 +204,7 @@ jobs:
           const clientId = generateId()
           const staleSessionId = generateId()
           const freshSessionId = generateId()
+          const consentId = generateId()
           const staleTokenId = generateId()
           const freshTokenId = generateId()
           const membershipCreatedAt = new Date('2026-12-11T12:00:00.000Z')
@@ -262,6 +264,15 @@ jobs:
               redirectUris: ['http://127.0.0.1/callback'],
               createdAt: staleCreatedAt,
               updatedAt: staleCreatedAt,
+            })
+            await db.insert(oauthConsent).values({
+              id: consentId,
+              clientId,
+              userId,
+              referenceId: null,
+              scopes: ['api:read'],
+              createdAt: staleCreatedAt,
+              updatedAt: freshCreatedAt,
             })
             await db.insert(oauthAccessToken).values([
               {
@@ -337,6 +348,7 @@ jobs:
             await db.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId))
             await db.delete(session).where(eq(session.userId, userId))
             await db.delete(member).where(and(eq(member.userId, userId), eq(member.organizationId, organizationId)))
+            await db.delete(oauthConsent).where(eq(oauthConsent.id, consentId))
             await db.delete(oauthClient).where(eq(oauthClient.clientId, clientId))
             await db.delete(organization).where(eq(organization.id, organizationId))
             await db.delete(user).where(inArray(user.id, [userId]))
