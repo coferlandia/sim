@@ -23851,7 +23851,6 @@ export const V2_OPERATIONS = {
     pathParamDocs: { workspaceId: 'Workspace to retrieve.' },
     responseMode: 'json',
     summary: 'Get Flow workspace summary',
-    workspaceKeyUnsupported: true,
   },
   getKnowledgeBase: {
     method: 'GET',
