@@ -188,17 +188,34 @@ jobs:
           bun run db:${{ matrix.provision }}
 
       - name: Run real Flow authorization integration
+        env:
+          INTEGRATION_REPORT_PATH: ${{ github.workspace }}/apps/sim/test-results/c1a1-s-${{ matrix.provision }}.json
         run: bun run --cwd apps/sim test --mode integration lib/flow/application/read-workspace-summary.integration.ts
 
+      - name: Upload Flow C1a.1-S integration report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flow-c1a1-s-integration-${{ matrix.provision }}
+          path: apps/sim/test-results/c1a1-s-${{ matrix.provision }}.json
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Revalidate exact candidate identity
+        if: always()
         shell: bash
         run: |
           set -Eeuo pipefail
           git fetch --no-tags https://github.com/coferlandia/sim.git \
             +refs/heads/main:refs/validation/base \
+            "+refs/pull/$CONTROL_PR/head:refs/validation/control" \
+            "+refs/pull/$CONTROL_PR/merge:refs/validation/control-merge" \
             +refs/pull/29/head:refs/validation/target \
             +refs/pull/29/merge:refs/validation/effective
           test "$(git rev-parse refs/validation/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/validation/control)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/control-merge)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 "$GITHUB_SHA")" = "$GITHUB_SHA $BASE_SHA $CONTROL_HEAD"
           test "$(git rev-parse refs/validation/target)" = "$TARGET_SHA"
           test "$(git rev-parse refs/validation/effective)" = "$EFFECTIVE_SHA"
           test "$(git rev-parse HEAD)" = "$EFFECTIVE_SHA"
