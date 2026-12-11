@@ -54,11 +54,12 @@ describe('prepareSessionForCreation', () => {
     setEnvFlags({ isBillingEnabled: true, isHosted: true, isAccessControlEnabled: false })
     invalidateSessionPolicyCache('org-1')
     isBlocked.mockReturnValue(false)
-    enforceFlowOperatorSessionAdmission.mockReset().mockImplementation(
-      async (input: {
-        membership: { organizationId: string; role?: string } | null
-      }) => input.membership
-    )
+    enforceFlowOperatorSessionAdmission
+      .mockReset()
+      .mockImplementation(
+        async (input: { membership: { organizationId: string; role?: string } | null }) =>
+          input.membership
+      )
     vi.spyOn(db, 'select').mockImplementation(() => {
       throw new Error('Global database read inside the auth transaction')
     })
