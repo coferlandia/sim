@@ -1,0 +1,43 @@
+name: Flow C1a.1-S Copilot review request — one-shot
+on:
+  pull_request:
+    branches: [main]
+    types: [ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  request:
+    if: github.repository == 'coferlandia/sim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/308-c1a1-s-copilot-review-once' && github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      BASE_SHA: 699b004694ceae7c7357d137df44bdc6d277a57e
+      TARGET_SHA: 656757a40d4acc4a70c875687f1a9e5376f34af0
+    steps:
+      - name: Bind exact product candidate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test "$(gh api repos/coferlandia/sim/commits/main --jq .sha)" = "$BASE_SHA"
+          test "$(gh api repos/coferlandia/sim/pulls/29 --jq .head.sha)" = "$TARGET_SHA"
+          test "$(gh api repos/coferlandia/sim/pulls/29 --jq .base.sha)" = "$BASE_SHA"
+
+      - name: Request independent Copilot code review
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          response="$(
+            gh api --method POST \
+              -H 'X-GitHub-Api-Version: 2026-03-10' \
+              repos/coferlandia/sim/pulls/29/copilot-code-review \
+              -f review_effort=balanced
+          )"
+          printf '%s\n' "$response"
+          test "$(jq -r .state <<<"$response")" = PENDING
