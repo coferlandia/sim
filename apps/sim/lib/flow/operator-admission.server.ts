@@ -223,10 +223,7 @@ export async function isFlowOperatorCredentialFreshForMembership(
           .select({ createdAt: sessionTable.createdAt })
           .from(sessionTable)
           .where(
-            and(
-              eq(sessionTable.id, principal.sessionId),
-              eq(sessionTable.userId, principal.userId)
-            )
+            and(eq(sessionTable.id, principal.sessionId), eq(sessionTable.userId, principal.userId))
           )
           .limit(1)
       : await executor
@@ -240,9 +237,7 @@ export async function isFlowOperatorCredentialFreshForMembership(
           )
           .limit(1)
 
-  return Boolean(
-    credential && credential.createdAt.getTime() >= membership.createdAt.getTime()
-  )
+  return Boolean(credential && credential.createdAt.getTime() >= membership.createdAt.getTime())
 }
 
 function isGoogleCallback(context: AuthHookContext | null | undefined): context is object {
