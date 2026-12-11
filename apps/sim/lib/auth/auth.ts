@@ -163,6 +163,7 @@ import {
 import {
   assertFlowOperatorUserCreationAllowed,
   captureFlowOperatorGoogleIdentity,
+  requiresVerifiedLocalEmailForFlowOperatorLinking,
 } from '@/lib/flow/operator-admission.server'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress, getPersonalEmailFrom } from '@/lib/messaging/email/utils'
@@ -847,7 +848,7 @@ export const auth = betterAuth({
     accountLinking: {
       enabled: true,
       allowDifferentEmails: true,
-      requireLocalEmailVerified: false,
+      requireLocalEmailVerified: requiresVerifiedLocalEmailForFlowOperatorLinking(),
       /**
        * Only providers that verify email ownership may auto-link to an existing
        * account during sign-in. Integration connectors are deliberately absent:
