@@ -71,10 +71,6 @@ import {
 import { bindOAuthIssuedResource, oauthResourcePlugin } from '@/lib/auth/oauth-resource'
 import { getSessionCookieCacheVersion } from '@/lib/auth/security-policy'
 import { prepareSessionForCreation } from '@/lib/auth/session-hooks'
-import {
-  assertFlowOperatorUserCreationAllowed,
-  captureFlowOperatorGoogleIdentity,
-} from '@/lib/flow/operator-admission.server'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { createSimAuthAdapter } from '@/lib/auth/sim-auth-adapter'
@@ -164,6 +160,10 @@ import {
   processCredentialDraft,
   refuseConflictingCredentialReconnect,
 } from '@/lib/credentials/draft-processor'
+import {
+  assertFlowOperatorUserCreationAllowed,
+  captureFlowOperatorGoogleIdentity,
+} from '@/lib/flow/operator-admission.server'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress, getPersonalEmailFrom } from '@/lib/messaging/email/utils'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
