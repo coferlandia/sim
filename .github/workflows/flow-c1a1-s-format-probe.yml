@@ -2,7 +2,7 @@ name: Flow C1a.1-S format probe — diagnostic
 on:
   pull_request:
     branches: [main]
-    types: [ready_for_review]
+    types: [ready_for_review, synchronize]
 
 permissions:
   contents: read
@@ -21,6 +21,7 @@ jobs:
         with:
           repository: coferlandia/sim
           ref: ${{ env.TARGET_SHA }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Bind exact identity
         shell: bash
