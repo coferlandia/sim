@@ -12,13 +12,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+const { useSession } = vi.hoisted(() => ({ useSession: vi.fn() }))
+vi.mock('@/lib/auth/client', () => ({ useSession }))
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
+import { ApiClientError } from '@/lib/api/client/errors'
+import { FlowWorkspaceSummary } from '@/app/workspace/[workspaceId]/flow/flow-workspace-summary'
 import { useFlowWorkspaceSummary, useInitializeFlowWorkspace } from '@/hooks/queries/flow'
 
 const mockRequestJson = apiClientRequestMockFns.mockRequestJson
 
-function renderHookWithClient<T>(useHook: () => T) {
+function renderHookWithClient<T>(useHook: () => T, renderResult?: (value: T) => ReactNode) {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const container = document.createElement('div')
@@ -27,7 +31,7 @@ function renderHookWithClient<T>(useHook: () => T) {
 
   function Probe() {
     latest = useHook()
-    return null
+    return renderResult ? renderResult(latest) : null
   }
 
   function Wrapper({ children }: { children: ReactNode }) {
@@ -47,6 +51,7 @@ function renderHookWithClient<T>(useHook: () => T) {
 
   return {
     result: () => latest,
+    container,
     rerender: render,
     unmount: () => {
       act(() => root.unmount())
@@ -64,6 +69,7 @@ async function flush() {
 
 afterEach(() => {
   mockRequestJson.mockReset()
+  useSession.mockReset()
 })
 
 describe('useFlowWorkspaceSummary', () => {
@@ -235,6 +241,186 @@ describe('useInitializeFlowWorkspace', () => {
       status: 'unconfigured',
     })
     expect(hook.result().initialization.error).toBeNull()
+    hook.unmount()
+  })
+})
+
+describe('Flow workspace initialization recovery', () => {
+  const workspaceId = 'workspace-a'
+  const unconfigured = { workspaceId, flowTenantId: null, status: 'unconfigured' }
+  const ready = {
+    workspaceId,
+    flowTenantId: '12345678-1234-4234-8234-123456789abc',
+    status: 'ready',
+  }
+
+  function failure(status: number) {
+    return new ApiClientError({ status, message: 'Flow unavailable', body: null })
+  }
+
+  function renderFlowPage() {
+    useSession.mockReturnValue({ data: { user: { id: 'user-1' } } })
+    return renderHookWithClient(
+      () => null,
+      () => <FlowWorkspaceSummary workspaceId={workspaceId} />
+    )
+  }
+
+  function button(container: HTMLElement, label: string) {
+    return Array.from(container.querySelectorAll('button')).find(
+      (element) => element.textContent === label
+    )
+  }
+
+  function click(container: HTMLElement, label: string) {
+    const element = button(container, label)
+    expect(element).toBeDefined()
+    expect(element?.disabled).toBe(false)
+    act(() => element?.click())
+  }
+
+  it('requires reconciliation after 409 and never posts again while conflict persists', async () => {
+    let posts = 0
+    mockRequestJson.mockImplementation(async (contract) => {
+      if (contract.method === 'POST') {
+        posts++
+        throw failure(409)
+      }
+      if (posts) throw failure(409)
+      return unconfigured
+    })
+    const page = renderFlowPage()
+    await flush()
+    click(page.container, 'Initialize Flow')
+    await flush()
+    expect(button(page.container, 'Initialize Flow')).toBeUndefined()
+    click(page.container, 'Retry')
+    await flush()
+    expect(button(page.container, 'Initialize Flow')).toBeUndefined()
+    expect(posts).toBe(1)
+    page.unmount()
+  })
+
+  it('recovers a committed binding after a lost 503 response without another POST', async () => {
+    let posts = 0
+    mockRequestJson.mockImplementation(async (contract) => {
+      if (contract.method === 'POST') {
+        posts++
+        throw failure(503)
+      }
+      return posts ? ready : unconfigured
+    })
+    const page = renderFlowPage()
+    await flush()
+    expect(page.container.textContent).not.toContain(ready.flowTenantId)
+    click(page.container, 'Initialize Flow')
+    await flush()
+    expect(page.container.textContent).toContain(ready.flowTenantId)
+    expect(button(page.container, 'Initialize Flow')).toBeUndefined()
+    expect(posts).toBe(1)
+    page.unmount()
+  })
+
+  it('allows explicit retry only after checking authoritative unconfigured status', async () => {
+    let posts = 0
+    let reads = 0
+    let resolveCheck: ((value: unknown) => void) | undefined
+    mockRequestJson.mockImplementation((contract) => {
+      if (contract.method === 'POST') {
+        posts++
+        return posts === 1 ? Promise.reject(failure(503)) : Promise.resolve(ready)
+      }
+      reads++
+      if (reads === 3) {
+        return new Promise((resolve) => {
+          resolveCheck = resolve
+        })
+      }
+      return Promise.resolve(posts === 2 ? ready : unconfigured)
+    })
+    const page = renderFlowPage()
+    await flush()
+    click(page.container, 'Initialize Flow')
+    await flush()
+    expect(button(page.container, 'Initialize Flow')).toBeUndefined()
+    click(page.container, 'Check status')
+    await flush()
+    expect(posts).toBe(1)
+    expect(button(page.container, 'Initialize Flow')?.disabled).toBe(true)
+    resolveCheck?.(unconfigured)
+    await flush()
+    click(page.container, 'Initialize Flow')
+    await flush()
+    expect(posts).toBe(2)
+    expect(page.container.textContent).toContain(ready.flowTenantId)
+    page.unmount()
+  })
+
+  it('cancels a stale summary read on settlement and ignores its late result', async () => {
+    let reads = 0
+    let staleSignal: AbortSignal | undefined
+    let resolveStale: ((value: unknown) => void) | undefined
+    mockRequestJson.mockImplementation((contract, input) => {
+      if (contract.method === 'POST') return Promise.resolve(ready)
+      reads++
+      if (reads === 2) {
+        staleSignal = input.signal
+        return new Promise((resolve) => {
+          resolveStale = resolve
+        })
+      }
+      return Promise.resolve(reads === 1 ? unconfigured : ready)
+    })
+    const hook = renderHookWithClient(() => ({
+      summary: useFlowWorkspaceSummary(workspaceId, 'user-1'),
+      initialization: useInitializeFlowWorkspace(workspaceId, 'user-1'),
+    }))
+    await flush()
+    act(() => {
+      void hook.result().summary.refetch()
+    })
+    await flush()
+    act(() => hook.result().initialization.initialize())
+    await flush()
+    expect(staleSignal?.aborted).toBe(true)
+    expect(hook.result().summary.data).toEqual(ready)
+    resolveStale?.(unconfigured)
+    await flush()
+    expect(hook.result().summary.data).toEqual(ready)
+    hook.unmount()
+  })
+
+  it('ignores a late mutation error after switching user and workspace', async () => {
+    let activeWorkspace = workspaceId
+    let userId = 'user-1'
+    let rejectMutation: ((error: Error) => void) | undefined
+    mockRequestJson.mockImplementation((contract, input) => {
+      if (contract.method === 'POST') {
+        return new Promise((_resolve, reject) => {
+          rejectMutation = reject
+        })
+      }
+      return Promise.resolve({ ...unconfigured, workspaceId: input.params.workspaceId })
+    })
+    const hook = renderHookWithClient(() => ({
+      summary: useFlowWorkspaceSummary(activeWorkspace, userId),
+      initialization: useInitializeFlowWorkspace(activeWorkspace, userId),
+    }))
+    await flush()
+    act(() => hook.result().initialization.initialize())
+    await flush()
+    activeWorkspace = 'workspace-b'
+    userId = 'user-2'
+    hook.rerender()
+    await flush()
+    rejectMutation?.(failure(409))
+    await flush()
+    expect(hook.result().initialization.error).toBeNull()
+    expect(hook.result().initialization.isPending).toBe(false)
+    expect(hook.result().summary.data).toEqual({
+      ...unconfigured,
+      workspaceId: activeWorkspace,
+    })
     hook.unmount()
   })
 })
