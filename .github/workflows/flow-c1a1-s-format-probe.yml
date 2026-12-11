@@ -1,0 +1,38 @@
+name: Flow C1a.1-S format probe — diagnostic
+on:
+  pull_request:
+    branches: [main]
+    types: [ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: github.repository == 'coferlandia/sim' && github.head_ref == 'ci/308-c1a1-s-format-probe' && github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TARGET_SHA: 4cadb702bb9584dcf9763f1f95a102538c7eaecc
+      BASE_SHA: 699b004694ceae7c7357d137df44bdc6d277a57e
+    steps:
+      - name: Checkout exact product candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: coferlandia/sim
+          ref: ${{ env.TARGET_SHA }}
+          persist-credentials: false
+      - name: Bind exact identity
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          test "$(git merge-base "$BASE_SHA" "$TARGET_SHA")" = "$BASE_SHA"
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Check integration formatting only
+        run: bunx --no-install biome check apps/sim/lib/flow/application/read-workspace-summary.integration.ts
