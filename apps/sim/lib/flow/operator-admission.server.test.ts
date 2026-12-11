@@ -199,10 +199,7 @@ describe('Flow operator credential boundary', () => {
   })
 
   it.each([
-    [
-      'session',
-      { kind: 'session' as const, userId: 'user-1', sessionId: 'session-1' },
-    ],
+    ['session', { kind: 'session' as const, userId: 'user-1', sessionId: 'session-1' }],
     [
       'OAuth access token',
       {
@@ -229,10 +226,7 @@ describe('Flow operator credential boundary', () => {
   })
 
   it.each([
-    [
-      'session',
-      { kind: 'session' as const, userId: 'user-1', sessionId: 'session-1' },
-    ],
+    ['session', { kind: 'session' as const, userId: 'user-1', sessionId: 'session-1' }],
     [
       'OAuth access token',
       {
