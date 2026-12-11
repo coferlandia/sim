@@ -1,4 +1,5 @@
-import { invitation, member } from '@sim/db/schema'
+import type { Principal } from '@sim/auth/principal'
+import { invitation, member, oauthAccessToken, session as sessionTable } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { normalizeEmail } from '@sim/utils/string'
 import { APIError } from 'better-auth/api'
@@ -171,6 +172,77 @@ export function getFlowOperatorAdmissionConfig(): FlowOperatorAdmissionConfig {
     registrationMode: getRegistrationMode(),
     instanceOrganizationName: getEnv('INSTANCE_ORG_NAME'),
   })
+}
+
+/**
+ * Tightens Better Auth's implicit social-linking gate only for Flow operator mode.
+ *
+ * Ordinary Sim keeps its existing compatibility behavior when the feature is off.
+ * A malformed opt-in fails auth configuration closed rather than silently weakening
+ * the identity boundary.
+ */
+export function requiresVerifiedLocalEmailForFlowOperatorLinking(
+  enabled: FlowOperatorAdmissionConfigSource['enabled'] = getEnv('FLOW_OPERATOR_ADMISSION_ENABLED')
+): boolean {
+  return parseEnabled(enabled)
+}
+
+/**
+ * A Flow credential must have been minted no earlier than the exact operator
+ * membership it exercises. Membership is user-wide authority; without this
+ * fence, a pre-onboarding session or OAuth grant for the same Sim user would
+ * inherit Admin authority as soon as the invitation is accepted.
+ *
+ * Looking up the backing credential also rejects a DB-deleted session that is
+ * still temporarily present only in Better Auth's signed cookie cache.
+ */
+export async function isFlowOperatorCredentialFreshForMembership(
+  principal: Principal,
+  organizationId: string,
+  options?: {
+    config?: FlowOperatorAdmissionConfig
+    executor?: DbOrTx
+  }
+): Promise<boolean> {
+  const config = options?.config ?? getFlowOperatorAdmissionConfig()
+  if (!config.enabled) return true
+  if (config.mode !== 'organization' || config.organizationId !== organizationId) return false
+  if (principal.kind !== 'session' && principal.kind !== 'oauth_access_token') return false
+
+  const executor = options?.executor ?? getAuthDatabase()
+  const [membership] = await executor
+    .select({ createdAt: member.createdAt })
+    .from(member)
+    .where(and(eq(member.userId, principal.userId), eq(member.organizationId, organizationId)))
+    .limit(1)
+  if (!membership) return false
+
+  const [credential] =
+    principal.kind === 'session'
+      ? await executor
+          .select({ createdAt: sessionTable.createdAt })
+          .from(sessionTable)
+          .where(
+            and(
+              eq(sessionTable.id, principal.sessionId),
+              eq(sessionTable.userId, principal.userId)
+            )
+          )
+          .limit(1)
+      : await executor
+          .select({ createdAt: oauthAccessToken.createdAt })
+          .from(oauthAccessToken)
+          .where(
+            and(
+              eq(oauthAccessToken.id, principal.tokenId),
+              eq(oauthAccessToken.userId, principal.userId)
+            )
+          )
+          .limit(1)
+
+  return Boolean(
+    credential && credential.createdAt.getTime() >= membership.createdAt.getTime()
+  )
 }
 
 function isGoogleCallback(context: AuthHookContext | null | undefined): context is object {
