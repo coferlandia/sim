@@ -1,10 +1,7 @@
 import { authMockFns } from '@sim/testing'
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { rateLimiterMock, rateLimiterMockFns } from '@sim/testing/mocks/rate-limiter.mock'
-import {
-  workspaceAuthzMock,
-  workspaceAuthzMockFns,
-} from '@sim/testing/mocks/workspace-authz.mock'
+import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import {
   workspaceContextMock,
   workspaceContextMockFns,
@@ -12,10 +9,7 @@ import {
 import { NextRequest, NextResponse } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const {
-  authorizeFlowWorkspace,
-  requestFlowBlaPackagePreview,
-} = vi.hoisted(() => ({
+const { authorizeFlowWorkspace, requestFlowBlaPackagePreview } = vi.hoisted(() => ({
   authorizeFlowWorkspace: vi.fn(),
   requestFlowBlaPackagePreview: vi.fn(),
 }))
@@ -144,7 +138,9 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
     const json = await response.json()
     expect(json).toMatchObject({ error: 'Invalid BLA preview request' })
     expect(json).not.toHaveProperty('details')
-    expect(workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext).not.toHaveBeenCalled()
+    expect(
+      workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext
+    ).not.toHaveBeenCalled()
     expect(requestFlowBlaPackagePreview).not.toHaveBeenCalled()
   })
 
