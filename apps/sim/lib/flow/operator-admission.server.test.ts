@@ -103,6 +103,7 @@ function capture(
 
 const pendingAdminInvitation = {
   id: 'invite-1',
+  email: 'operator@example.com',
   kind: 'organization',
   organizationId: 'operator-org',
   membershipIntent: 'internal',
@@ -237,6 +238,7 @@ describe('Flow operator session admission', () => {
       enforceFlowOperatorSessionAdmission(
         {
           userId: 'user-1',
+          userEmail: 'operator@example.com',
           membership: { organizationId: 'operator-org', role: 'admin' },
           context,
         },
@@ -249,6 +251,7 @@ describe('Flow operator session admission', () => {
       enforceFlowOperatorSessionAdmission(
         {
           userId: 'user-1',
+          userEmail: 'operator@example.com',
           membership: { organizationId: 'operator-org', role: 'admin' },
           context: directIdTokenContext,
         },
@@ -265,12 +268,30 @@ describe('Flow operator session admission', () => {
       enforceFlowOperatorSessionAdmission(
         {
           userId: 'user-1',
+          userEmail: 'operator@example.com',
           membership: { organizationId: 'operator-org', role: 'owner' },
           context,
         },
         { config: organizationConfig, executor: queryExecutor().executor, now: NOW }
       )
     ).resolves.toEqual({ organizationId: 'operator-org', role: 'owner' })
+  })
+
+  it('rejects a fresh Google email that differs from the canonical Sim account email', async () => {
+    const context = { path: '/callback/google' }
+    capture(context, { email: 'alternate@example.com' })
+
+    await expect(
+      enforceFlowOperatorSessionAdmission(
+        {
+          userId: 'user-1',
+          userEmail: 'operator@example.com',
+          membership: { organizationId: 'operator-org', role: 'owner' },
+          context,
+        },
+        { config: organizationConfig, executor: queryExecutor().executor, now: NOW }
+      )
+    ).rejects.toMatchObject({ status: 'FORBIDDEN' })
   })
 
   it.each([
@@ -286,6 +307,7 @@ describe('Flow operator session admission', () => {
       enforceFlowOperatorSessionAdmission(
         {
           userId: 'user-1',
+          userEmail: 'operator@example.com',
           membership: { organizationId: 'operator-org', role: 'owner' },
           context,
         },
@@ -305,7 +327,7 @@ describe('Flow operator session admission', () => {
 
     await expect(
       enforceFlowOperatorSessionAdmission(
-        { userId: 'user-1', membership: null, context },
+        { userId: 'user-1', userEmail: 'operator@example.com', membership: null, context },
         { config: organizationConfig, executor, now: NOW }
       )
     ).resolves.toEqual({ organizationId: 'operator-org', role: 'admin' })
@@ -345,7 +367,7 @@ describe('Flow operator session admission', () => {
 
     await expect(
       enforceFlowOperatorSessionAdmission(
-        { userId: 'user-1', membership, context },
+        { userId: 'user-1', userEmail: 'operator@example.com', membership, context },
         { config: organizationConfig, executor: queryExecutor().executor, now: NOW }
       )
     ).rejects.toMatchObject({ status: 'FORBIDDEN' })
@@ -365,7 +387,12 @@ describe('Flow operator session admission', () => {
 
     await expect(
       enforceFlowOperatorSessionAdmission(
-        { userId: 'bootstrap-user', membership: null, context },
+        {
+          userId: 'bootstrap-user',
+          userEmail: 'owner@example.com',
+          membership: null,
+          context,
+        },
         { config: bootstrapConfig, executor: queryExecutor().executor, now: NOW }
       )
     ).resolves.toBeNull()
