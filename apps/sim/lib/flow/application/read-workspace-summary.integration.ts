@@ -103,8 +103,18 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
         { id: foreignOrganizationId, name: 'Foreign organization', slug: foreignOrganizationId },
       ])
       await runtime.db.insert(runtime.schema.member).values([
-        { id: generateId(), userId: ownerId, organizationId: operatorOrganizationId, role: 'owner' },
-        { id: generateId(), userId: adminId, organizationId: operatorOrganizationId, role: 'admin' },
+        {
+          id: generateId(),
+          userId: ownerId,
+          organizationId: operatorOrganizationId,
+          role: 'owner',
+        },
+        {
+          id: generateId(),
+          userId: adminId,
+          organizationId: operatorOrganizationId,
+          role: 'admin',
+        },
         {
           id: generateId(),
           userId: memberId,
@@ -243,7 +253,9 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
           return new Response(
             JSON.stringify({
               workspaceId: requestBody.assertion.workspaceId,
-              payloadSha256: createHash('sha256').update(Buffer.from(payload, 'utf8')).digest('hex'),
+              payloadSha256: createHash('sha256')
+                .update(Buffer.from(payload, 'utf8'))
+                .digest('hex'),
               applicationId: 'demo',
               packageVersion: '1.0.0',
               applicationContractHash: 'a'.repeat(64),
@@ -373,7 +385,11 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
       })
     }
 
-    async function expectDeniedWithoutFlow(principal: Principal, workspaceId: string, code?: string) {
+    async function expectDeniedWithoutFlow(
+      principal: Principal,
+      workspaceId: string,
+      code?: string
+    ) {
       fetchMock.mockClear()
       const pending = executeOperation(principal, workspaceId)
       if (code) await expect(pending).rejects.toMatchObject({ code })
@@ -384,44 +400,47 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
     it.each([
       ['owner', () => session(ownerId)],
       ['admin', () => session(adminId)],
-    ])('accepts the current organization %s and only execute contacts Flow', async (_role, make) => {
-      const principal = make()
-      await expect(authorizeOperation(principal, operatorWorkspaceId)).resolves.toBeUndefined()
-      expect(fetchMock).not.toHaveBeenCalled()
+    ])(
+      'accepts the current organization %s and only execute contacts Flow',
+      async (_role, make) => {
+        const principal = make()
+        await expect(authorizeOperation(principal, operatorWorkspaceId)).resolves.toBeUndefined()
+        expect(fetchMock).not.toHaveBeenCalled()
 
-      const result = await executeOperation(principal, operatorWorkspaceId)
-      if (operation === 'preview') {
-        expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, applicationId: 'demo' })
-      } else {
-        expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
-      }
-      expect(fetchMock).toHaveBeenCalledTimes(1)
+        const result = await executeOperation(principal, operatorWorkspaceId)
+        if (operation === 'preview') {
+          expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, applicationId: 'demo' })
+        } else {
+          expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+        }
+        expect(fetchMock).toHaveBeenCalledTimes(1)
 
-      const [url, init] = fetchMock.mock.calls[0]
-      expect(url).toBe(
-        operation === 'preview'
-          ? 'https://flow.integration.test/internal/studio/bla-package-preview'
-          : `https://flow.integration.test/internal/studio/workspace-${operation}`
-      )
-      expect(init.method).toBe('POST')
-      const requestBody = JSON.parse(String(init.body))
-      if (operation === 'preview') {
-        expect(requestBody).toMatchObject({
-          assertion: {
+        const [url, init] = fetchMock.mock.calls[0]
+        expect(url).toBe(
+          operation === 'preview'
+            ? 'https://flow.integration.test/internal/studio/bla-package-preview'
+            : `https://flow.integration.test/internal/studio/workspace-${operation}`
+        )
+        expect(init.method).toBe('POST')
+        const requestBody = JSON.parse(String(init.body))
+        if (operation === 'preview') {
+          expect(requestBody).toMatchObject({
+            assertion: {
+              organizationId: operatorOrganizationId,
+              workspaceId: operatorWorkspaceId,
+              actorUserId: principal.userId,
+            },
+            payload: previewPayload,
+          })
+        } else {
+          expect(requestBody).toMatchObject({
             organizationId: operatorOrganizationId,
             workspaceId: operatorWorkspaceId,
             actorUserId: principal.userId,
-          },
-          payload: previewPayload,
-        })
-      } else {
-        expect(requestBody).toMatchObject({
-          organizationId: operatorOrganizationId,
-          workspaceId: operatorWorkspaceId,
-          actorUserId: principal.userId,
-        })
+          })
+        }
       }
-    })
+    )
 
     if (operation === 'summary') {
       it('accepts OAuth with api:read and current admin membership', async () => {
@@ -436,9 +455,12 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
         { scopes: ['api:read'] },
         { scopes: ['api:write'] },
         { scopes: ['api:read', 'api:write'] },
-      ])('rejects OAuth with scope %j even for an organization administrator', async ({ scopes }) => {
-        await expectDeniedWithoutFlow(oauth(adminId, scopes), operatorWorkspaceId, 'forbidden')
-      })
+      ])(
+        'rejects OAuth with scope %j even for an organization administrator',
+        async ({ scopes }) => {
+          await expectDeniedWithoutFlow(oauth(adminId, scopes), operatorWorkspaceId, 'forbidden')
+        }
+      )
     }
 
     it.each([
@@ -534,16 +556,16 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
         } finally {
           await runtime.db
             .delete(runtime.schema.session)
-            .where(
-              runtime.inArray(runtime.schema.session.id, [staleSessionId, freshSessionId])
-            )
+            .where(runtime.inArray(runtime.schema.session.id, [staleSessionId, freshSessionId]))
           process.env.FLOW_OPERATOR_ADMISSION_ENABLED = 'false'
         }
       })
     }
 
     it('rechecks organization membership even when explicit workspace admin remains', async () => {
-      await expect(authorizeOperation(session(adminId), operatorWorkspaceId)).resolves.toBeUndefined()
+      await expect(
+        authorizeOperation(session(adminId), operatorWorkspaceId)
+      ).resolves.toBeUndefined()
 
       await runtime.db
         .delete(runtime.schema.member)
