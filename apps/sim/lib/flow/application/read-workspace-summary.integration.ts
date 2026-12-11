@@ -239,8 +239,9 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
       process.env.FLOW_STUDIO_ADMIN_TOKEN = 'integration-only-admin-token'
       process.env.FLOW_STUDIO_BASE_URL = 'https://flow.integration.test/'
       process.env.FLOW_OPERATOR_ADMISSION_ENABLED = 'false'
-      process.env.FLOW_OPERATOR_BOOTSTRAP_EMAIL = undefined
-      process.env.INSTANCE_ORG_NAME = undefined
+      for (const key of ['FLOW_OPERATOR_BOOTSTRAP_EMAIL', 'INSTANCE_ORG_NAME']) {
+        delete process.env[key]
+      }
     }, 30_000)
 
     beforeEach(() => {
