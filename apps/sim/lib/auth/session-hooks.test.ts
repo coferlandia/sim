@@ -98,6 +98,7 @@ describe('prepareSessionForCreation', () => {
     expect(enforceFlowOperatorSessionAdmission).toHaveBeenCalledWith(
       {
         userId: 'user-1',
+        userEmail: 'operator@example.com',
         membership: null,
         context: { path: '/callback/google' },
       },
