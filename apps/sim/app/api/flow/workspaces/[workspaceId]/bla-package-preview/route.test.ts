@@ -8,13 +8,19 @@ const {
   resolveActiveWorkspaceApplicationContext,
   authorizeFlowWorkspace,
   requestFlowBlaPackagePreview,
+  resolveEffectiveWorkspacePermission,
 } = vi.hoisted(() => ({
   resolveActiveWorkspaceApplicationContext: vi.fn(),
   authorizeFlowWorkspace: vi.fn(),
   requestFlowBlaPackagePreview: vi.fn(),
+  resolveEffectiveWorkspacePermission: vi.fn(),
 }))
 
 vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
+vi.mock('@sim/platform-authz/workspace', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sim/platform-authz/workspace')>()
+  return { ...actual, resolveEffectiveWorkspacePermission }
+})
 vi.mock('@/lib/workspaces/application/context', () => ({
   resolveActiveWorkspaceApplicationContext,
 }))
@@ -34,7 +40,9 @@ const workspaceId = 'workspace-1'
 const payload = '{\n  "applicationId": "demo"\n}\n'
 const applicationContext = {
   workspaceId,
-  organizationId: 'operator-org',
+  workspaceOrganizationId: 'operator-org',
+  allowPersonalApiKeys: true,
+  billedAccountUserId: 'operator-1',
 }
 const projection = {
   workspaceId,
@@ -82,6 +90,7 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
   beforeEach(() => {
     resolveActiveWorkspaceApplicationContext.mockReset().mockResolvedValue(applicationContext)
     authorizeFlowWorkspace.mockReset().mockResolvedValue(undefined)
+    resolveEffectiveWorkspacePermission.mockReset().mockResolvedValue('admin')
     requestFlowBlaPackagePreview.mockReset().mockResolvedValue(projection)
     authMockFns.mockGetSession.mockReset().mockResolvedValue({
       user: { id: 'operator-1', email: 'operator@example.invalid' },
