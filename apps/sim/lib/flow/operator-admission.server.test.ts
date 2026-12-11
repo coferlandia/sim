@@ -1,3 +1,7 @@
+import {
+  invitationsCoreMock,
+  invitationsCoreMockFns,
+} from '@sim/testing/mocks/invitations-core.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DbOrTx } from '@/lib/db/types'
 import {
@@ -7,13 +11,9 @@ import {
   resolveFlowOperatorAdmissionConfig,
 } from '@/lib/flow/operator-admission.server'
 
-const { mockAcceptInvitation } = vi.hoisted(() => ({
-  mockAcceptInvitation: vi.fn(),
-}))
+vi.mock('@/lib/invitations/core', () => invitationsCoreMock)
 
-vi.mock('@/lib/invitations/core', () => ({
-  acceptInvitation: mockAcceptInvitation,
-}))
+const mockAcceptInvitation = invitationsCoreMockFns.mockAcceptInvitation
 
 const NOW = new Date('2026-12-11T03:00:00.000Z')
 
