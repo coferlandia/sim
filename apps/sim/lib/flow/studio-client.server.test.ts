@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { idMock, idMockFns, resetIdMock } from '@sim/testing/mocks/id.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,6 +10,7 @@ vi.mock('@/lib/flow/config.server', () => ({
 }))
 
 import {
+  requestFlowBlaPackagePreview,
   requestFlowWorkspaceInitialization,
   requestFlowWorkspaceSummary,
 } from '@/lib/flow/studio-client.server'
@@ -343,5 +345,256 @@ describe('Flow Studio workspace summary client', () => {
       code: 'unavailable',
       message: 'Flow Studio is unavailable',
     })
+  })
+})
+
+
+const previewPayload = '{\n  "applicationId": "demo",\n  "note": "  keep whitespace é  "\n}\n'
+
+function digestPayload(payload: string): string {
+  return createHash('sha256').update(Buffer.from(payload, 'utf8')).digest('hex')
+}
+
+function previewProjection(payload: string, overrides: Record<string, unknown> = {}) {
+  return {
+    workspaceId,
+    payloadSha256: digestPayload(payload),
+    applicationId: 'demo',
+    packageVersion: '1.0.0',
+    applicationContractHash: 'a'.repeat(64),
+    corpusSemanticHash: 'b'.repeat(64),
+    flows: [
+      {
+        flowId: 'main',
+        flowVersion: 1,
+        semanticHash: 'c'.repeat(64),
+        startable: true,
+      },
+    ],
+    declaredActions: [
+      {
+        name: 'lookup',
+        version: 2,
+        resultCodes: ['ok', 'not_found'],
+      },
+    ],
+    slotCount: 3,
+    ...overrides,
+  }
+}
+
+function preview(payload = previewPayload) {
+  return requestFlowBlaPackagePreview({
+    organizationId: 'operator-org',
+    workspaceId,
+    actorUserId: 'actor-user',
+    payload,
+  })
+}
+
+describe('Flow Studio BLA package preview client', () => {
+  beforeEach(() => {
+    resetIdMock()
+    getFlowStudioEnabledConfigMock.mockReturnValue({
+      enabled: true,
+      organizationId: 'operator-org',
+      adminToken: 'server-admin-token',
+      baseUrl: 'https://flow.internal/',
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('preserves the original payload text and sends only the fixed private preview envelope', async () => {
+    const fetchMock = vi.fn().mockImplementation(async (_url, init: RequestInit) => {
+      const body = JSON.parse(String(init.body))
+      return new Response(JSON.stringify(previewProjection(body.payload)), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(preview()).resolves.toEqual(previewProjection(previewPayload))
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://flow.internal/internal/studio/bla-package-preview')
+    expect(init).toMatchObject({ method: 'POST', redirect: 'error' })
+    expect(new Headers(init.headers).get('authorization')).toBe('Bearer server-admin-token')
+
+    const body = JSON.parse(String(init.body))
+    expect(body).toEqual({
+      assertion: {
+        organizationId: 'operator-org',
+        workspaceId,
+        actorUserId: 'actor-user',
+        requestId: expect.any(String),
+      },
+      payload: previewPayload,
+    })
+    expect(body.payload).toBe(previewPayload)
+    expect(String(init.body)).not.toContain('server-admin-token')
+  })
+
+  it('accepts exactly 1 MiB of UTF-8 payload and hashes the decoded payload string', async () => {
+    const payload = 'é'.repeat(512 * 1024)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (_url, init: RequestInit) => {
+        const body = JSON.parse(String(init.body))
+        return new Response(JSON.stringify(previewProjection(body.payload)), { status: 200 })
+      })
+    )
+
+    await expect(preview(payload)).resolves.toMatchObject({
+      workspaceId,
+      payloadSha256: digestPayload(payload),
+    })
+  })
+
+  it.each([
+    ['more than 1 MiB of UTF-8', 'a'.repeat(1024 * 1024 + 1), 'payload_too_large'],
+    ['a lone UTF-16 surrogate', '\ud800', 'validation'],
+  ])('rejects %s before opening the network boundary', async (_label, payload, code) => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(preview(payload)).rejects.toMatchObject({ code })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects a foreign configured organization before validating or sending the package', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      requestFlowBlaPackagePreview({
+        organizationId: 'foreign-org',
+        workspaceId,
+        actorUserId: 'actor-user',
+        payload: previewPayload,
+      })
+    ).rejects.toMatchObject({ code: 'unavailable', message: 'Flow Studio is unavailable' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['workspace mismatch', (payload: string) => previewProjection(payload, { workspaceId: 'other' })],
+    ['payload digest mismatch', (payload: string) => previewProjection(payload, { payloadSha256: 'd'.repeat(64) })],
+    ['uppercase digest', (payload: string) => previewProjection(payload, { payloadSha256: 'A'.repeat(64) })],
+    ['unsafe integer', (payload: string) => previewProjection(payload, { slotCount: Number.MAX_SAFE_INTEGER + 1 })],
+    ['extra nested field', (payload: string) =>
+      previewProjection(payload, {
+        flows: [
+          {
+            flowId: 'main',
+            flowVersion: 1,
+            semanticHash: 'c'.repeat(64),
+            startable: true,
+            internal: true,
+          },
+        ],
+      })],
+  ])('fails closed on %s', async (_label, makeBody) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify(makeBody(previewPayload)), { status: 200 }))
+    )
+
+    await expect(preview()).rejects.toMatchObject({
+      code: 'unavailable',
+      message: 'Flow Studio is unavailable',
+    })
+  })
+
+  it('rejects malformed UTF-8 and malformed JSON without leaking parser details', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(new Response(Uint8Array.from([0xc3, 0x28]), { status: 200 }))
+    )
+    await expect(preview()).rejects.toMatchObject({ code: 'unavailable' })
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('{not-json', { status: 200 })))
+    await expect(preview()).rejects.toMatchObject({ code: 'unavailable' })
+  })
+
+  it.each([
+    [400, 'bla_preview_package_invalid', 'validation', 'BLA package is invalid'],
+    [400, 'bla_preview_response_too_large', 'validation', 'BLA preview response is too large'],
+    [413, 'bla_preview_package_too_large', 'payload_too_large', 'BLA package is too large'],
+    [404, 'workspace_not_found', 'not_found', 'Flow workspace not found'],
+  ])(
+    'maps only the exact downstream %i/%s pair',
+    async (status, detail, code, message) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail }), { status }))
+      )
+
+      await expect(preview()).rejects.toMatchObject({ code, message })
+    }
+  )
+
+  it.each([
+    [400, 'unknown_detail'],
+    [413, 'bla_preview_package_invalid'],
+    [404, 'bla_preview_package_invalid'],
+    [401, 'workspace_not_found'],
+    [409, 'reconciliation_required'],
+    [500, 'bla_preview_unavailable'],
+    [503, 'bla_preview_unavailable'],
+  ])('sanitizes unrecognized downstream %i/%s as unavailable', async (status, detail) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail }), { status }))
+    )
+
+    await expect(preview()).rejects.toMatchObject({
+      code: 'unavailable',
+      message: 'Flow Studio is unavailable',
+    })
+  })
+
+  it('bounds both streamed success and error bodies at 64 KiB even with understated length', async () => {
+    const oversized = 'x'.repeat(64 * 1024 + 1)
+    const makeResponse = (status: number) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(oversized))
+            controller.close()
+          },
+        }),
+        { status, headers: { 'content-length': '1' } }
+      )
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(makeResponse(200)))
+    await expect(preview()).rejects.toMatchObject({ code: 'unavailable' })
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(makeResponse(400)))
+    await expect(preview()).rejects.toMatchObject({ code: 'unavailable' })
+  })
+
+  it('bounds the downstream preview request with the existing timeout', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((_url, init: RequestInit) => {
+        return new Promise((_resolve, reject) => {
+          init.signal?.addEventListener(
+            'abort',
+            () => reject(init.signal?.reason ?? new DOMException('Aborted', 'AbortError')),
+            { once: true }
+          )
+        })
+      })
+    )
+
+    const pending = expect(preview()).rejects.toMatchObject({
+      code: 'unavailable',
+      message: 'Flow Studio is unavailable',
+    })
+    await vi.advanceTimersByTimeAsync(60_000)
+    await pending
   })
 })
