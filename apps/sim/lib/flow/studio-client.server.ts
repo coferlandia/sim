@@ -2,6 +2,7 @@ import { generateId } from '@sim/utils/id'
 import { readResponseToBufferWithLimit } from '@/lib/core/utils/stream-limits'
 import { getFlowStudioEnabledConfig } from '@/lib/flow/config.server'
 import {
+  type FlowWorkspaceReady,
   type FlowWorkspaceSummary,
   type FlowWorkspaceSummaryRequest,
   flowWorkspaceAssertionSchema,
@@ -15,6 +16,7 @@ import {
 } from '@/lib/flow/errors'
 
 const FLOW_STUDIO_SUMMARY_PATH = '/internal/studio/workspace-summary'
+const FLOW_STUDIO_INITIALIZE_PATH = '/internal/studio/workspace-initialize'
 const FLOW_STUDIO_TIMEOUT_MS = 5_000
 const FLOW_STUDIO_MAX_RESPONSE_BYTES = 64 * 1024
 
@@ -60,8 +62,9 @@ async function discardResponseBody(response: Response, signal: AbortSignal): Pro
  * the destination is Sim infrastructure configured by the operator, not a
  * customer/vendor endpoint that should inherit tenant-specific egress routing.
  */
-export async function requestFlowWorkspaceSummary(
-  request: FlowWorkspaceSummaryRequest
+async function requestFlowWorkspace(
+  request: FlowWorkspaceSummaryRequest,
+  path: typeof FLOW_STUDIO_SUMMARY_PATH | typeof FLOW_STUDIO_INITIALIZE_PATH
 ): Promise<FlowWorkspaceSummary> {
   const config = getFlowStudioEnabledConfig()
   if (request.organizationId !== config.organizationId) {
@@ -83,7 +86,7 @@ export async function requestFlowWorkspaceSummary(
     })
     if (!assertion.success) throw new FlowStudioUnavailableError()
 
-    const url = new URL(FLOW_STUDIO_SUMMARY_PATH, config.baseUrl).toString()
+    const url = new URL(path, config.baseUrl).toString()
 
     let response: Response
     try {
@@ -139,4 +142,18 @@ export async function requestFlowWorkspaceSummary(
   } finally {
     clearTimeout(timeout)
   }
+}
+
+export function requestFlowWorkspaceSummary(
+  request: FlowWorkspaceSummaryRequest
+): Promise<FlowWorkspaceSummary> {
+  return requestFlowWorkspace(request, FLOW_STUDIO_SUMMARY_PATH)
+}
+
+export async function requestFlowWorkspaceInitialization(
+  request: FlowWorkspaceSummaryRequest
+): Promise<FlowWorkspaceReady> {
+  const result = await requestFlowWorkspace(request, FLOW_STUDIO_INITIALIZE_PATH)
+  if (result.status !== 'ready') throw new FlowStudioUnavailableError()
+  return result
 }

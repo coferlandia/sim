@@ -20,7 +20,7 @@ const unconfiguredWorkspaceSummarySchema = z.strictObject({
   status: z.literal('unconfigured'),
 })
 
-const readyWorkspaceSummarySchema = z.strictObject({
+export const readyWorkspaceSummarySchema = z.strictObject({
   workspaceId: flowOpaqueIdSchema,
   flowTenantId: z.string().uuid(),
   status: z.literal('ready'),
@@ -31,6 +31,7 @@ export const flowWorkspaceSummarySchema = z.discriminatedUnion('status', [
   readyWorkspaceSummarySchema,
 ])
 
+export type FlowWorkspaceReady = z.infer<typeof readyWorkspaceSummarySchema>
 export type FlowWorkspaceSummary = z.infer<typeof flowWorkspaceSummarySchema>
 export type FlowWorkspaceSummaryRequest = Omit<
   z.infer<typeof flowWorkspaceAssertionSchema>,
