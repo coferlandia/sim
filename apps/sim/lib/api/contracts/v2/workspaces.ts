@@ -6,7 +6,6 @@ import {
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
-import { flowWorkspaceSummarySchema } from '@/lib/flow/contracts'
 import {
   v2CursorListResponse,
   v2DataResponse,
@@ -14,6 +13,7 @@ import {
   v2SortFields,
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
+import { flowWorkspaceSummarySchema } from '@/lib/flow/contracts'
 
 export const v2WorkspaceParamsSchema = z
   .object({ workspaceId: workspaceIdSchema.describe('Workspace to retrieve.') })
