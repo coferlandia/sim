@@ -209,6 +209,8 @@ describe('Flow operator signup admission', () => {
     ['workspace invite', { ...pendingAdminInvitation, kind: 'workspace' }],
     ['Member invite', { ...pendingAdminInvitation, role: 'member' }],
     ['external invite', { ...pendingAdminInvitation, membershipIntent: 'external' }],
+    ['cancelled invite', { ...pendingAdminInvitation, status: 'cancelled' }],
+    ['wrong-email invite', { ...pendingAdminInvitation, email: 'other@example.com' }],
     [
       'expired invite',
       { ...pendingAdminInvitation, expiresAt: new Date('2026-12-11T02:59:59.000Z') },
@@ -342,6 +344,38 @@ describe('Flow operator session admission', () => {
         disclosedWorkspaceIds: [],
       })
     )
+  })
+
+  it('denies a removed operator when no fresh Admin invitation exists', async () => {
+    const context = { path: '/callback/google' }
+    capture(context)
+    const { executor } = queryExecutor([])
+
+    await expect(
+      enforceFlowOperatorSessionAdmission(
+        { userId: 'user-1', userEmail: 'operator@example.com', membership: null, context },
+        { config: organizationConfig, executor, now: NOW }
+      )
+    ).rejects.toMatchObject({ status: 'FORBIDDEN' })
+    expect(mockAcceptInvitation).not.toHaveBeenCalled()
+  })
+
+  it('fails closed when invitation authority cannot be read', async () => {
+    const context = { path: '/callback/google' }
+    capture(context)
+    const executor = {
+      select: vi.fn(() => {
+        throw new Error('database unavailable')
+      }),
+    } as unknown as DbOrTx
+
+    await expect(
+      enforceFlowOperatorSessionAdmission(
+        { userId: 'user-1', userEmail: 'operator@example.com', membership: null, context },
+        { config: organizationConfig, executor, now: NOW }
+      )
+    ).rejects.toThrow('database unavailable')
+    expect(mockAcceptInvitation).not.toHaveBeenCalled()
   })
 
   it('fails closed when native acceptance loses the race or membership is not authoritative', async () => {
