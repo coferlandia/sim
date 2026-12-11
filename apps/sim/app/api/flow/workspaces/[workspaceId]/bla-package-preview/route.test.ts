@@ -131,7 +131,7 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
     [{ payload, tenantId: 'other' }, 'forged tenant'],
     [{ payload, assertion: { workspaceId: 'other' } }, 'forged assertion'],
     [{}, 'missing payload'],
-  ])('rejects %s (%s) with a fixed validation envelope', async (body) => {
+  ])('rejects %s (%s) with a fixed validation envelope', async (body, _label) => {
     const response = await request(body)
     expect(response.status).toBe(400)
     const json = await response.json()
