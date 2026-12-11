@@ -93,6 +93,7 @@ import {
   v2UpdateWorkflowMcpServerContract,
 } from '@/lib/api/contracts/v2/workflow-mcp-servers'
 import {
+  v2GetFlowWorkspaceSummaryContract,
   v2GetWorkspaceContract,
   v2ListWorkspaceMembersContract,
   v2ListWorkspacesContract,
@@ -108,6 +109,7 @@ import {
 import { catalogOperations } from '@/lib/catalog/application/operations'
 import { credentialOperations } from '@/lib/credentials/application/operations'
 import { customToolOperations } from '@/lib/custom-tools/application/operations'
+import { flowWorkspaceOperations } from '@/lib/flow/application/operations'
 import { mcpServerOperations } from '@/lib/mcp/application/operations'
 import { sandboxOperations } from '@/lib/sandboxes/application/operations'
 import { secretOperations } from '@/lib/secrets/application/operations'
@@ -753,6 +755,42 @@ const declaredRoutes = [
         'Get workspace response',
         'Metadata for one workspace.',
         [{ data: WORKSPACE_EXAMPLE }]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2GetFlowWorkspaceSummaryContract,
+    resourceOperation('Workspaces', {
+      applicationOperation: flowWorkspaceOperations.summaryRead,
+      operationId: 'getFlowWorkspaceSummary',
+      summary: 'Get Flow workspace summary',
+      description: `Get the persistent Flow tenant binding summary for an operator workspace. Requires workspace Admin access and current Admin/owner membership in the configured operator organization. This operation is OAuth-only; personal and workspace API keys return \`403\`. ${HEAD_MIRRORS_GET}`,
+      security: [{ oauthBearer: [] }],
+      errors: RESOURCE_CONFLICT_ERRORS,
+      success: { description: 'Flow tenant binding state for the workspace.' },
+    }),
+    {
+      query: v2GetFlowWorkspaceSummaryContract.query,
+      params: documentedSchema(
+        v2GetFlowWorkspaceSummaryContract.params,
+        'GetFlowWorkspaceSummaryParams',
+        'Get Flow workspace summary path parameters',
+        'Workspace whose Flow tenant binding state should be read.'
+      ),
+      response: documentedSchema(
+        v2GetFlowWorkspaceSummaryContract.response.schema,
+        'GetFlowWorkspaceSummaryResponse',
+        'Get Flow workspace summary response',
+        'Flow tenant binding state for the workspace.',
+        [
+          {
+            data: {
+              workspaceId: 'a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64',
+              flowTenantId: 'f9247846-98ad-42a8-a87f-cefa612f2d61',
+              status: 'ready',
+            },
+          },
+        ]
       ),
     }
   ),
