@@ -236,11 +236,6 @@ function previewStatusError(status: number, body: Buffer): Error {
 export async function requestFlowBlaPackagePreview(
   request: FlowBlaPackagePreviewRequest
 ): Promise<FlowBlaPackagePreview> {
-  const config = getFlowStudioEnabledConfig()
-  if (request.organizationId !== config.organizationId) {
-    throw new FlowStudioUnavailableError()
-  }
-
   const controller = new AbortController()
   const timeout = setTimeout(
     () => controller.abort(new Error('Flow Studio request timed out')),
@@ -248,6 +243,11 @@ export async function requestFlowBlaPackagePreview(
   )
 
   try {
+    const config = getFlowStudioEnabledConfig()
+    if (request.organizationId !== config.organizationId) {
+      throw new FlowStudioUnavailableError()
+    }
+
     const payloadBytes = encodeBlaPreviewPayload(request.payload)
     const assertion = flowWorkspaceAssertionSchema.safeParse({
       organizationId: request.organizationId,
