@@ -33,8 +33,8 @@ vi.mock('@/lib/flow/studio-client.server', () => ({
   requestFlowBlaPackagePreview,
 }))
 
-import { POST } from '@/app/api/flow/workspaces/[workspaceId]/bla-package-preview/route'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { POST } from '@/app/api/flow/workspaces/[workspaceId]/bla-package-preview/route'
 
 const workspaceId = 'workspace-1'
 const payload = '{\n  "applicationId": "demo"\n}\n'
@@ -69,17 +69,16 @@ const projection = {
   slotCount: 2,
 }
 
-async function request(
-  body: unknown = { payload },
-  query = '',
-  options?: { rawBody?: string }
-) {
+async function request(body: unknown = { payload }, query = '', options?: { rawBody?: string }) {
   const response = await POST(
-    new NextRequest(`http://localhost/api/flow/workspaces/${workspaceId}/bla-package-preview${query}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: options?.rawBody ?? JSON.stringify(body),
-    }),
+    new NextRequest(
+      `http://localhost/api/flow/workspaces/${workspaceId}/bla-package-preview${query}`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: options?.rawBody ?? JSON.stringify(body),
+      }
+    ),
     createRouteContext({ workspaceId })
   )
   expect(response.headers.get('cache-control')).toBe('private, no-store')
@@ -174,12 +173,15 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-package-preview', () => {
       503,
       'Flow Studio is unavailable',
     ],
-  ] as const)('maps application error %s to HTTP %i without losing no-store', async (error, status, message) => {
-    requestFlowBlaPackagePreview.mockRejectedValueOnce(error)
-    const response = await request()
-    expect(response.status).toBe(status)
-    await expect(response.json()).resolves.toMatchObject({ error: message })
-  })
+  ] as const)(
+    'maps application error %s to HTTP %i without losing no-store',
+    async (error, status, message) => {
+      requestFlowBlaPackagePreview.mockRejectedValueOnce(error)
+      const response = await request()
+      expect(response.status).toBe(status)
+      await expect(response.json()).resolves.toMatchObject({ error: message })
+    }
+  )
 
   it('fails closed when the application result is outside the strict preview projection', async () => {
     requestFlowBlaPackagePreview.mockResolvedValueOnce({ ...projection, internal: 'do-not-expose' })
