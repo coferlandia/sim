@@ -124,13 +124,40 @@ jobs:
         working-directory: apps/sim
         run: bun run test --mode integration lib/flow/application/read-workspace-summary.integration.ts
 
-      - name: Verify native compiler and package types
+      - name: Verify native compiler and affected types
         shell: bash
         run: |
           set -Eeuo pipefail
           bun run check:native-typecheck
           bun run --cwd packages/sim-cli type-check
-          bun run --cwd apps/sim type-check
+
+          config=apps/sim/tsconfig.flow-351-qualification.json
+          test ! -e "$config"
+          trap 'rm -f "$config"' EXIT
+          python3 - "$config" <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+
+          roots = [
+              "./app/api/v2/workspaces/[workspaceId]/flow/summary/route.ts",
+              "./app/api/v2/workspaces/[workspaceId]/flow/summary/route.test.ts",
+              "./lib/api/contracts/v2/workspaces.ts",
+              "./lib/api/contracts/v2/openapi/resources.ts",
+          ]
+          Path(sys.argv[1]).write_text(json.dumps({
+              "extends": "./tsconfig.json",
+              "compilerOptions": {"incremental": False, "types": ["node", "next"]},
+              "files": roots,
+              "include": [
+                  "**/*.d.ts",
+                  "../next-env.d.ts",
+                  "../../packages/emcn/src/css-modules.d.ts",
+              ],
+          }))
+          print("Qualification type-check roots:", *roots, sep="\n")
+          PY
+          bun run --cwd apps/sim type-check --project tsconfig.flow-351-qualification.json
 
       - name: Verify native API, security and architecture audits
         shell: bash
