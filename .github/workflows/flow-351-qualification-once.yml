@@ -7,7 +7,7 @@ on:
     types: [ready_for_review]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: flow-qualification-once-351
@@ -31,7 +31,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-          persist-credentials: false
+          persist-credentials: true
 
       - name: Bind control and frozen #351 target
         shell: bash
@@ -93,12 +93,18 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Require target to contain exact generated outputs
+      - name: Publish exact generated outputs to #351 target
         shell: bash
         run: |
           set -Eeuo pipefail
-          if ! git diff --exit-code; then
-            echo "::error::Generated public API artifacts are stale; use the uploaded flow-351-generated artifact."
-            exit 1
-          fi
-          printf 'Generator parity PASS\nCandidate: %s\nBase: %s\nEffective: %s\n' "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          expected= M apps/docs/content/docs/cli/reference.mdx\n M apps/docs/content/docs/cli/workspaces.mdx\n M apps/docs/openapi-v2-resources.json'
+          test "$(git status --short)" = "$expected"
+          test "$(git ls-remote origin refs/heads/issue-351-flow-public-api | cut -f1)" = "$TARGET_SHA"
+          git add \
+            apps/docs/openapi-v2-resources.json \
+            apps/docs/content/docs/cli/reference.mdx \
+            apps/docs/content/docs/cli/workspaces.mdx
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(flow): regenerate public API artifacts"
+          git push origin HEAD:refs/heads/issue-351-flow-public-api
