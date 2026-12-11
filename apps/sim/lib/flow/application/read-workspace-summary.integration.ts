@@ -214,6 +214,11 @@ describe.each(['summary', 'initialize', 'preview'] as const)('Flow %s authorizat
       'FLOW_OPERATOR_ORG_ID',
       'FLOW_STUDIO_ADMIN_TOKEN',
       'FLOW_STUDIO_BASE_URL',
+      'FLOW_OPERATOR_ADMISSION_ENABLED',
+      'FLOW_OPERATOR_BOOTSTRAP_EMAIL',
+      'GOOGLE_CLIENT_ID',
+      'GOOGLE_CLIENT_SECRET',
+      'INSTANCE_ORG_NAME',
     ]) {
       oldEnv.set(key, process.env[key])
     }
@@ -221,10 +226,14 @@ describe.each(['summary', 'initialize', 'preview'] as const)('Flow %s authorizat
     process.env.FLOW_OPERATOR_ORG_ID = operatorOrganizationId
     process.env.FLOW_STUDIO_ADMIN_TOKEN = 'integration-only-admin-token'
     process.env.FLOW_STUDIO_BASE_URL = 'https://flow.integration.test/'
+    process.env.FLOW_OPERATOR_ADMISSION_ENABLED = 'false'
+    delete process.env.FLOW_OPERATOR_BOOTSTRAP_EMAIL
+    delete process.env.INSTANCE_ORG_NAME
   }, 30_000)
 
   beforeEach(() => {
     setEnvFlags({ isHosted: true, isBillingEnabled: true, isAuthDisabled: false })
+    process.env.FLOW_OPERATOR_ADMISSION_ENABLED = 'false'
     fetchMock = vi.fn().mockImplementation(async (url, init: RequestInit) => {
       const requestBody = JSON.parse(String(init.body))
       if (String(url).endsWith('/bla-package-preview')) {
@@ -450,6 +459,86 @@ describe.each(['summary', 'initialize', 'preview'] as const)('Flow %s authorizat
   ])('denies %s before contacting Flow', async (_case, make, getWorkspaceId, code) => {
     await expectDeniedWithoutFlow(make(), getWorkspaceId(), code)
   })
+
+  if (operation === 'preview') {
+    it('rejects stale or missing operator sessions and accepts a post-membership session', async () => {
+      setEnvFlags({
+        isHosted: true,
+        isBillingEnabled: true,
+        isAuthDisabled: false,
+        isOrganizationsEnabled: true,
+        isInvitationsDisabled: false,
+        isGoogleAuthDisabled: false,
+        registrationMode: 'no-email',
+      })
+      process.env.FLOW_OPERATOR_ADMISSION_ENABLED = 'true'
+      process.env.GOOGLE_CLIENT_ID = 'flow-preview-integration-client'
+      process.env.GOOGLE_CLIENT_SECRET = 'flow-preview-integration-secret'
+
+      const [membership] = await runtime.db
+        .select({ createdAt: runtime.schema.member.createdAt })
+        .from(runtime.schema.member)
+        .where(runtime.eq(runtime.schema.member.userId, adminId))
+        .limit(1)
+      expect(membership).toBeDefined()
+
+      const staleSessionId = generateId()
+      const freshSessionId = generateId()
+      const missingSessionId = generateId()
+      const membershipTime = membership!.createdAt.getTime()
+      const staleCreatedAt = new Date(membershipTime - 1_000)
+      const freshCreatedAt = new Date(membershipTime + 1_000)
+      const expiresAt = new Date(Math.max(Date.now(), membershipTime) + 60_000)
+
+      await runtime.db.insert(runtime.schema.session).values([
+        {
+          id: staleSessionId,
+          token: generateId(),
+          userId: adminId,
+          createdAt: staleCreatedAt,
+          updatedAt: staleCreatedAt,
+          expiresAt,
+        },
+        {
+          id: freshSessionId,
+          token: generateId(),
+          userId: adminId,
+          createdAt: freshCreatedAt,
+          updatedAt: freshCreatedAt,
+          expiresAt,
+        },
+      ])
+
+      try {
+        await expectDeniedWithoutFlow(
+          { kind: 'session', userId: adminId, sessionId: staleSessionId },
+          operatorWorkspaceId,
+          'forbidden'
+        )
+        await expectDeniedWithoutFlow(
+          { kind: 'session', userId: adminId, sessionId: missingSessionId },
+          operatorWorkspaceId,
+          'forbidden'
+        )
+
+        fetchMock.mockClear()
+        await expect(
+          executeOperation(
+            { kind: 'session', userId: adminId, sessionId: freshSessionId },
+            operatorWorkspaceId
+          )
+        ).resolves.toMatchObject({ workspaceId: operatorWorkspaceId, applicationId: 'demo' })
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+      } finally {
+        await runtime.db
+          .delete(runtime.schema.session)
+          .where(
+            runtime.inArray(runtime.schema.session.id, [staleSessionId, freshSessionId])
+          )
+        process.env.FLOW_OPERATOR_ADMISSION_ENABLED = 'false'
+      }
+    })
+  }
 
   it('rechecks organization membership even when explicit workspace admin remains', async () => {
     await expect(authorizeOperation(session(adminId), operatorWorkspaceId)).resolves.toBeUndefined()
