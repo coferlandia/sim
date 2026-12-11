@@ -223,4 +223,9 @@ jobs:
           test ! -e apps/sim/tsconfig.flow-c1a1-s-qualification-once.json
           git diff --exit-code
           git diff --cached --exit-code
+
+      - name: Record Qualification PASS
+        shell: bash
+        run: |
+          set -Eeuo pipefail
           printf 'C1a.1-S Qualification PASS: %s (base %s; effective %s; tree %s; provision %s)\n' "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" "$EFFECTIVE_TREE" '${{ matrix.provision }}' | tee -a "$GITHUB_STEP_SUMMARY"
