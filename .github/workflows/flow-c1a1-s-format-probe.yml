@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      TARGET_SHA: 49f7976611cfc962d603db964737e36f42a75e98
+      TARGET_SHA: 7b50a869915220ad5de0ac04960461f6dbb89be3
       BASE_SHA: 699b004694ceae7c7357d137df44bdc6d277a57e
     steps:
       - name: Checkout exact product candidate
