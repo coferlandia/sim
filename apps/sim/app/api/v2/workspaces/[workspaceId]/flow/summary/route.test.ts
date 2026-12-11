@@ -8,7 +8,7 @@ import {
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { execute } = vi.hoisted(() => ({ execute: vi.fn() }))
+const { execute, authorize } = vi.hoisted(() => ({ execute: vi.fn(), authorize: vi.fn() }))
 
 vi.mock('@/lib/api/server/routes/v2-api-key-auth', () => v2ApiKeyAuthModuleMock)
 vi.mock('@/lib/core/rate-limiter', () => v2RateLimiterModuleMock)
@@ -18,6 +18,7 @@ vi.mock('@/lib/flow/application/read-workspace-summary', async () => {
     readFlowWorkspaceSummaryUseCase: {
       operation: flowWorkspaceOperations.summaryRead,
       execute,
+      authorize,
     },
   }
 })
@@ -71,6 +72,7 @@ const call = (query = '', id = workspaceId) =>
 describe('GET /api/v2/workspaces/[workspaceId]/flow/summary', () => {
   beforeEach(() => {
     execute.mockReset().mockResolvedValue(ready)
+    authorize.mockReset().mockResolvedValue(undefined)
     v2RouteMocks.authenticate.mockResolvedValue(authenticated())
     v2RouteMocks.preauthRate.mockResolvedValue(V2_PREAUTH_RATE_LIMIT_ALLOWED)
     v2RouteMocks.operationRate.mockResolvedValue(V2_OPERATION_RATE_LIMIT_ALLOWED)
@@ -112,6 +114,24 @@ describe('GET /api/v2/workspaces/[workspaceId]/flow/summary', () => {
       expect(execute).not.toHaveBeenCalled()
     }
   )
+
+  it('authorizes HEAD without executing the Flow read', async () => {
+    const response = await GET(
+      new NextRequest(`http://localhost/api/v2/workspaces/${workspaceId}/flow/summary`, {
+        method: 'HEAD',
+      }),
+      { params: Promise.resolve({ workspaceId }) }
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe('')
+    expect(authorize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: { workspaceId },
+      })
+    )
+    expect(execute).not.toHaveBeenCalled()
+  })
 
   it.each([
     [new NoWorkspaceAccessError(), 404, 'Workspace not found'],
