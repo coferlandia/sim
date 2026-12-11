@@ -417,6 +417,94 @@
         }
       }
     },
+    "/api/v2/workspaces/{workspaceId}/flow/summary": {
+      "get": {
+        "operationId": "getFlowWorkspaceSummary",
+        "summary": "Get Flow workspace summary",
+        "description": "Get the persistent Flow tenant binding summary for an operator workspace. Requires workspace Admin access and current Admin/owner membership in the configured operator organization. This operation is OAuth-only; personal and workspace API keys return `403`. `HEAD` checks access with the same authorization as `GET` but skips side effects, returning an empty `200` without payload headers on success.\n\nOAuth scope: `api:read`.",
+        "x-sim-operation": "flow.workspace.summary.read",
+        "x-oauth-scope": "api:read",
+        "tags": ["Workspaces"],
+        "security": [
+          {
+            "oauthBearer": ["api:read"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "description": "Workspace to retrieve.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Workspace to retrieve."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Flow tenant binding state for the workspace.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetFlowWorkspaceSummaryResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "workspaceId": "a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64",
+                        "flowTenantId": "f9247846-98ad-42a8-a87f-cefa612f2d61",
+                        "status": "ready"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/api/v2/workspaces/{workspaceId}/members": {
       "get": {
         "operationId": "listWorkspaceMembers",
@@ -16361,6 +16449,80 @@
               "memberCount": 14,
               "createdAt": "2026-01-15T10:30:00.000Z",
               "updatedAt": "2026-06-20T14:02:11.000Z"
+            }
+          }
+        ]
+      },
+      "V2FlowWorkspaceSummary": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "workspaceId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "description": "Sim workspace whose Flow binding state is shown."
+              },
+              "flowTenantId": {
+                "type": "null",
+                "description": "No Flow tenant is bound while the workspace is unconfigured."
+              },
+              "status": {
+                "type": "string",
+                "const": "unconfigured",
+                "description": "The workspace has no persistent Flow tenant binding yet."
+              }
+            },
+            "required": ["workspaceId", "flowTenantId", "status"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "workspaceId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "description": "Sim workspace whose Flow binding state is shown."
+              },
+              "flowTenantId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Persistent Flow tenant identifier bound to this Sim workspace."
+              },
+              "status": {
+                "type": "string",
+                "const": "ready",
+                "description": "The workspace has a usable persistent Flow tenant binding."
+              }
+            },
+            "required": ["workspaceId", "flowTenantId", "status"],
+            "additionalProperties": false
+          }
+        ],
+        "title": "Flow workspace summary",
+        "description": "Persistent Flow tenant binding state for an authorized Sim workspace."
+      },
+      "GetFlowWorkspaceSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2FlowWorkspaceSummary"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Get Flow workspace summary response",
+        "description": "Flow tenant binding state for the workspace.",
+        "examples": [
+          {
+            "data": {
+              "workspaceId": "a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64",
+              "flowTenantId": "f9247846-98ad-42a8-a87f-cefa612f2d61",
+              "status": "ready"
             }
           }
         ]

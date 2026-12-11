@@ -387,6 +387,7 @@ import {
   v2PlanWorkspaceSourceContract,
 } from '@/lib/api/contracts/v2/workspace-source'
 import {
+  v2GetFlowWorkspaceSummaryContract,
   v2GetWorkspaceContract,
   v2ListWorkspaceMembersContract,
   v2ListWorkspacesContract,
@@ -1452,6 +1453,14 @@ export const V2_MCP_OPERATIONS = {
       'Get one version of a file. A version removed by retention, or one that never existed, returns `404`.\n\nOAuth scope: `api:read`.',
     handler: () =>
       import('@/app/api/v2/files/[fileId]/versions/[version]/route').then((route) => route.GET),
+  },
+  getFlowWorkspaceSummary: {
+    contract: v2GetFlowWorkspaceSummaryContract,
+    summary: 'Get Flow workspace summary',
+    description:
+      'Get the persistent Flow tenant binding summary for an operator workspace. Requires workspace Admin access and current Admin/owner membership in the configured operator organization. This operation is OAuth-only; personal and workspace API keys return `403`. `HEAD` checks access with the same authorization as `GET` but skips side effects, returning an empty `200` without payload headers on success.\n\nOAuth scope: `api:read`.',
+    handler: () =>
+      import('@/app/api/v2/workspaces/[workspaceId]/flow/summary/route').then((route) => route.GET),
   },
   getKnowledgeBase: {
     contract: v2GetKnowledgeBaseContract,

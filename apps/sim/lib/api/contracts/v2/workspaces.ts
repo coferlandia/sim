@@ -106,6 +106,44 @@ export const v2GetWorkspaceContract = defineRouteContract({
   response: { mode: 'json', schema: v2DataResponse(v2WorkspaceSchema) },
 })
 
+export const v2FlowWorkspaceSummarySchema = z
+  .discriminatedUnion('status', [
+    z
+      .object({
+        workspaceId: workspaceIdSchema.describe('Sim workspace whose Flow binding state is shown.'),
+        flowTenantId: z
+          .null()
+          .describe('No Flow tenant is bound while the workspace is unconfigured.'),
+        status: z
+          .literal('unconfigured')
+          .describe('The workspace has no persistent Flow tenant binding yet.'),
+      })
+      .strict(),
+    z
+      .object({
+        workspaceId: workspaceIdSchema.describe('Sim workspace whose Flow binding state is shown.'),
+        flowTenantId: z
+          .string()
+          .uuid()
+          .describe('Persistent Flow tenant identifier bound to this Sim workspace.'),
+        status: z.literal('ready').describe('The workspace has a usable persistent Flow tenant binding.'),
+      })
+      .strict(),
+  ])
+  .meta({
+    id: 'V2FlowWorkspaceSummary',
+    title: 'Flow workspace summary',
+    description: 'Persistent Flow tenant binding state for an authorized Sim workspace.',
+  })
+
+export const v2GetFlowWorkspaceSummaryContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/v2/workspaces/[workspaceId]/flow/summary',
+  query: noInputSchema,
+  params: v2WorkspaceParamsSchema,
+  response: { mode: 'json', schema: v2DataResponse(v2FlowWorkspaceSummarySchema) },
+})
+
 const v2UpdateWorkspaceParamsSchema = z
   .object({ workspaceId: workspaceIdSchema.describe('Workspace to update.') })
   .strict()
