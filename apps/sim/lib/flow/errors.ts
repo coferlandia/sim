@@ -29,3 +29,25 @@ export class FlowStudioInternalError extends OrchestrationError {
     this.name = 'FlowStudioInternalError'
   }
 }
+
+
+export class FlowStudioBlaPackageInvalidError extends OrchestrationError {
+  constructor() {
+    super('validation', 'BLA package is invalid')
+    this.name = 'FlowStudioBlaPackageInvalidError'
+  }
+}
+
+export class FlowStudioBlaPreviewResponseTooLargeError extends OrchestrationError {
+  constructor() {
+    super('validation', 'BLA preview response is too large')
+    this.name = 'FlowStudioBlaPreviewResponseTooLargeError'
+  }
+}
+
+export class FlowStudioBlaPackageTooLargeError extends OrchestrationError {
+  constructor() {
+    super('payload_too_large', 'BLA package is too large')
+    this.name = 'FlowStudioBlaPackageTooLargeError'
+  }
+}

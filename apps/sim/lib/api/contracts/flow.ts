@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { noInputSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
+  flowBlaPackagePreviewInputSchema,
+  flowBlaPackagePreviewResponseSchema,
   flowOpaqueIdSchema,
   flowWorkspaceSummarySchema,
   readyWorkspaceSummarySchema,
@@ -27,5 +29,18 @@ export const initializeFlowWorkspaceContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: readyWorkspaceSummarySchema,
+  },
+})
+
+
+export const previewFlowBlaPackageContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/flow/workspaces/[workspaceId]/bla-package-preview',
+  params: z.strictObject({ workspaceId: flowOpaqueIdSchema }),
+  query: noInputSchema,
+  body: flowBlaPackagePreviewInputSchema,
+  response: {
+    mode: 'json',
+    schema: flowBlaPackagePreviewResponseSchema,
   },
 })

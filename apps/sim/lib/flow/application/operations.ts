@@ -21,4 +21,13 @@ export const flowWorkspaceOperations = {
     principalKinds: ['session'],
     capability: 'none',
   }),
+  // permission-group-exempt: explicit operator administration has no module capability.
+  blaPreview: defineWorkspaceOperation({
+    id: 'flow.workspace.bla.preview',
+    minimumRole: 'admin',
+    workspaceApiKey: 'deny',
+    // principal-kind-parity-exempt: BLA preview is a native operator session action only.
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
 } as const
