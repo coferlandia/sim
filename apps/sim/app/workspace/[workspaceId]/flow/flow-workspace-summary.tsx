@@ -1,7 +1,8 @@
 'use client'
 
+import { isApiClientError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
-import { useFlowWorkspaceSummary } from '@/hooks/queries/flow'
+import { useFlowWorkspaceSummary, useInitializeFlowWorkspace } from '@/hooks/queries/flow'
 
 interface FlowWorkspaceSummaryProps {
   workspaceId: string
@@ -11,6 +12,7 @@ export function FlowWorkspaceSummary({ workspaceId }: FlowWorkspaceSummaryProps)
   const { data: session } = useSession()
   const userId = session?.user?.id
   const summary = useFlowWorkspaceSummary(workspaceId, userId)
+  const initialization = useInitializeFlowWorkspace(workspaceId, userId)
 
   if (!userId) return null
 
@@ -23,18 +25,24 @@ export function FlowWorkspaceSummary({ workspaceId }: FlowWorkspaceSummaryProps)
   }
 
   if (summary.isError) {
+    const conflict = isApiClientError(summary.error) && summary.error.status === 409
     return (
       <main className='mx-auto flex min-h-full w-full max-w-3xl items-center p-4 sm:p-8'>
         <section className='w-full rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-5 sm:p-6'>
           <h1 className='font-semibold text-[var(--text-primary)] text-lg'>Flow</h1>
           <p className='mt-2 text-[var(--text-muted)] text-sm'>
-            Flow is unavailable for this workspace.
+            {conflict
+              ? 'This workspace requires manual Flow reconciliation.'
+              : 'Flow is unavailable for this workspace.'}
           </p>
           <button
             type='button'
             className='mt-4 rounded-md border border-[var(--border)] px-3 py-2 font-medium text-[var(--text-primary)] text-sm hover:bg-[var(--surface-2)]'
             disabled={summary.isFetching}
-            onClick={() => void summary.refetch()}
+            onClick={() => {
+              initialization.reset()
+              void summary.refetch()
+            }}
           >
             {summary.isFetching ? 'Retrying…' : 'Retry'}
           </button>
@@ -82,10 +90,40 @@ export function FlowWorkspaceSummary({ workspaceId }: FlowWorkspaceSummaryProps)
         </dl>
 
         {data.status === 'unconfigured' && (
-          <p className='mt-5 text-[var(--text-muted)] text-sm'>
-            This workspace does not have a Flow tenant binding yet. Initialization is handled
-            separately from this read-only page.
-          </p>
+          <div className='mt-5'>
+            <p className='text-[var(--text-muted)] text-sm'>
+              Initialize Flow to create a persistent tenant binding for this workspace.
+            </p>
+            {initialization.error ? (
+              <>
+                <p role='alert' className='mt-3 text-[var(--text-muted)] text-sm'>
+                  {isApiClientError(initialization.error) && initialization.error.status === 409
+                    ? 'This workspace requires manual Flow reconciliation.'
+                    : 'Flow initialization could not be confirmed. Check the current status before retrying.'}
+                </p>
+                <button
+                  type='button'
+                  className='mt-4 rounded-md border border-[var(--border)] px-3 py-2 font-medium text-[var(--text-primary)] text-sm hover:bg-[var(--surface-2)]'
+                  disabled={initialization.isPending || summary.isFetching}
+                  onClick={() => {
+                    initialization.reset()
+                    void summary.refetch()
+                  }}
+                >
+                  Check status
+                </button>
+              </>
+            ) : (
+              <button
+                type='button'
+                className='mt-4 rounded-md border border-[var(--border)] px-3 py-2 font-medium text-[var(--text-primary)] text-sm hover:bg-[var(--surface-2)]'
+                disabled={initialization.isPending || summary.isFetching}
+                onClick={initialization.initialize}
+              >
+                {initialization.isPending ? 'Initializing…' : 'Initialize Flow'}
+              </button>
+            )}
+          </div>
         )}
       </section>
     </main>

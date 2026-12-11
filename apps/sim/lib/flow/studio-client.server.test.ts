@@ -8,7 +8,10 @@ vi.mock('@/lib/flow/config.server', () => ({
   getFlowStudioEnabledConfig: getFlowStudioEnabledConfigMock,
 }))
 
-import { requestFlowWorkspaceSummary } from '@/lib/flow/studio-client.server'
+import {
+  requestFlowWorkspaceInitialization,
+  requestFlowWorkspaceSummary,
+} from '@/lib/flow/studio-client.server'
 
 const workspaceId = 'workspace-306-b1'
 const flowTenantId = 'd3bb9df3-1d35-43a5-89dc-edfa0f568f9a'
@@ -145,6 +148,54 @@ describe('Flow Studio workspace summary client', () => {
       message: 'Flow Studio is unavailable',
     })
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('initializes through the fixed private endpoint using server authority', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ workspaceId, flowTenantId, status: 'ready' }), {
+        status: 200,
+      })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      requestFlowWorkspaceInitialization({
+        organizationId: 'operator-org',
+        workspaceId,
+        actorUserId: 'actor-user',
+      })
+    ).resolves.toEqual({ workspaceId, flowTenantId, status: 'ready' })
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://flow.internal/internal/studio/workspace-initialize')
+    expect(init.method).toBe('POST')
+    expect(init.redirect).toBe('error')
+    expect(new Headers(init.headers).get('authorization')).toBe('Bearer server-admin-token')
+    expect(JSON.parse(String(init.body))).toEqual({
+      organizationId: 'operator-org',
+      workspaceId,
+      actorUserId: 'actor-user',
+      requestId: expect.any(String),
+    })
+  })
+
+  it('rejects an unconfigured initialization response rather than claiming success', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ workspaceId, flowTenantId: null, status: 'unconfigured' }), {
+          status: 200,
+        })
+      )
+    )
+
+    await expect(
+      requestFlowWorkspaceInitialization({
+        organizationId: 'operator-org',
+        workspaceId,
+        actorUserId: 'actor-user',
+      })
+    ).rejects.toMatchObject({ name: 'FlowStudioUnavailableError', code: 'unavailable' })
   })
 
   it('accepts the strict unconfigured response', async () => {
