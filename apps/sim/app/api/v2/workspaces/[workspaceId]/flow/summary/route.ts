@@ -14,4 +14,5 @@ export const GET = defineV2JsonRoute({
   mapInput: ({ params }) => ({ workspaceId: params.workspaceId }),
   useCase: readFlowWorkspaceSummaryUseCase,
   present: (summary) => ({ data: summary }),
+  headSafe: false,
 })
