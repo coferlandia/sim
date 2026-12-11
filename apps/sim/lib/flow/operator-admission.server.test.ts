@@ -352,7 +352,7 @@ describe('Flow operator session admission', () => {
 
     await expect(
       enforceFlowOperatorSessionAdmission(
-        { userId: 'user-1', membership: null, context },
+        { userId: 'user-1', userEmail: 'operator@example.com', membership: null, context },
         { config: organizationConfig, executor, now: NOW }
       )
     ).rejects.toMatchObject({ status: 'FORBIDDEN' })
