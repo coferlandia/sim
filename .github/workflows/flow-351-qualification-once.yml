@@ -1,0 +1,104 @@
+name: Flow #351 Qualification — one-shot
+
+# Disposable control PR. Never merge this workflow.
+on:
+  pull_request:
+    branches: [main]
+    types: [ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flow-qualification-once-351
+  cancel-in-progress: false
+
+jobs:
+  qualify:
+    if: github.repository == 'coferlandia/sim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/351-qualification-once' && github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CONTROL_HEAD: ${{ github.event.pull_request.head.sha }}
+      CONTROL_PR: ${{ github.event.pull_request.number }}
+      BASE_SHA: 463c63c33ba603082710e9548a1cafa496bd3e03
+      TARGET_SHA: d8e7c51c3165f172cbab2669940dba290f583cbf
+      EFFECTIVE_SHA: 4a3d32b158009e2b4b648f1f8273676a98ea99eb
+      EFFECTIVE_TREE: 601a0e90935a6cd3e5d0afcb34d1ee0dca873750
+    steps:
+      - name: Checkout reviewed control
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Bind control and frozen #351 target
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/qualification/base \
+            "+refs/pull/$CONTROL_PR/head:refs/qualification/control" \
+            "+refs/pull/$CONTROL_PR/merge:refs/qualification/control-merge" \
+            +refs/pull/22/head:refs/qualification/target \
+            +refs/pull/22/merge:refs/qualification/effective
+          test "$(git rev-parse HEAD)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/qualification/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/qualification/control)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/qualification/control-merge)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 "$GITHUB_SHA")" = "$GITHUB_SHA $BASE_SHA $CONTROL_HEAD"
+          test "$(git diff --name-status --no-renames "$BASE_SHA" "$CONTROL_HEAD")" = $'A\t.github/workflows/flow-351-qualification-once.yml'
+          test "$(git rev-parse refs/qualification/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/qualification/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-list --parents -n 1 "$EFFECTIVE_SHA")" = "$EFFECTIVE_SHA $BASE_SHA $TARGET_SHA"
+          test "$(git rev-parse "$EFFECTIVE_SHA^{tree}")" = "$EFFECTIVE_TREE"
+          git checkout --detach "$TARGET_SHA"
+          git diff --check "$BASE_SHA" "$TARGET_SHA"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Generate public API artifacts with repository-owned generators
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bun run generate:openapi
+          bun run generate:cli-api
+          bun run generate:mcp-operations
+          bun run generate:cli-docs
+          git status --short | tee "$RUNNER_TEMP/generated-status.txt"
+
+      - name: Upload exact generated outputs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: flow-351-generated
+          path: |
+            ${{ runner.temp }}/generated-status.txt
+            apps/docs/openapi-v2-resources.json
+            packages/sim-cli/src/generated/v2-api.ts
+            apps/sim/lib/api/mcp/generated/v2-operations.ts
+            apps/docs/content/docs/cli/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require target to contain exact generated outputs
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if ! git diff --exit-code; then
+            echo "::error::Generated public API artifacts are stale; use the uploaded flow-351-generated artifact."
+            exit 1
+          fi
+          printf 'Generator parity PASS\nCandidate: %s\nBase: %s\nEffective: %s\n' "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
