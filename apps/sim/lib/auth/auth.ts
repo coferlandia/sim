@@ -160,6 +160,10 @@ import {
   processCredentialDraft,
   refuseConflictingCredentialReconnect,
 } from '@/lib/credentials/draft-processor'
+import {
+  assertFlowOperatorUserCreationAllowed,
+  captureFlowOperatorGoogleIdentity,
+} from '@/lib/flow/operator-admission.server'
 import { sendEmail } from '@/lib/messaging/email/mailer'
 import { getFromEmailAddress, getPersonalEmailFrom } from '@/lib/messaging/email/utils'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
@@ -396,6 +400,7 @@ export const auth = betterAuth({
           }
           if (isHosted) await refuseDisposableAccountEmail(user.email, context?.path)
           await refuseSsoCallbackEmailOutsideProviderDomain(user.email, context)
+          await assertFlowOperatorUserCreationAllowed(user, context)
           return { data: user }
         },
         after: async (user, context) => {
@@ -525,6 +530,7 @@ export const auth = betterAuth({
     account: {
       create: {
         before: async (account, context) => {
+          captureFlowOperatorGoogleIdentity(account, context)
           const modifiedAccount = { ...account }
           let reconnectDraftId: string | undefined
 
@@ -792,6 +798,10 @@ export const auth = betterAuth({
         },
       },
       update: {
+        before: async (account, context) => {
+          captureFlowOperatorGoogleIdentity(account, context)
+          return { data: account }
+        },
         /**
          * Relinking an identity that already has a row updates it in place instead of creating
          * one, and keeps the old refresh token when the provider issues none, so the fresh

@@ -348,7 +348,9 @@ export const env = createEnv({
 
     // Flow Studio operator integration (server-only)
     FLOW_STUDIO_ENABLED:                   z.boolean().optional(),                 // Opt-in; disabled by default and fail-closed when enabled with incomplete authority
-    FLOW_OPERATOR_ORG_ID:                  z.string().min(1).optional(),           // Canonical Sim organization allowed to use Flow Studio
+    FLOW_OPERATOR_ADMISSION_ENABLED:       z.boolean().optional(),                 // Opt-in invitation-only Google admission for Flow operators
+    FLOW_OPERATOR_BOOTSTRAP_EMAIL:         z.string().email().optional(),          // Exact verified Google identity allowed only before the operator organization is provisioned
+    FLOW_OPERATOR_ORG_ID:                  z.string().min(1).optional(),           // Canonical Sim organization allowed to use Flow Studio and operator admission
     FLOW_STUDIO_ADMIN_TOKEN:               z.string().min(1).optional(),           // Server-only bearer authority for Flow's private Studio boundary
     FLOW_STUDIO_BASE_URL:                  z.string().url().optional(),            // Operator-configured Flow service root; caller input never controls it
 
