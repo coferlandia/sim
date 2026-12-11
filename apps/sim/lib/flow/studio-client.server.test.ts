@@ -348,7 +348,6 @@ describe('Flow Studio workspace summary client', () => {
   })
 })
 
-
 const previewPayload = '{\n  "applicationId": "demo",\n  "note": "  keep whitespace é  "\n}\n'
 
 function digestPayload(payload: string): string {
@@ -493,26 +492,43 @@ describe('Flow Studio BLA package preview client', () => {
   })
 
   it.each([
-    ['workspace mismatch', (payload: string) => previewProjection(payload, { workspaceId: 'other' })],
-    ['payload digest mismatch', (payload: string) => previewProjection(payload, { payloadSha256: 'd'.repeat(64) })],
-    ['uppercase digest', (payload: string) => previewProjection(payload, { payloadSha256: 'A'.repeat(64) })],
-    ['unsafe integer', (payload: string) => previewProjection(payload, { slotCount: Number.MAX_SAFE_INTEGER + 1 })],
-    ['extra nested field', (payload: string) =>
-      previewProjection(payload, {
-        flows: [
-          {
-            flowId: 'main',
-            flowVersion: 1,
-            semanticHash: 'c'.repeat(64),
-            startable: true,
-            internal: true,
-          },
-        ],
-      })],
+    [
+      'workspace mismatch',
+      (payload: string) => previewProjection(payload, { workspaceId: 'other' }),
+    ],
+    [
+      'payload digest mismatch',
+      (payload: string) => previewProjection(payload, { payloadSha256: 'd'.repeat(64) }),
+    ],
+    [
+      'uppercase digest',
+      (payload: string) => previewProjection(payload, { payloadSha256: 'A'.repeat(64) }),
+    ],
+    [
+      'unsafe integer',
+      (payload: string) => previewProjection(payload, { slotCount: Number.MAX_SAFE_INTEGER + 1 }),
+    ],
+    [
+      'extra nested field',
+      (payload: string) =>
+        previewProjection(payload, {
+          flows: [
+            {
+              flowId: 'main',
+              flowVersion: 1,
+              semanticHash: 'c'.repeat(64),
+              startable: true,
+              internal: true,
+            },
+          ],
+        }),
+    ],
   ])('fails closed on %s', async (_label, makeBody) => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(new Response(JSON.stringify(makeBody(previewPayload)), { status: 200 }))
+      vi
+        .fn()
+        .mockResolvedValue(new Response(JSON.stringify(makeBody(previewPayload)), { status: 200 }))
     )
 
     await expect(preview()).rejects.toMatchObject({
@@ -528,7 +544,10 @@ describe('Flow Studio BLA package preview client', () => {
     )
     await expect(preview()).rejects.toMatchObject({ code: 'unavailable' })
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('{not-json', { status: 200 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(new Response('{not-json', { status: 200 }))
+    )
     await expect(preview()).rejects.toMatchObject({ code: 'unavailable' })
   })
 
@@ -537,17 +556,14 @@ describe('Flow Studio BLA package preview client', () => {
     [400, 'bla_preview_response_too_large', 'validation', 'BLA preview response is too large'],
     [413, 'bla_preview_package_too_large', 'payload_too_large', 'BLA package is too large'],
     [404, 'workspace_not_found', 'not_found', 'Flow workspace not found'],
-  ])(
-    'maps only the exact downstream %i/%s pair',
-    async (status, detail, code, message) => {
-      vi.stubGlobal(
-        'fetch',
-        vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail }), { status }))
-      )
+  ])('maps only the exact downstream %i/%s pair', async (status, detail, code, message) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail }), { status }))
+    )
 
-      await expect(preview()).rejects.toMatchObject({ code, message })
-    }
-  )
+    await expect(preview()).rejects.toMatchObject({ code, message })
+  })
 
   it.each([
     [400, 'unknown_detail'],
