@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DbOrTx } from '@/lib/db/types'
 import {
   assertFlowOperatorUserCreationAllowed,
@@ -5,7 +6,6 @@ import {
   enforceFlowOperatorSessionAdmission,
   resolveFlowOperatorAdmissionConfig,
 } from '@/lib/flow/operator-admission.server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockAcceptInvitation } = vi.hoisted(() => ({
   mockAcceptInvitation: vi.fn(),
@@ -87,10 +87,7 @@ function googleIdToken(
   return `${encoded({ alg: 'RS256', typ: 'JWT' })}.${encoded(payload)}.${encoded('signature')}`
 }
 
-function capture(
-  context: { path: string },
-  overrides: Parameters<typeof googleIdToken>[0] = {}
-) {
+function capture(context: { path: string }, overrides: Parameters<typeof googleIdToken>[0] = {}) {
   captureFlowOperatorGoogleIdentity(
     {
       providerId: 'google',
