@@ -463,6 +463,20 @@ describe('Flow Studio BLA package preview client', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('sanitizes an unexpected local configuration failure as internal before opening the network', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    getFlowStudioEnabledConfigMock.mockImplementationOnce(() => {
+      throw new Error('sensitive configuration detail')
+    })
+
+    await expect(preview()).rejects.toMatchObject({
+      code: 'internal',
+      message: 'Flow Studio request failed',
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('rejects a foreign configured organization before validating or sending the package', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
