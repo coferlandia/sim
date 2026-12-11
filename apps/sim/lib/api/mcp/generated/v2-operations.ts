@@ -1458,7 +1458,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2GetFlowWorkspaceSummaryContract,
     summary: 'Get Flow workspace summary',
     description:
-      'Get the persistent Flow tenant binding summary for an operator workspace. Requires workspace Admin access and current Admin/owner membership in the configured operator organization. This operation is OAuth-only; personal and workspace API keys return `403`.\n\nOAuth scope: `api:read`.',
+      'Get the persistent Flow tenant binding summary for an operator workspace. Requires workspace Admin access and current Admin/owner membership in the configured operator organization. This operation is OAuth-only; personal and workspace API keys return `403`. `HEAD` checks access with the same authorization as `GET` but skips side effects, returning an empty `200` without payload headers on success.\n\nOAuth scope: `api:read`.',
     handler: () =>
       import('@/app/api/v2/workspaces/[workspaceId]/flow/summary/route').then((route) => route.GET),
   },
