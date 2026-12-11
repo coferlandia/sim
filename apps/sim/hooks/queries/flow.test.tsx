@@ -8,12 +8,12 @@ import {
   apiClientRequestMock,
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
+import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const { useSession } = vi.hoisted(() => ({ useSession: vi.fn() }))
-vi.mock('@/lib/auth/client', () => ({ useSession }))
+vi.mock('@/lib/auth/client', () => authClientMock)
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
 import { ApiClientError } from '@/lib/api/client/errors'
@@ -69,7 +69,7 @@ async function flush() {
 
 afterEach(() => {
   mockRequestJson.mockReset()
-  useSession.mockReset()
+  authClientMockFns.mockUseSession.mockReset()
 })
 
 describe('useFlowWorkspaceSummary', () => {
@@ -259,7 +259,7 @@ describe('Flow workspace initialization recovery', () => {
   }
 
   function renderFlowPage() {
-    useSession.mockReturnValue({ data: { user: { id: 'user-1' } } })
+    authClientMockFns.mockUseSession.mockReturnValue({ data: { user: { id: 'user-1' } } })
     return renderHookWithClient(
       () => null,
       () => <FlowWorkspaceSummary workspaceId={workspaceId} />
