@@ -97,8 +97,7 @@ function capture(
       accountId: 'google-subject',
       idToken: googleIdToken(overrides),
     },
-    context,
-    { config: organizationConfig, now: NOW }
+    context
   )
 }
 
@@ -258,6 +257,22 @@ describe('Flow operator session admission', () => {
     ).rejects.toMatchObject({ status: 'FORBIDDEN' })
   })
 
+  it('captures the current Google identity from an existing-account update before session creation', async () => {
+    const context = { path: '/callback/google' }
+    captureFlowOperatorGoogleIdentity({ idToken: googleIdToken() }, context)
+
+    await expect(
+      enforceFlowOperatorSessionAdmission(
+        {
+          userId: 'user-1',
+          membership: { organizationId: 'operator-org', role: 'owner' },
+          context,
+        },
+        { config: organizationConfig, executor: queryExecutor().executor, now: NOW }
+      )
+    ).resolves.toEqual({ organizationId: 'operator-org', role: 'owner' })
+  })
+
   it.each([
     ['unverified', { email_verified: false }],
     ['wrong audience', { aud: 'other-client' }],
@@ -345,8 +360,7 @@ describe('Flow operator session admission', () => {
         accountId: 'google-subject',
         idToken: googleIdToken({ email: 'owner@example.com' }),
       },
-      context,
-      { config: bootstrapConfig, now: NOW }
+      context
     )
 
     await expect(
