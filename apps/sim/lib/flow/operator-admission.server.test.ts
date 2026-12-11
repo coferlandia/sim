@@ -8,6 +8,8 @@ import {
   assertFlowOperatorUserCreationAllowed,
   captureFlowOperatorGoogleIdentity,
   enforceFlowOperatorSessionAdmission,
+  isFlowOperatorCredentialFreshForMembership,
+  requiresVerifiedLocalEmailForFlowOperatorLinking,
   resolveFlowOperatorAdmissionConfig,
 } from '@/lib/flow/operator-admission.server'
 
@@ -163,6 +165,127 @@ describe('Flow operator admission configuration', () => {
     expect(() => resolveFlowOperatorAdmissionConfig(source)).toThrow(
       'Flow operator admission is unavailable'
     )
+  })
+})
+
+describe('Flow operator credential boundary', () => {
+  const membershipCreatedAt = new Date('2026-12-11T02:00:00.000Z')
+  const staleCreatedAt = new Date('2026-12-11T01:59:59.000Z')
+  const freshCreatedAt = new Date('2026-12-11T02:00:01.000Z')
+
+  it('tightens implicit linking only while Flow operator admission is enabled', () => {
+    expect(requiresVerifiedLocalEmailForFlowOperatorLinking('true')).toBe(true)
+    expect(requiresVerifiedLocalEmailForFlowOperatorLinking('false')).toBe(false)
+    expect(requiresVerifiedLocalEmailForFlowOperatorLinking(undefined)).toBe(false)
+    expect(() => requiresVerifiedLocalEmailForFlowOperatorLinking('sometimes')).toThrow(
+      'Flow operator admission is unavailable'
+    )
+  })
+
+  it('leaves existing Flow authorization unchanged when admission is disabled', async () => {
+    const executor = {
+      select: vi.fn(() => {
+        throw new Error('disabled mode must not query credential freshness')
+      }),
+    } as unknown as DbOrTx
+
+    await expect(
+      isFlowOperatorCredentialFreshForMembership(
+        { kind: 'session', userId: 'user-1', sessionId: 'session-1' },
+        'operator-org',
+        { config: { enabled: false }, executor }
+      )
+    ).resolves.toBe(true)
+  })
+
+  it.each([
+    [
+      'session',
+      { kind: 'session' as const, userId: 'user-1', sessionId: 'session-1' },
+    ],
+    [
+      'OAuth access token',
+      {
+        kind: 'oauth_access_token' as const,
+        userId: 'user-1',
+        clientId: 'sim-cli',
+        tokenId: 'token-1',
+        scopes: ['api:read'],
+        expiresAt: new Date('2026-12-11T04:00:00.000Z'),
+      },
+    ],
+  ])('rejects a %s minted before operator membership', async (_label, principal) => {
+    const { executor } = queryExecutor(
+      [{ createdAt: membershipCreatedAt }],
+      [{ createdAt: staleCreatedAt }]
+    )
+
+    await expect(
+      isFlowOperatorCredentialFreshForMembership(principal, 'operator-org', {
+        config: organizationConfig,
+        executor,
+      })
+    ).resolves.toBe(false)
+  })
+
+  it.each([
+    [
+      'session',
+      { kind: 'session' as const, userId: 'user-1', sessionId: 'session-1' },
+    ],
+    [
+      'OAuth access token',
+      {
+        kind: 'oauth_access_token' as const,
+        userId: 'user-1',
+        clientId: 'sim-cli',
+        tokenId: 'token-1',
+        scopes: ['api:read'],
+        expiresAt: new Date('2026-12-11T04:00:00.000Z'),
+      },
+    ],
+  ])('admits a %s minted after operator membership', async (_label, principal) => {
+    const { executor } = queryExecutor(
+      [{ createdAt: membershipCreatedAt }],
+      [{ createdAt: freshCreatedAt }]
+    )
+
+    await expect(
+      isFlowOperatorCredentialFreshForMembership(principal, 'operator-org', {
+        config: organizationConfig,
+        executor,
+      })
+    ).resolves.toBe(true)
+  })
+
+  it('rejects a cached session whose backing credential row is gone', async () => {
+    const { executor } = queryExecutor([{ createdAt: membershipCreatedAt }], [])
+
+    await expect(
+      isFlowOperatorCredentialFreshForMembership(
+        { kind: 'session', userId: 'user-1', sessionId: 'deleted-session' },
+        'operator-org',
+        { config: organizationConfig, executor }
+      )
+    ).resolves.toBe(false)
+  })
+
+  it('fails closed outside the configured organization and during bootstrap', async () => {
+    await expect(
+      isFlowOperatorCredentialFreshForMembership(
+        { kind: 'session', userId: 'user-1', sessionId: 'session-1' },
+        'other-org',
+        { config: organizationConfig, executor: queryExecutor().executor }
+      )
+    ).resolves.toBe(false)
+
+    await expect(
+      isFlowOperatorCredentialFreshForMembership(
+        { kind: 'session', userId: 'bootstrap-user', sessionId: 'session-1' },
+        'operator-org',
+        { config: bootstrapConfig, executor: queryExecutor().executor }
+      )
+    ).resolves.toBe(false)
   })
 })
 
