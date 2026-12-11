@@ -40,8 +40,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      CONTROL_HEAD: \${{ github.event.pull_request.head.sha }}
-      CONTROL_PR: \${{ github.event.pull_request.number }}
+      CONTROL_HEAD: ${{ github.event.pull_request.head.sha }}
+      CONTROL_PR: ${{ github.event.pull_request.number }}
       BASE_SHA: 6233bebc1217ad918dd9f06f171d1be6bf19f923
       TARGET_SHA: f4a6dc7b5f7ebfc39a581d88fc8e022e95321cea
       EFFECTIVE_SHA: 388c03f66ad6e5a8dc7612458682dcf6bfe31e79
@@ -55,7 +55,7 @@ jobs:
       - name: Checkout reviewed control
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: \${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -174,8 +174,8 @@ jobs:
       - name: Provision isolated database using native command
         working-directory: packages/db
         run: |
-          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const extension of ["vector", "btree_gin", "pg_trgm"]) await sql\`CREATE EXTENSION IF NOT EXISTS \${sql(extension)}\`; await sql.end()'
-          bun run db:\${{ matrix.provision }}
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const extension of ["vector", "btree_gin", "pg_trgm"]) await sql`CREATE EXTENSION IF NOT EXISTS ${sql(extension)}`; await sql.end()'
+          bun run db:${{ matrix.provision }}
 
       - name: Run real Flow authorization integration
         run: bun run --cwd apps/sim test --mode integration lib/flow/application/read-workspace-summary.integration.ts
@@ -220,7 +220,7 @@ jobs:
             await db.insert(user).values({
               id: userId,
               name: 'F1c qualification',
-              email: \`\${userId}@example.com\`,
+              email: `${userId}@example.com`,
               emailVerified: true,
               createdAt: staleCreatedAt,
               updatedAt: staleCreatedAt,
@@ -361,4 +361,4 @@ jobs:
           test ! -e apps/sim/scripts/.flow-f1c-qualification.ts
           git diff --exit-code
           git diff --cached --exit-code
-          printf 'F1c Qualification PASS: %s (base %s; effective %s; tree %s; provision %s)\n' "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" "$EFFECTIVE_TREE" '\${{ matrix.provision }}' | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'F1c Qualification PASS: %s (base %s; effective %s; tree %s; provision %s)\n' "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" "$EFFECTIVE_TREE" '${{ matrix.provision }}' | tee -a "$GITHUB_STEP_SUMMARY"
