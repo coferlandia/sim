@@ -38,7 +38,6 @@ export type FlowWorkspaceSummaryRequest = Omit<
   'requestId'
 >
 
-
 const flowDigestSchema = z.string().regex(/^[0-9a-f]{64}$/)
 const flowSafeIntegerSchema = z
   .number()
@@ -77,5 +76,4 @@ export const flowBlaPackagePreviewResponseSchema = z.strictObject({
 
 export type FlowBlaPackagePreview = z.infer<typeof flowBlaPackagePreviewResponseSchema>
 export type FlowBlaPackagePreviewInput = z.infer<typeof flowBlaPackagePreviewInputSchema>
-export type FlowBlaPackagePreviewRequest = FlowWorkspaceSummaryRequest &
-  FlowBlaPackagePreviewInput
+export type FlowBlaPackagePreviewRequest = FlowWorkspaceSummaryRequest & FlowBlaPackagePreviewInput
