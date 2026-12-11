@@ -144,7 +144,6 @@ describe('useFlowWorkspaceSummary', () => {
   })
 })
 
-
 describe('useInitializeFlowWorkspace', () => {
   it('initializes explicitly and refreshes only the confirmed workspace summary', async () => {
     const workspaceId = 'workspace-a'

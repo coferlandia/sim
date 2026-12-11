@@ -36,14 +36,11 @@ const ready = {
 
 async function request(body: unknown = {}, query = '') {
   const response = await POST(
-    new NextRequest(
-      `http://localhost/api/flow/workspaces/${workspaceId}/initialize${query}`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      }
-    ),
+    new NextRequest(`http://localhost/api/flow/workspaces/${workspaceId}/initialize${query}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
     createRouteContext({ workspaceId })
   )
   expect(response.headers.get('cache-control')).toBe('private, no-store')
