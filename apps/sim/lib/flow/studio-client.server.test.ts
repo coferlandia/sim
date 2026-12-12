@@ -11,6 +11,9 @@ vi.mock('@/lib/flow/config.server', () => ({
 
 import {
   requestFlowBlaPackagePreview,
+  requestFlowConversationDetail,
+  requestFlowConversationList,
+  requestFlowConversationTurns,
   requestFlowWorkspaceInitialization,
   requestFlowWorkspaceSummary,
 } from '@/lib/flow/studio-client.server'
@@ -626,5 +629,163 @@ describe('Flow Studio BLA package preview client', () => {
     })
     await vi.advanceTimersByTimeAsync(60_000)
     await pending
+  })
+})
+
+describe('Flow Studio conversation evidence client', () => {
+  const organizationId = 'operator-org'
+  const actorUserId = 'actor-user'
+  const dialogueId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+  const publicationId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+  const turnId = 'cccccccc-cccc-cccc-cccc-cccccccccccc'
+  const createdAt = '2026-12-12T12:34:56.123456Z'
+  const updatedAt = '2026-12-12T12:34:56.123457Z'
+  const assertion = { organizationId, workspaceId, actorUserId }
+  const dialogue = {
+    dialogueId,
+    publicationId,
+    workflowId: 'workflow-client-a',
+    publicationVersion: 1,
+    publicationStatus: 'retired',
+    applicationId: 'secretaria',
+    packageVersion: 'calma-portability-v1',
+    applicationContractHash: 'a'.repeat(64),
+    corpusSemanticHash: 'b'.repeat(64),
+    modelRouteVersionId: 'dddddddd-dddd-dddd-dddd-dddddddddddd',
+    modelCapabilityVersion: 1,
+    runtimeVersion: 'bla-v1',
+    schemaVersion: 4,
+    boundary: 'wait_user',
+    stateRevision: '9007199254740993',
+    createdAt,
+    updatedAt,
+  }
+  const turn = {
+    turnId,
+    dialogueId,
+    publicationId,
+    traceId: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
+    boundary: 'wait_user',
+    stateRevisionBefore: '9007199254740992',
+    stateRevisionAfter: '9007199254740993',
+    createdAt: updatedAt,
+  }
+  const before = { organizationId, workspaceId, updatedAt, dialogueId }
+  const after = { organizationId, workspaceId, dialogueId, createdAt: updatedAt, turnId }
+
+  beforeEach(() => {
+    resetIdMock()
+    getFlowStudioEnabledConfigMock.mockReturnValue({
+      enabled: true,
+      organizationId,
+      adminToken: 'server-admin-token',
+      baseUrl: 'https://flow.internal/',
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('preserves historical publication identity, microseconds and bigint revision in list pages', async () => {
+    const page = { workspaceId, status: 'ready', items: [dialogue], nextBefore: before }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(page)))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      requestFlowConversationList({ ...assertion, limit: 1, before: null })
+    ).resolves.toEqual(page)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://flow.internal/internal/studio/conversation-list')
+    expect(init).toMatchObject({ method: 'POST', redirect: 'error' })
+    expect(new Headers(init.headers).get('authorization')).toBe('Bearer server-admin-token')
+    expect(JSON.parse(String(init.body))).toEqual({
+      assertion: { ...assertion, requestId: expect.any(String) },
+      limit: 1,
+      before: null,
+    })
+  })
+
+  it('correlates detail with the requested dialogue', async () => {
+    const result = { workspaceId, dialogue }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(result)))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(requestFlowConversationDetail({ ...assertion, dialogueId })).resolves.toEqual(
+      result
+    )
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://flow.internal/internal/studio/conversation-detail')
+    expect(JSON.parse(String(init.body))).toEqual({
+      assertion: { ...assertion, requestId: expect.any(String) },
+      dialogueId,
+    })
+  })
+
+  it('preserves exact turn cursor and revisions in the requested dialogue', async () => {
+    const page = { workspaceId, dialogueId, items: [turn], nextAfter: after }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(page)))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      requestFlowConversationTurns({ ...assertion, dialogueId, limit: 1, after: null })
+    ).resolves.toEqual(page)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://flow.internal/internal/studio/conversation-turns')
+    expect(JSON.parse(String(init.body))).toEqual({
+      assertion: { ...assertion, requestId: expect.any(String) },
+      dialogueId,
+      limit: 1,
+      after: null,
+    })
+  })
+
+  it.each([
+    { workspaceId: 'other-workspace', status: 'ready', items: [dialogue], nextBefore: null },
+    {
+      workspaceId,
+      status: 'ready',
+      items: [{ ...dialogue, stateRevision: 9007199254740992 }],
+      nextBefore: null,
+    },
+    {
+      workspaceId,
+      status: 'ready',
+      items: [{ ...dialogue, rawState: 'must-not-expose' }],
+      nextBefore: null,
+    },
+    { workspaceId, status: 'unconfigured', items: [dialogue], nextBefore: null },
+    {
+      workspaceId,
+      status: 'ready',
+      items: [dialogue],
+      nextBefore: { ...before, workspaceId: 'other-workspace' },
+    },
+  ])('fails closed on inconsistent or unsupported list evidence', async (page) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(page))))
+
+    await expect(
+      requestFlowConversationList({ ...assertion, limit: 1, before: null })
+    ).rejects.toMatchObject({ name: 'FlowStudioUnavailableError', code: 'unavailable' })
+  })
+
+  it('rejects a turn row for a different dialogue despite a matching outer scope', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            workspaceId,
+            dialogueId,
+            items: [{ ...turn, dialogueId: publicationId }],
+            nextAfter: null,
+          })
+        )
+      )
+    )
+
+    await expect(
+      requestFlowConversationTurns({ ...assertion, dialogueId, limit: 1, after: null })
+    ).rejects.toMatchObject({ name: 'FlowStudioUnavailableError', code: 'unavailable' })
   })
 })
