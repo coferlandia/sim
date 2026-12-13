@@ -818,6 +818,7 @@ describe('Flow Studio conversation evidence client', () => {
       { ...dialogue, publicationVersion: 2_147_483_648 },
       { ...dialogue, schemaVersion: 2_147_483_648 },
       { ...dialogue, stateRevision: '9223372036854775808' },
+      { ...dialogue, stateRevision: 'not-a-revision' },
     ]) {
       vi.stubGlobal(
         'fetch',
