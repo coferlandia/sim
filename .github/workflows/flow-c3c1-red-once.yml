@@ -1,15 +1,14 @@
 name: Flow C3c.1 RED — one-shot
 on:
-  pull_request:
-    branches: [main]
-    types: [ready_for_review]
+  push:
+    branches: [ci/309-c3c1-red-once]
 
 permissions:
   contents: read
 
 jobs:
   postgres:
-    if: github.repository == 'coferlandia/sim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/309-c3c1-red-once' && github.event.pull_request.draft == false
+    if: github.repository == 'coferlandia/sim' && github.ref_name == 'ci/309-c3c1-red-once'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -40,8 +39,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      CONTROL_HEAD: ${{ github.event.pull_request.head.sha }}
-      CONTROL_PR: ${{ github.event.pull_request.number }}
+      CONTROL_HEAD: ${{ github.sha }}
       BASE_SHA: ac213aae676cfffd1bd641432a8d49dd79a03792
       TARGET_SHA: 864f997459c136ae33b8449836c3784fd9250f93
       EFFECTIVE_SHA: e841646f68fe1984b1329cbb1122ff3a9acd01c5
@@ -55,7 +53,7 @@ jobs:
       - name: Checkout reviewed control
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -65,15 +63,12 @@ jobs:
           set -Eeuo pipefail
           git fetch --no-tags https://github.com/coferlandia/sim.git \
             +refs/heads/main:refs/validation/base \
-            "+refs/pull/$CONTROL_PR/head:refs/validation/control" \
-            "+refs/pull/$CONTROL_PR/merge:refs/validation/control-merge" \
+            +refs/heads/ci/309-c3c1-red-once:refs/validation/control \
             +refs/pull/36/head:refs/validation/target \
             +refs/pull/36/merge:refs/validation/effective
 
           test "$(git rev-parse HEAD)" = "$CONTROL_HEAD"
           test "$(git rev-parse refs/validation/control)" = "$CONTROL_HEAD"
-          test "$(git rev-parse refs/validation/control-merge)" = "$GITHUB_SHA"
-          test "$(git rev-list --parents -n 1 "$GITHUB_SHA")" = "$GITHUB_SHA $BASE_SHA $CONTROL_HEAD"
           test "$(git rev-parse refs/validation/base)" = "$BASE_SHA"
           test "$(git diff --name-only "$BASE_SHA" "$CONTROL_HEAD")" = '.github/workflows/flow-c3c1-red-once.yml'
 
@@ -168,13 +163,11 @@ jobs:
           set -Eeuo pipefail
           git fetch --no-tags https://github.com/coferlandia/sim.git \
             +refs/heads/main:refs/validation/base \
-            "+refs/pull/$CONTROL_PR/head:refs/validation/control" \
-            "+refs/pull/$CONTROL_PR/merge:refs/validation/control-merge" \
+            +refs/heads/ci/309-c3c1-red-once:refs/validation/control \
             +refs/pull/36/head:refs/validation/target \
             +refs/pull/36/merge:refs/validation/effective
           test "$(git rev-parse refs/validation/base)" = "$BASE_SHA"
           test "$(git rev-parse refs/validation/control)" = "$CONTROL_HEAD"
-          test "$(git rev-parse refs/validation/control-merge)" = "$GITHUB_SHA"
           test "$(git rev-parse refs/validation/target)" = "$TARGET_SHA"
           test "$(git rev-parse refs/validation/effective)" = "$EFFECTIVE_SHA"
           test "$(git rev-parse HEAD)" = "$EFFECTIVE_SHA"
