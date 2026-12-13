@@ -1,4 +1,4 @@
-name: Flow C3c.1 RED — one-shot
+name: Flow C3c.1 Development — one-shot
 on:
   push:
     branches: [ci/309-c3c1-red-once]
@@ -41,9 +41,9 @@ jobs:
     env:
       CONTROL_HEAD: ${{ github.sha }}
       BASE_SHA: ac213aae676cfffd1bd641432a8d49dd79a03792
-      TARGET_SHA: 9d8acca745b7c2b6f7c69a15a720aabcd19c3a2f
-      EFFECTIVE_SHA: 6722161164324d8b00669d0b09a719e1809c9357
-      EFFECTIVE_TREE: cff96c3f0c87f477f1ef6f9aeaf5603f9317fb85
+      TARGET_SHA: c53f2f8114b978a0ba81f432ae3f47c68efd2845
+      EFFECTIVE_SHA: fee337dad03c823783e00795df55a64f1302d084
+      EFFECTIVE_TREE: be9280a9b883b629fd7c52f83a0eed5f2d3d9edd
       TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
       MIGRATION_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
@@ -57,7 +57,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Bind exact test-only candidate and effective merge
+      - name: Bind exact Development candidate and effective merge
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -79,20 +79,25 @@ jobs:
 
           cat >"$RUNNER_TEMP/expected-files" <<'EOF'
           apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-detail/route.test.ts
+          apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-detail/route.ts
           apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-list/route.test.ts
+          apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-list/route.ts
           apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-turns/route.test.ts
+          apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-turns/route.ts
+          apps/sim/lib/api/contracts/flow.ts
+          apps/sim/lib/flow/application/operations.ts
+          apps/sim/lib/flow/application/read-conversations.ts
           apps/sim/lib/flow/application/read-workspace-summary.integration.ts
+          apps/sim/lib/flow/contracts.ts
+          apps/sim/lib/flow/errors.ts
           apps/sim/lib/flow/studio-client.server.test.ts
+          apps/sim/lib/flow/studio-client.server.ts
           EOF
           git diff --name-only "$BASE_SHA" "$EFFECTIVE_SHA" >"$RUNNER_TEMP/actual-files"
           diff -u "$RUNNER_TEMP/expected-files" "$RUNNER_TEMP/actual-files"
           git diff --check "$BASE_SHA" "$EFFECTIVE_SHA"
 
           git checkout --detach "$EFFECTIVE_SHA"
-          test ! -e 'apps/sim/lib/flow/application/read-conversations.ts'
-          test ! -e 'apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-list/route.ts'
-          test ! -e 'apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-detail/route.ts'
-          test ! -e 'apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-turns/route.ts'
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
@@ -107,14 +112,12 @@ jobs:
       - name: Install frozen dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
-      - name: Validate RED tests are syntactically/style valid
+      - name: Validate changed C3c.1 files with Biome
+        shell: bash
         run: |
-          bunx --no-install biome check \
-            'apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-detail/route.test.ts' \
-            'apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-list/route.test.ts' \
-            'apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-turns/route.test.ts' \
-            'apps/sim/lib/flow/application/read-workspace-summary.integration.ts' \
-            'apps/sim/lib/flow/studio-client.server.test.ts'
+          set -Eeuo pipefail
+          mapfile -t files < "$RUNNER_TEMP/expected-files"
+          bunx --no-install biome check "${files[@]}"
 
       - name: Provision isolated database using native command
         working-directory: packages/db
@@ -122,39 +125,18 @@ jobs:
           bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const extension of ["vector", "btree_gin", "pg_trgm"]) await sql`CREATE EXTENSION IF NOT EXISTS ${sql(extension)}`; await sql.end()'
           bun run db:${{ matrix.provision }}
 
-      - name: Observe intended route RED
-        shell: bash
+      - name: Run focused native C3c.1 GREEN
         run: |
-          set -Eeuo pipefail
-          log="$RUNNER_TEMP/c3c1-route-red-${{ matrix.provision }}.log"
-          set +e
           bun run --cwd apps/sim test \
             'app/api/flow/workspaces/[workspaceId]/conversation-list/route.test.ts' \
             'app/api/flow/workspaces/[workspaceId]/conversation-detail/route.test.ts' \
             'app/api/flow/workspaces/[workspaceId]/conversation-turns/route.test.ts' \
-            >"$log" 2>&1
-          status=$?
-          set -e
-          cat "$log"
-          test "$status" -ne 0
-          grep -F 'conversation-list/route' "$log"
-          grep -F 'conversation-detail/route' "$log"
-          grep -F 'conversation-turns/route' "$log"
+            lib/flow/studio-client.server.test.ts
 
-      - name: Observe intended PostgreSQL authorization RED
-        shell: bash
+      - name: Run PostgreSQL authorization and freshness GREEN
         run: |
-          set -Eeuo pipefail
-          log="$RUNNER_TEMP/c3c1-integration-red-${{ matrix.provision }}.log"
-          set +e
           bun run --cwd apps/sim test --mode integration \
-            lib/flow/application/read-workspace-summary.integration.ts \
-            >"$log" 2>&1
-          status=$?
-          set -e
-          cat "$log"
-          test "$status" -ne 0
-          grep -F 'read-conversations' "$log"
+            lib/flow/application/read-workspace-summary.integration.ts
 
       - name: Revalidate exact candidate identity
         if: always()
@@ -175,9 +157,9 @@ jobs:
           git diff --exit-code
           git diff --cached --exit-code
 
-      - name: Record C3c.1 RED PASS
+      - name: Record C3c.1 Development GREEN
         shell: bash
         run: |
-          printf 'C3c.1 intended RED verified: target %s; base %s; effective %s; tree %s; provision %s\n' \
+          printf 'C3c.1 Development GREEN verified: target %s; base %s; effective %s; tree %s; provision %s\n' \
             "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" "$EFFECTIVE_TREE" '${{ matrix.provision }}' \
             | tee -a "$GITHUB_STEP_SUMMARY"
