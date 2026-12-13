@@ -1,4 +1,4 @@
-name: Flow C3c.1 Review RED — one-shot
+name: Flow C3c.1 Development GREEN — one-shot
 on:
   push:
     branches: [ci/309-c3c1-red-once]
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        provision: [push]
+        provision: [push, migrate]
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -41,9 +41,9 @@ jobs:
     env:
       CONTROL_HEAD: ${{ github.sha }}
       BASE_SHA: ac213aae676cfffd1bd641432a8d49dd79a03792
-      TARGET_SHA: 246f13c7d32a9bad5b09b92439a394f2657fd1f5
-      EFFECTIVE_SHA: 74a1246b355f000fe2eaf5e18a44492347dbb4ce
-      EFFECTIVE_TREE: 5b3ca7c170f1b612ccc7007650b1944e34dad4de
+      TARGET_SHA: d1759b53133a126265f15d36c8db1ef147000db0
+      EFFECTIVE_SHA: 941d3fb39e2eab2a321ee294c3003ef1b39b9884
+      EFFECTIVE_TREE: 78bfaabe6cf0c847a4be7fc825e5dda72120692e
       TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
       MIGRATION_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
@@ -125,22 +125,16 @@ jobs:
           bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const extension of ["vector", "btree_gin", "pg_trgm"]) await sql`CREATE EXTENSION IF NOT EXISTS ${sql(extension)}`; await sql.end()'
           bun run db:${{ matrix.provision }}
 
-      - name: Observe review-driven C3c.1 RED
-        shell: bash
+      - name: Run focused native and regression GREEN
         run: |
-          set -Eeuo pipefail
-          log="$RUNNER_TEMP/c3c1-review-red.log"
-          set +e
-          bun run --cwd apps/sim test lib/flow/studio-client.server.test.ts >"$log" 2>&1
-          status=$?
-          set -e
-          cat "$log"
-          test "$status" -ne 0
-          grep -F 'accepts bounded Unicode code points' "$log"
-          grep -F 'caps list and turn response schemas at 100 structural rows' "$log"
-          grep -F 'fails closed on a non-full list page with a next cursor' "$log"
-          grep -F 'fails closed on a non-full turn page with a next cursor' "$log"
-          grep -F 'maps only the exact conversation downstream' "$log"
+          bun run --cwd apps/sim test \
+            'app/api/flow/workspaces/[workspaceId]/conversation-list/route.test.ts' \
+            'app/api/flow/workspaces/[workspaceId]/conversation-detail/route.test.ts' \
+            'app/api/flow/workspaces/[workspaceId]/conversation-turns/route.test.ts' \
+            'app/api/flow/workspaces/[workspaceId]/summary/route.test.ts' \
+            'app/api/flow/workspaces/[workspaceId]/initialize/route.test.ts' \
+            'app/api/flow/workspaces/[workspaceId]/bla-package-preview/route.test.ts' \
+            lib/flow/studio-client.server.test.ts
 
       - name: Run PostgreSQL authorization and freshness GREEN
         run: |
@@ -210,9 +204,9 @@ jobs:
           git diff --exit-code
           git diff --cached --exit-code
 
-      - name: Record C3c.1 review RED verified
+      - name: Record C3c.1 Development GREEN verified
         shell: bash
         run: |
-          printf 'C3c.1 review RED verified: target %s; base %s; effective %s; tree %s; provision %s\n' \
+          printf 'C3c.1 Development GREEN verified: target %s; base %s; effective %s; tree %s; provision %s\n' \
             "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" "$EFFECTIVE_TREE" '${{ matrix.provision }}' \
             | tee -a "$GITHUB_STEP_SUMMARY"
