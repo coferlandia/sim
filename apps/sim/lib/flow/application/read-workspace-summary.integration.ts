@@ -741,9 +741,7 @@ describe.each([
   }
 
   it('rechecks organization membership even when explicit workspace admin remains', async () => {
-    await expect(
-      authorizeOperation(session(adminId), operatorWorkspaceId)
-    ).resolves.toBeUndefined()
+    await expect(authorizeOperation(session(adminId), operatorWorkspaceId)).resolves.toBeUndefined()
 
     await runtime.db
       .delete(runtime.schema.member)
