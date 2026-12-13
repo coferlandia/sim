@@ -196,9 +196,9 @@ describe('ConversationInspector', () => {
     expect(page.container.querySelector('[aria-label="Conversations"]')?.className).toContain(
       'h-full'
     )
-    expect(
-      page.container.querySelector('[aria-label="Conversations"] ol')?.className
-    ).toContain('lg:flex-1')
+    expect(page.container.querySelector('[aria-label="Conversations"] ol')?.className).toContain(
+      'lg:flex-1'
+    )
     page.unmount()
   })
 
