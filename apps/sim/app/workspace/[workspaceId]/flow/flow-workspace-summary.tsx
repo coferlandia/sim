@@ -89,6 +89,17 @@ export function FlowWorkspaceSummary({ workspaceId }: FlowWorkspaceSummaryProps)
           )}
         </dl>
 
+        {data.status === 'ready' && (
+          <div className='mt-5'>
+            <Link
+              href={`/workspace/${workspaceId}/flow/conversations`}
+              className='inline-flex rounded-md border border-[var(--border)] px-3 py-2 text-[var(--text-primary)] text-sm transition-colors hover:bg-[var(--surface-2)]'
+            >
+              Conversations
+            </Link>
+          </div>
+        )}
+
         {data.status === 'unconfigured' && (
           <div className='mt-5'>
             <p className='text-[var(--text-muted)] text-sm'>
