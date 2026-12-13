@@ -28,7 +28,9 @@ import {
   FlowStudioBlaPackageInvalidError,
   FlowStudioBlaPackageTooLargeError,
   FlowStudioBlaPreviewResponseTooLargeError,
+  FlowStudioConversationInvalidRequestError,
   FlowStudioConversationNotFoundError,
+  FlowStudioConversationRequestTooLargeError,
   FlowStudioInternalError,
   FlowStudioReconciliationConflictError,
   FlowStudioUnavailableError,
@@ -349,25 +351,68 @@ type FlowConversationTurnsRequest = FlowConversationDetailRequest & {
   after: FlowTurnCursor | null
 }
 
+type FlowConversationOperation =
+  | { kind: 'list'; limit: number; before: FlowDialogueCursor | null }
+  | { kind: 'detail'; dialogueId: string }
+  | { kind: 'turns'; dialogueId: string; limit: number; after: FlowTurnCursor | null }
+
 interface SafeParseSchema<T> {
   safeParse(value: unknown): { success: true; data: T } | { success: false }
 }
 
-function conversationStatusError(status: number, body: Buffer): Error {
-  let detail: string | null = null
+function conversationOperationWire(operation: FlowConversationOperation): {
+  path:
+    | typeof FLOW_STUDIO_CONVERSATION_LIST_PATH
+    | typeof FLOW_STUDIO_CONVERSATION_DETAIL_PATH
+    | typeof FLOW_STUDIO_CONVERSATION_TURNS_PATH
+  payload:
+    | { limit: number; before: FlowDialogueCursor | null }
+    | { dialogueId: string }
+    | { dialogueId: string; limit: number; after: FlowTurnCursor | null }
+} {
+  if (operation.kind === 'list') {
+    return {
+      path: FLOW_STUDIO_CONVERSATION_LIST_PATH,
+      payload: { limit: operation.limit, before: operation.before },
+    }
+  }
+  if (operation.kind === 'detail') {
+    return {
+      path: FLOW_STUDIO_CONVERSATION_DETAIL_PATH,
+      payload: { dialogueId: operation.dialogueId },
+    }
+  }
+  return {
+    path: FLOW_STUDIO_CONVERSATION_TURNS_PATH,
+    payload: {
+      dialogueId: operation.dialogueId,
+      limit: operation.limit,
+      after: operation.after,
+    },
+  }
+}
+
+function readExactConversationErrorDetail(body: Buffer): string | null {
   try {
     const decoded = decodeFlowStudioJson(body)
-    if (decoded && typeof decoded === 'object' && !Array.isArray(decoded)) {
-      const keys = Object.keys(decoded)
-      const value = (decoded as { detail?: unknown }).detail
-      if (keys.length === 1 && keys[0] === 'detail' && typeof value === 'string') {
-        detail = value
-      }
-    }
+    if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) return null
+    const keys = Object.keys(decoded)
+    if (keys.length !== 1 || keys[0] !== 'detail') return null
+    const detail = (decoded as { detail?: unknown }).detail
+    return typeof detail === 'string' ? detail : null
   } catch {
-    return new FlowStudioUnavailableError()
+    return null
   }
+}
 
+function conversationStatusError(status: number, body: Buffer): Error {
+  const detail = readExactConversationErrorDetail(body)
+  if (status === 400 && detail === 'conversation_inspector_request_invalid') {
+    return new FlowStudioConversationInvalidRequestError()
+  }
+  if (status === 413 && detail === 'conversation_inspector_request_too_large') {
+    return new FlowStudioConversationRequestTooLargeError()
+  }
   if (status === 404 && detail === 'workspace_not_found') {
     return new FlowStudioWorkspaceNotFoundError()
   }
@@ -377,18 +422,31 @@ function conversationStatusError(status: number, body: Buffer): Error {
   if (status === 409 && detail === 'reconciliation_required') {
     return new FlowStudioReconciliationConflictError()
   }
+  if (
+    (status === 503 && detail === 'conversation_inspector_unavailable') ||
+    (status === 401 && detail === 'unauthorized')
+  ) {
+    return new FlowStudioUnavailableError()
+  }
+  if (status === 500 && detail === 'conversation_inspector_unavailable') {
+    return new FlowStudioInternalError()
+  }
   return new FlowStudioUnavailableError()
 }
 
 function isSanitizedFlowConversationError(
   error: unknown
 ): error is
+  | FlowStudioConversationInvalidRequestError
+  | FlowStudioConversationRequestTooLargeError
   | FlowStudioConversationNotFoundError
   | FlowStudioWorkspaceNotFoundError
   | FlowStudioReconciliationConflictError
   | FlowStudioUnavailableError
   | FlowStudioInternalError {
   return (
+    error instanceof FlowStudioConversationInvalidRequestError ||
+    error instanceof FlowStudioConversationRequestTooLargeError ||
     error instanceof FlowStudioConversationNotFoundError ||
     error instanceof FlowStudioWorkspaceNotFoundError ||
     error instanceof FlowStudioReconciliationConflictError ||
@@ -397,16 +455,140 @@ function isSanitizedFlowConversationError(
   )
 }
 
+function compareWireStrings(left: string, right: string): number {
+  if (left < right) return -1
+  if (left > right) return 1
+  return 0
+}
+
+function compareWireKeys(
+  leftTimestamp: string,
+  leftId: string,
+  rightTimestamp: string,
+  rightId: string
+): number {
+  return compareWireStrings(leftTimestamp, rightTimestamp) || compareWireStrings(leftId, rightId)
+}
+
+function correlateConversationListPage(
+  page: FlowConversationList,
+  request: FlowConversationListRequest
+): boolean {
+  if (page.workspaceId !== request.workspaceId || page.items.length > request.limit) return false
+  if (new Set(page.items.map((item) => item.dialogueId)).size !== page.items.length) return false
+
+  for (let index = 1; index < page.items.length; index += 1) {
+    const previous = page.items[index - 1]
+    const current = page.items[index]
+    if (
+      compareWireKeys(
+        previous.updatedAt,
+        previous.dialogueId,
+        current.updatedAt,
+        current.dialogueId
+      ) <= 0
+    ) {
+      return false
+    }
+  }
+
+  if (
+    request.before &&
+    page.items.some(
+      (item) =>
+        compareWireKeys(
+          item.updatedAt,
+          item.dialogueId,
+          request.before!.updatedAt,
+          request.before!.dialogueId
+        ) >= 0
+    )
+  ) {
+    return false
+  }
+
+  if (page.nextBefore === null) return true
+  if (
+    page.items.length !== request.limit ||
+    page.nextBefore.organizationId !== request.organizationId ||
+    page.nextBefore.workspaceId !== request.workspaceId
+  ) {
+    return false
+  }
+
+  const last = page.items.at(-1)
+  return (
+    last !== undefined &&
+    page.nextBefore.updatedAt === last.updatedAt &&
+    page.nextBefore.dialogueId === last.dialogueId
+  )
+}
+
+function correlateConversationTurnsPage(
+  page: FlowConversationTurns,
+  request: FlowConversationTurnsRequest
+): boolean {
+  if (
+    page.workspaceId !== request.workspaceId ||
+    page.dialogueId !== request.dialogueId ||
+    page.items.length > request.limit ||
+    page.items.some((item) => item.dialogueId !== request.dialogueId)
+  ) {
+    return false
+  }
+  if (new Set(page.items.map((item) => item.turnId)).size !== page.items.length) return false
+
+  for (let index = 1; index < page.items.length; index += 1) {
+    const previous = page.items[index - 1]
+    const current = page.items[index]
+    if (
+      compareWireKeys(previous.createdAt, previous.turnId, current.createdAt, current.turnId) >= 0
+    ) {
+      return false
+    }
+  }
+
+  if (
+    request.after &&
+    page.items.some(
+      (item) =>
+        compareWireKeys(
+          item.createdAt,
+          item.turnId,
+          request.after!.createdAt,
+          request.after!.turnId
+        ) <= 0
+    )
+  ) {
+    return false
+  }
+
+  if (page.nextAfter === null) return true
+  if (
+    page.items.length !== request.limit ||
+    page.nextAfter.organizationId !== request.organizationId ||
+    page.nextAfter.workspaceId !== request.workspaceId ||
+    page.nextAfter.dialogueId !== request.dialogueId
+  ) {
+    return false
+  }
+
+  const last = page.items.at(-1)
+  return (
+    last !== undefined &&
+    page.nextAfter.createdAt === last.createdAt &&
+    page.nextAfter.turnId === last.turnId
+  )
+}
+
 async function requestFlowConversationEvidence<T>({
   request,
-  path,
-  payload,
+  operation,
   schema,
   correlate,
 }: {
   request: FlowWorkspaceSummaryRequest
-  path: string
-  payload: Record<string, unknown>
+  operation: FlowConversationOperation
   schema: SafeParseSchema<T>
   correlate: (result: T) => boolean
 }): Promise<T> {
@@ -430,12 +612,13 @@ async function requestFlowConversationEvidence<T>({
     })
     if (!assertion.success) throw new FlowStudioUnavailableError()
 
-    const body = JSON.stringify({ assertion: assertion.data, ...payload })
+    const wire = conversationOperationWire(operation)
+    const body = JSON.stringify({ assertion: assertion.data, ...wire.payload })
     if (Buffer.byteLength(body, 'utf8') > FLOW_CONVERSATION_REQUEST_MAX_BYTES) {
-      throw new FlowStudioUnavailableError()
+      throw new FlowStudioConversationRequestTooLargeError()
     }
 
-    const url = new URL(path, config.baseUrl).toString()
+    const url = new URL(wire.path, config.baseUrl).toString()
     let response: Response
     try {
       // egress-direct: Flow Studio is operator-owned Sim infrastructure, not tenant-routed egress.
@@ -445,7 +628,7 @@ async function requestFlowConversationEvidence<T>({
         signal: controller.signal,
         headers: {
           accept: 'application/json',
-          authorization: `Bearer ${config.adminToken}`,
+          authorization: \`Bearer \${config.adminToken}\`,
           'content-type': 'application/json',
         },
         body,
@@ -498,17 +681,16 @@ export async function requestFlowConversationList(
     throw new FlowStudioUnavailableError()
   }
 
+  const normalizedRequest: FlowConversationListRequest = {
+    ...request,
+    limit: limit.data,
+    before: before.data,
+  }
   return requestFlowConversationEvidence({
-    request,
-    path: FLOW_STUDIO_CONVERSATION_LIST_PATH,
-    payload: { limit: limit.data, before: before.data },
+    request: normalizedRequest,
+    operation: { kind: 'list', limit: limit.data, before: before.data },
     schema: flowConversationListResponseSchema,
-    correlate: (page) =>
-      page.workspaceId === request.workspaceId &&
-      page.items.length <= limit.data &&
-      (page.nextBefore === null ||
-        (page.nextBefore.organizationId === request.organizationId &&
-          page.nextBefore.workspaceId === request.workspaceId)),
+    correlate: (page) => correlateConversationListPage(page, normalizedRequest),
   })
 }
 
@@ -520,8 +702,7 @@ export async function requestFlowConversationDetail(
 
   return requestFlowConversationEvidence({
     request,
-    path: FLOW_STUDIO_CONVERSATION_DETAIL_PATH,
-    payload: { dialogueId: dialogueId.data },
+    operation: { kind: 'detail', dialogueId: dialogueId.data },
     schema: flowConversationDetailResponseSchema,
     correlate: (result) =>
       result.workspaceId === request.workspaceId && result.dialogue.dialogueId === dialogueId.data,
@@ -546,19 +727,21 @@ export async function requestFlowConversationTurns(
     throw new FlowStudioUnavailableError()
   }
 
+  const normalizedRequest: FlowConversationTurnsRequest = {
+    ...request,
+    dialogueId: dialogueId.data,
+    limit: limit.data,
+    after: after.data,
+  }
   return requestFlowConversationEvidence({
-    request,
-    path: FLOW_STUDIO_CONVERSATION_TURNS_PATH,
-    payload: { dialogueId: dialogueId.data, limit: limit.data, after: after.data },
+    request: normalizedRequest,
+    operation: {
+      kind: 'turns',
+      dialogueId: dialogueId.data,
+      limit: limit.data,
+      after: after.data,
+    },
     schema: flowConversationTurnsResponseSchema,
-    correlate: (page) =>
-      page.workspaceId === request.workspaceId &&
-      page.dialogueId === dialogueId.data &&
-      page.items.length <= limit.data &&
-      page.items.every((item) => item.dialogueId === dialogueId.data) &&
-      (page.nextAfter === null ||
-        (page.nextAfter.organizationId === request.organizationId &&
-          page.nextAfter.workspaceId === request.workspaceId &&
-          page.nextAfter.dialogueId === dialogueId.data)),
+    correlate: (page) => correlateConversationTurnsPage(page, normalizedRequest),
   })
 }

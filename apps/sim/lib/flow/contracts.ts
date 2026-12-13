@@ -99,17 +99,45 @@ export const flowTurnCursorSchema = z.strictObject({
   turnId: flowCanonicalUuidSchema,
 })
 
-const flowConversationOpaque160Schema = z.string().min(1).max(160)
-const flowRuntimeVersionSchema = z.string().min(1).max(80)
+const FLOW_POSTGRES_INT_MAX = 2_147_483_647
+const FLOW_POSTGRES_BIGINT_MAX = 9_223_372_036_854_775_807n
+
+function hasLoneSurrogate(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(index + 1)
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return true
+      index += 1
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return true
+    }
+  }
+  return false
+}
+
+function flowCodePointStringSchema(maxCodePoints: number) {
+  return z
+    .string()
+    .min(1)
+    .refine((value) => !hasLoneSurrogate(value) && Array.from(value).length <= maxCodePoints)
+}
+
+const flowConversationOpaque160Schema = flowCodePointStringSchema(160)
+const flowRuntimeVersionSchema = flowCodePointStringSchema(80)
+const flowDatabaseVersionSchema = z.number().int().min(1).max(FLOW_POSTGRES_INT_MAX)
 const flowTurnBoundarySchema = z.enum(['wait_user', 'idle', 'external_wait'])
-const flowRevisionSchema = z.string().regex(flowRevisionPattern)
+const flowRevisionSchema = z
+  .string()
+  .regex(flowRevisionPattern)
+  .refine((value) => BigInt(value) <= FLOW_POSTGRES_BIGINT_MAX)
 
 export const flowDialogueEvidenceSchema = z
   .strictObject({
     dialogueId: flowCanonicalUuidSchema,
     publicationId: flowCanonicalUuidSchema,
     workflowId: flowConversationOpaque160Schema,
-    publicationVersion: flowSafeIntegerSchema.min(1),
+    publicationVersion: flowDatabaseVersionSchema,
     publicationStatus: z.enum(['active', 'retired']),
     applicationId: flowConversationOpaque160Schema,
     packageVersion: flowConversationOpaque160Schema,
@@ -118,7 +146,7 @@ export const flowDialogueEvidenceSchema = z
     modelRouteVersionId: flowCanonicalUuidSchema,
     modelCapabilityVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     runtimeVersion: flowRuntimeVersionSchema,
-    schemaVersion: flowSafeIntegerSchema.min(1),
+    schemaVersion: flowDatabaseVersionSchema,
     boundary: flowTurnBoundarySchema,
     stateRevision: flowRevisionSchema,
     createdAt: flowUtcMicrosecondSchema,
@@ -159,7 +187,7 @@ export const flowConversationListResponseSchema = z
   .strictObject({
     workspaceId: flowOpaqueIdSchema,
     status: z.enum(['ready', 'unconfigured']),
-    items: z.array(flowDialogueEvidenceSchema),
+    items: z.array(flowDialogueEvidenceSchema).max(100),
     nextBefore: flowDialogueCursorSchema.nullable(),
   })
   .superRefine((page, ctx) => {
@@ -179,7 +207,7 @@ export const flowConversationDetailResponseSchema = z.strictObject({
 export const flowConversationTurnsResponseSchema = z.strictObject({
   workspaceId: flowOpaqueIdSchema,
   dialogueId: flowCanonicalUuidSchema,
-  items: z.array(flowTurnEvidenceSchema),
+  items: z.array(flowTurnEvidenceSchema).max(100),
   nextAfter: flowTurnCursorSchema.nullable(),
 })
 

@@ -23,6 +23,20 @@ export class FlowStudioReconciliationConflictError extends OrchestrationError {
   }
 }
 
+export class FlowStudioConversationInvalidRequestError extends OrchestrationError {
+  constructor() {
+    super('validation', 'Invalid conversation inspector request')
+    this.name = 'FlowStudioConversationInvalidRequestError'
+  }
+}
+
+export class FlowStudioConversationRequestTooLargeError extends OrchestrationError {
+  constructor() {
+    super('payload_too_large', 'Conversation inspector request is too large')
+    this.name = 'FlowStudioConversationRequestTooLargeError'
+  }
+}
+
 export class FlowStudioConversationNotFoundError extends OrchestrationError {
   constructor() {
     super('not_found', 'Flow conversation not found')
