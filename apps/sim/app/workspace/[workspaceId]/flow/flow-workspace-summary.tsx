@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { useFlowWorkspaceSummary, useInitializeFlowWorkspace } from '@/hooks/queries/flow'
