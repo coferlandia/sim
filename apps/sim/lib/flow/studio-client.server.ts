@@ -628,7 +628,7 @@ async function requestFlowConversationEvidence<T>({
         signal: controller.signal,
         headers: {
           accept: 'application/json',
-          authorization: \`Bearer \${config.adminToken}\`,
+          authorization: `Bearer ${config.adminToken}`,
           'content-type': 'application/json',
         },
         body,
