@@ -22,6 +22,7 @@ vi.mock('@/hooks/queries/flow-conversations', () => ({
 }))
 
 import { ConversationInspector } from '@/app/workspace/[workspaceId]/flow/conversations/conversation-inspector'
+import { ApiClientError } from '@/lib/api/client/errors'
 
 const WORKSPACE = 'workspace-a'
 const USER = 'user-a'
@@ -225,7 +226,7 @@ describe('ConversationInspector', () => {
       isPending: false,
       isFetching: false,
       isError: true,
-      error: Object.assign(new Error('secret-token-do-not-render'), { status: 403 }),
+      error: new ApiClientError({ status: 403, message: 'secret-token-do-not-render', body: {} }),
       refetch: vi.fn(),
     })
     const denied = renderInspector()
