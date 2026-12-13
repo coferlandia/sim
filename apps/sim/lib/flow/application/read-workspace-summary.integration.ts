@@ -327,9 +327,7 @@ describe.each([
         return new Response(
           JSON.stringify({
             workspaceId: requestBody.assertion.workspaceId,
-            payloadSha256: createHash('sha256')
-              .update(Buffer.from(payload, 'utf8'))
-              .digest('hex'),
+            payloadSha256: createHash('sha256').update(Buffer.from(payload, 'utf8')).digest('hex'),
             applicationId: 'demo',
             packageVersion: '1.0.0',
             applicationContractHash: 'a'.repeat(64),
@@ -495,11 +493,7 @@ describe.each([
     })
   }
 
-  async function expectDeniedWithoutFlow(
-    principal: Principal,
-    workspaceId: string,
-    code?: string
-  ) {
+  async function expectDeniedWithoutFlow(principal: Principal, workspaceId: string, code?: string) {
     fetchMock.mockClear()
     const pending = executeOperation(principal, workspaceId)
     if (code) await expect(pending).rejects.toMatchObject({ code })
@@ -510,76 +504,73 @@ describe.each([
   it.each([
     ['owner', () => session(ownerId)],
     ['admin', () => session(adminId)],
-  ])(
-    'accepts the current organization %s and only execute contacts Flow',
-    async (_role, make) => {
-      const principal = make()
-      await expect(authorizeOperation(principal, operatorWorkspaceId)).resolves.toBeUndefined()
-      expect(fetchMock).not.toHaveBeenCalled()
+  ])('accepts the current organization %s and only execute contacts Flow', async (_role, make) => {
+    const principal = make()
+    await expect(authorizeOperation(principal, operatorWorkspaceId)).resolves.toBeUndefined()
+    expect(fetchMock).not.toHaveBeenCalled()
 
-      const result = await executeOperation(principal, operatorWorkspaceId)
-      if (operation === 'preview') {
-        expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, applicationId: 'demo' })
-      } else if (operation === 'conversationList') {
-        expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
-      } else if (operation === 'conversationDetail') {
-        expect(result).toMatchObject({
-          workspaceId: operatorWorkspaceId,
-          dialogue: { dialogueId },
-        })
-      } else if (operation === 'conversationTurns') {
-        expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, dialogueId })
-      } else {
-        expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
-      }
-      expect(fetchMock).toHaveBeenCalledTimes(1)
+    const result = await executeOperation(principal, operatorWorkspaceId)
+    if (operation === 'preview') {
+      expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, applicationId: 'demo' })
+    } else if (operation === 'conversationList') {
+      expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+    } else if (operation === 'conversationDetail') {
+      expect(result).toMatchObject({
+        workspaceId: operatorWorkspaceId,
+        dialogue: { dialogueId },
+      })
+    } else if (operation === 'conversationTurns') {
+      expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, dialogueId })
+    } else {
+      expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1)
 
-      const [url, init] = fetchMock.mock.calls[0]
-      const expectedPath =
-        operation === 'preview'
-          ? 'bla-package-preview'
-          : operation === 'conversationList'
-            ? 'conversation-list'
-            : operation === 'conversationDetail'
-              ? 'conversation-detail'
-              : operation === 'conversationTurns'
-                ? 'conversation-turns'
-                : `workspace-${operation}`
-      expect(url).toBe(`https://flow.integration.test/internal/studio/${expectedPath}`)
-      expect(init.method).toBe('POST')
-      const requestBody = JSON.parse(String(init.body))
-      if (
-        operation === 'preview' ||
-        operation === 'conversationList' ||
-        operation === 'conversationDetail' ||
-        operation === 'conversationTurns'
-      ) {
-        expect(requestBody).toMatchObject({
-          assertion: {
-            organizationId: operatorOrganizationId,
-            workspaceId: operatorWorkspaceId,
-            actorUserId: principal.userId,
-          },
-        })
-        if (operation === 'preview') expect(requestBody.payload).toBe(previewPayload)
-        if (operation === 'conversationList') {
-          expect(requestBody).toMatchObject({ limit: 1, before: null })
-        }
-        if (operation === 'conversationDetail') {
-          expect(requestBody).toMatchObject({ dialogueId })
-        }
-        if (operation === 'conversationTurns') {
-          expect(requestBody).toMatchObject({ dialogueId, limit: 1, after: null })
-        }
-      } else {
-        expect(requestBody).toMatchObject({
+    const [url, init] = fetchMock.mock.calls[0]
+    const expectedPath =
+      operation === 'preview'
+        ? 'bla-package-preview'
+        : operation === 'conversationList'
+          ? 'conversation-list'
+          : operation === 'conversationDetail'
+            ? 'conversation-detail'
+            : operation === 'conversationTurns'
+              ? 'conversation-turns'
+              : `workspace-${operation}`
+    expect(url).toBe(`https://flow.integration.test/internal/studio/${expectedPath}`)
+    expect(init.method).toBe('POST')
+    const requestBody = JSON.parse(String(init.body))
+    if (
+      operation === 'preview' ||
+      operation === 'conversationList' ||
+      operation === 'conversationDetail' ||
+      operation === 'conversationTurns'
+    ) {
+      expect(requestBody).toMatchObject({
+        assertion: {
           organizationId: operatorOrganizationId,
           workspaceId: operatorWorkspaceId,
           actorUserId: principal.userId,
-        })
+        },
+      })
+      if (operation === 'preview') expect(requestBody.payload).toBe(previewPayload)
+      if (operation === 'conversationList') {
+        expect(requestBody).toMatchObject({ limit: 1, before: null })
       }
+      if (operation === 'conversationDetail') {
+        expect(requestBody).toMatchObject({ dialogueId })
+      }
+      if (operation === 'conversationTurns') {
+        expect(requestBody).toMatchObject({ dialogueId, limit: 1, after: null })
+      }
+    } else {
+      expect(requestBody).toMatchObject({
+        organizationId: operatorOrganizationId,
+        workspaceId: operatorWorkspaceId,
+        actorUserId: principal.userId,
+      })
     }
-  )
+  })
 
   if (operation === 'summary') {
     it('accepts OAuth with api:read and current admin membership', async () => {
@@ -594,12 +585,9 @@ describe.each([
       { scopes: ['api:read'] },
       { scopes: ['api:write'] },
       { scopes: ['api:read', 'api:write'] },
-    ])(
-      'rejects OAuth with scope %j even for an organization administrator',
-      async ({ scopes }) => {
-        await expectDeniedWithoutFlow(oauth(adminId, scopes), operatorWorkspaceId, 'forbidden')
-      }
-    )
+    ])('rejects OAuth with scope %j even for an organization administrator', async ({ scopes }) => {
+      await expectDeniedWithoutFlow(oauth(adminId, scopes), operatorWorkspaceId, 'forbidden')
+    })
   }
 
   it.each([
