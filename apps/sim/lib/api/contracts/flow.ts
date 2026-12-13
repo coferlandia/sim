@@ -4,7 +4,14 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   flowBlaPackagePreviewInputSchema,
   flowBlaPackagePreviewResponseSchema,
+  flowCanonicalUuidSchema,
+  flowConversationDetailResponseSchema,
+  flowConversationListResponseSchema,
+  flowConversationPageLimitSchema,
+  flowConversationTurnsResponseSchema,
+  flowDialogueCursorSchema,
   flowOpaqueIdSchema,
+  flowTurnCursorSchema,
   flowWorkspaceSummarySchema,
   readyWorkspaceSummarySchema,
 } from '@/lib/flow/contracts'
@@ -41,5 +48,60 @@ export const previewFlowBlaPackageContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: flowBlaPackagePreviewResponseSchema,
+  },
+})
+
+export const readFlowConversationListContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/flow/workspaces/[workspaceId]/conversation-list',
+  params: z.strictObject({ workspaceId: flowOpaqueIdSchema }),
+  query: noInputSchema,
+  body: z.strictObject({
+    limit: flowConversationPageLimitSchema.default(50),
+    before: flowDialogueCursorSchema.nullable().default(null),
+  }),
+  response: {
+    mode: 'json',
+    schema: flowConversationListResponseSchema,
+  },
+})
+
+export const readFlowConversationDetailContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/flow/workspaces/[workspaceId]/conversation-detail',
+  params: z.strictObject({ workspaceId: flowOpaqueIdSchema }),
+  query: noInputSchema,
+  body: z.strictObject({
+    dialogueId: flowCanonicalUuidSchema,
+  }),
+  response: {
+    mode: 'json',
+    schema: flowConversationDetailResponseSchema,
+  },
+})
+
+export const readFlowConversationTurnsContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/flow/workspaces/[workspaceId]/conversation-turns',
+  params: z.strictObject({ workspaceId: flowOpaqueIdSchema }),
+  query: noInputSchema,
+  body: z
+    .strictObject({
+      dialogueId: flowCanonicalUuidSchema,
+      limit: flowConversationPageLimitSchema.default(50),
+      after: flowTurnCursorSchema.nullable().default(null),
+    })
+    .superRefine((body, ctx) => {
+      if (body.after && body.after.dialogueId !== body.dialogueId) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['after', 'dialogueId'],
+          message: 'Turn cursor dialogue mismatch',
+        })
+      }
+    }),
+  response: {
+    mode: 'json',
+    schema: flowConversationTurnsResponseSchema,
   },
 })
