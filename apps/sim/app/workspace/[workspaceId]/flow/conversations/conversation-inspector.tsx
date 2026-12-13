@@ -512,5 +512,7 @@ export function ConversationInspector({ workspaceId }: ConversationInspectorProp
   const userId = session?.user?.id
   if (!userId) return null
 
-  return <ScopedInspector key={`${workspaceId}:${userId}`} workspaceId={workspaceId} userId={userId} />
+  return (
+    <ScopedInspector key={`${workspaceId}:${userId}`} workspaceId={workspaceId} userId={userId} />
+  )
 }

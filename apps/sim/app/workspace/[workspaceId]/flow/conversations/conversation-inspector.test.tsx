@@ -121,8 +121,8 @@ function click(container: HTMLElement, label: string) {
 }
 
 async function clickAndFlush(container: HTMLElement, label: string) {
-  const button = Array.from(container.querySelectorAll('button')).find(
-    (element) => element.textContent?.includes(label)
+  const button = Array.from(container.querySelectorAll('button')).find((element) =>
+    element.textContent?.includes(label)
   )
   expect(button).toBeDefined()
   await act(async () => {
