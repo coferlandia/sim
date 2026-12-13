@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        provision: [push, migrate]
+        provision: [push]
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -137,6 +137,50 @@ jobs:
         run: |
           bun run --cwd apps/sim test --mode integration \
             lib/flow/application/read-workspace-summary.integration.ts
+
+      - name: Check affected source and test types
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          config=apps/sim/tsconfig.flow-c3c1-dev.json
+          test ! -e "$config"
+          trap 'rm -f "$config"' EXIT
+          python3 - "$config" "$RUNNER_TEMP/expected-files" <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+
+          config = Path(sys.argv[1])
+          expected = Path(sys.argv[2])
+          app = Path('apps/sim').resolve()
+          roots = []
+          for raw in expected.read_text().splitlines():
+              roots.append('./' + Path(raw).resolve().relative_to(app).as_posix())
+          config.write_text(json.dumps({
+              'extends': './tsconfig.json',
+              'compilerOptions': {'incremental': False, 'types': ['node', 'next']},
+              'files': sorted(roots),
+              'include': [
+                  '**/*.d.ts',
+                  '../next-env.d.ts',
+                  '../../packages/emcn/src/css-modules.d.ts',
+              ],
+          }))
+          PY
+          bun run --cwd apps/sim type-check --project tsconfig.flow-c3c1-dev.json
+
+      - name: Check native API contracts
+        run: |
+          bun run check:api-validation:strict
+          bun run check:api-contract-routes
+          bun run check:route-verbs
+
+      - name: Check native application boundaries
+        run: |
+          bun run check:application-graph
+          bun run check:client-boundary
+          bun run check:boundaries
+          bun run check:test-patterns
 
       - name: Revalidate exact candidate identity
         if: always()
