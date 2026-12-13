@@ -84,7 +84,9 @@ describe('POST /api/flow/workspaces/[workspaceId]/conversation-list', () => {
   ])('rejects %s (%s) with the fixed validation envelope', async (body, _label) => {
     const response = await request(body)
     expect(response.status).toBe(400)
-    await expect(response.json()).resolves.toEqual({ error: 'Invalid conversation inspector request' })
+    await expect(response.json()).resolves.toEqual({
+      error: 'Invalid conversation inspector request',
+    })
     expect(execute).not.toHaveBeenCalled()
   })
 
