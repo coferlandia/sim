@@ -10,6 +10,10 @@ vi.mock('@/lib/flow/config.server', () => ({
 }))
 
 import {
+  flowConversationListResponseSchema,
+  flowConversationTurnsResponseSchema,
+} from '@/lib/flow/contracts'
+import {
   requestFlowBlaPackagePreview,
   requestFlowConversationDetail,
   requestFlowConversationList,
@@ -788,4 +792,396 @@ describe('Flow Studio conversation evidence client', () => {
       requestFlowConversationTurns({ ...assertion, dialogueId, limit: 1, after: null })
     ).rejects.toMatchObject({ name: 'FlowStudioUnavailableError', code: 'unavailable' })
   })
+
+  function uuidFor(index: number): string {
+    return \`00000000-0000-0000-0000-\${index.toString(16).padStart(12, '0')}\`
+  }
+
+  it('accepts bounded Unicode code points but rejects lone surrogates and out-of-range database values', async () => {
+    const astral = { ...dialogue, workflowId: '😀'.repeat(160) }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ workspaceId, status: 'ready', items: [astral], nextBefore: null })
+        )
+      )
+    )
+    await expect(
+      requestFlowConversationList({ ...assertion, limit: 1, before: null })
+    ).resolves.toMatchObject({ items: [{ workflowId: '😀'.repeat(160) }] })
+
+    for (const invalidDialogue of [
+      { ...dialogue, workflowId: '\ud800' },
+      { ...dialogue, publicationVersion: 2_147_483_648 },
+      { ...dialogue, schemaVersion: 2_147_483_648 },
+      { ...dialogue, stateRevision: '9223372036854775808' },
+    ]) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              workspaceId,
+              status: 'ready',
+              items: [invalidDialogue],
+              nextBefore: null,
+            })
+          )
+        )
+      )
+      await expect(
+        requestFlowConversationList({ ...assertion, limit: 1, before: null })
+      ).rejects.toMatchObject({ code: 'unavailable' })
+    }
+  })
+
+  it('caps list and turn response schemas at 100 structural rows', () => {
+    const dialogues = Array.from({ length: 101 }, (_, index) => ({
+      ...dialogue,
+      dialogueId: uuidFor(index + 1),
+    }))
+    const turns = Array.from({ length: 101 }, (_, index) => ({
+      ...turn,
+      turnId: uuidFor(index + 1),
+    }))
+
+    expect(
+      flowConversationListResponseSchema.safeParse({
+        workspaceId,
+        status: 'ready',
+        items: dialogues,
+        nextBefore: null,
+      }).success
+    ).toBe(false)
+    expect(
+      flowConversationTurnsResponseSchema.safeParse({
+        workspaceId,
+        dialogueId,
+        items: turns,
+        nextAfter: null,
+      }).success
+    ).toBe(false)
+  })
+
+  it.each([
+    [
+      'a non-full list page with a next cursor',
+      {
+        request: { ...assertion, limit: 2, before: null },
+        response: { workspaceId, status: 'ready', items: [dialogue], nextBefore: before },
+      },
+    ],
+    [
+      'duplicate dialogue ids',
+      {
+        request: { ...assertion, limit: 2, before: null },
+        response: {
+          workspaceId,
+          status: 'ready',
+          items: [dialogue, dialogue],
+          nextBefore: null,
+        },
+      },
+    ],
+    [
+      'non-descending dialogue keys',
+      {
+        request: { ...assertion, limit: 2, before: null },
+        response: {
+          workspaceId,
+          status: 'ready',
+          items: [
+            { ...dialogue, dialogueId: uuidFor(1), updatedAt: '2026-12-12T12:34:56.123456Z' },
+            { ...dialogue, dialogueId: uuidFor(2), updatedAt: '2026-12-12T12:34:56.123457Z' },
+          ],
+          nextBefore: null,
+        },
+      },
+    ],
+    [
+      'a row not strictly before the input cursor',
+      {
+        request: { ...assertion, limit: 1, before },
+        response: { workspaceId, status: 'ready', items: [dialogue], nextBefore: null },
+      },
+    ],
+    [
+      'a next cursor that is not the last visible dialogue key',
+      {
+        request: { ...assertion, limit: 2, before: null },
+        response: {
+          workspaceId,
+          status: 'ready',
+          items: [
+            { ...dialogue, dialogueId: uuidFor(2), updatedAt: '2026-12-12T12:34:56.123458Z' },
+            { ...dialogue, dialogueId: uuidFor(1), updatedAt: '2026-12-12T12:34:56.123456Z' },
+          ],
+          nextBefore: {
+            organizationId,
+            workspaceId,
+            updatedAt: '2026-12-12T12:34:56.123458Z',
+            dialogueId: uuidFor(2),
+          },
+        },
+      },
+    ],
+  ])('fails closed on %s', async (_label, fixture) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify(fixture.response)))
+    )
+    await expect(requestFlowConversationList(fixture.request)).rejects.toMatchObject({
+      code: 'unavailable',
+    })
+  })
+
+  it.each([
+    [
+      'a non-full turn page with a next cursor',
+      {
+        request: { ...assertion, dialogueId, limit: 2, after: null },
+        response: { workspaceId, dialogueId, items: [turn], nextAfter: after },
+      },
+    ],
+    [
+      'duplicate turn ids',
+      {
+        request: { ...assertion, dialogueId, limit: 2, after: null },
+        response: { workspaceId, dialogueId, items: [turn, turn], nextAfter: null },
+      },
+    ],
+    [
+      'non-ascending turn keys',
+      {
+        request: { ...assertion, dialogueId, limit: 2, after: null },
+        response: {
+          workspaceId,
+          dialogueId,
+          items: [
+            { ...turn, turnId: uuidFor(2), createdAt: '2026-12-12T12:34:56.123458Z' },
+            { ...turn, turnId: uuidFor(1), createdAt: '2026-12-12T12:34:56.123456Z' },
+          ],
+          nextAfter: null,
+        },
+      },
+    ],
+    [
+      'a row not strictly after the input cursor',
+      {
+        request: { ...assertion, dialogueId, limit: 1, after },
+        response: { workspaceId, dialogueId, items: [turn], nextAfter: null },
+      },
+    ],
+    [
+      'a next cursor that is not the last visible turn key',
+      {
+        request: { ...assertion, dialogueId, limit: 2, after: null },
+        response: {
+          workspaceId,
+          dialogueId,
+          items: [
+            { ...turn, turnId: uuidFor(1), createdAt: '2026-12-12T12:34:56.123456Z' },
+            { ...turn, turnId: uuidFor(2), createdAt: '2026-12-12T12:34:56.123458Z' },
+          ],
+          nextAfter: {
+            organizationId,
+            workspaceId,
+            dialogueId,
+            createdAt: '2026-12-12T12:34:56.123456Z',
+            turnId: uuidFor(1),
+          },
+        },
+      },
+    ],
+  ])('fails closed on %s', async (_label, fixture) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify(fixture.response)))
+    )
+    await expect(requestFlowConversationTurns(fixture.request)).rejects.toMatchObject({
+      code: 'unavailable',
+    })
+  })
+
+  it('rejects configured organization and cursor scope mismatches before fetch', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      requestFlowConversationList({
+        organizationId: 'foreign-org',
+        workspaceId,
+        actorUserId,
+        limit: 1,
+        before: null,
+      })
+    ).rejects.toMatchObject({ code: 'unavailable' })
+
+    await expect(
+      requestFlowConversationList({
+        ...assertion,
+        limit: 1,
+        before: { ...before, workspaceId: 'other-workspace' },
+      })
+    ).rejects.toMatchObject({ code: 'unavailable' })
+
+    await expect(
+      requestFlowConversationTurns({
+        ...assertion,
+        dialogueId,
+        limit: 1,
+        after: { ...after, dialogueId: publicationId },
+      })
+    ).rejects.toMatchObject({ code: 'unavailable' })
+
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [400, 'conversation_inspector_request_invalid', 'validation', 'Invalid conversation inspector request'],
+    [413, 'conversation_inspector_request_too_large', 'payload_too_large', 'Conversation inspector request is too large'],
+    [404, 'workspace_not_found', 'not_found', 'Flow workspace not found'],
+    [404, 'conversation_not_found', 'not_found', 'Flow conversation not found'],
+    [409, 'reconciliation_required', 'conflict', 'Flow workspace requires reconciliation'],
+    [503, 'conversation_inspector_unavailable', 'unavailable', 'Flow Studio is unavailable'],
+    [401, 'unauthorized', 'unavailable', 'Flow Studio is unavailable'],
+    [500, 'conversation_inspector_unavailable', 'internal', 'Flow Studio request failed'],
+  ])('maps only the exact conversation downstream %i/%s pair', async (status, detail, code, message) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail }), { status }))
+    )
+
+    await expect(
+      requestFlowConversationList({ ...assertion, limit: 1, before: null })
+    ).rejects.toMatchObject({ code, message })
+  })
+
+  it.each([
+    [400, 'unknown_detail'],
+    [413, 'conversation_inspector_request_invalid'],
+    [404, 'conversation_inspector_request_invalid'],
+    [409, 'conversation_inspector_unavailable'],
+    [500, 'unknown_detail'],
+  ])('sanitizes unknown conversation downstream %i/%s pairs', async (status, detail) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail }), { status }))
+    )
+    await expect(
+      requestFlowConversationList({ ...assertion, limit: 1, before: null })
+    ).rejects.toMatchObject({ code: 'unavailable', message: 'Flow Studio is unavailable' })
+  })
+
+  it('bounds streamed conversation responses at 512 KiB with lying or absent content length', async () => {
+    const oversized = new TextEncoder().encode('x'.repeat(512 * 1024 + 1))
+    const response = (headers?: HeadersInit) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(oversized)
+            controller.close()
+          },
+        }),
+        { status: 200, headers }
+      )
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response({ 'content-length': '1' })))
+    await expect(
+      requestFlowConversationList({ ...assertion, limit: 1, before: null })
+    ).rejects.toMatchObject({ code: 'unavailable' })
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response()))
+    await expect(
+      requestFlowConversationList({ ...assertion, limit: 1, before: null })
+    ).rejects.toMatchObject({ code: 'unavailable' })
+  })
+
+  it('rejects malformed UTF-8 and malformed conversation JSON without parser leakage', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(new Response(Uint8Array.from([0xc3, 0x28]), { status: 200 }))
+    )
+    await expect(
+      requestFlowConversationList({ ...assertion, limit: 1, before: null })
+    ).rejects.toMatchObject({ code: 'unavailable', message: 'Flow Studio is unavailable' })
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('{not-json', { status: 200 })))
+    await expect(
+      requestFlowConversationList({ ...assertion, limit: 1, before: null })
+    ).rejects.toMatchObject({ code: 'unavailable', message: 'Flow Studio is unavailable' })
+  })
+
+  it('applies the five second timeout while reading the conversation response body', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{"workspaceId":"partial'))
+            },
+          })
+        )
+      )
+    )
+
+    const pending = expect(
+      requestFlowConversationList({ ...assertion, limit: 1, before: null })
+    ).rejects.toMatchObject({ code: 'unavailable', message: 'Flow Studio is unavailable' })
+    await vi.advanceTimersByTimeAsync(60_000)
+    await pending
+  })
+
+  it('keeps the server credential out of the body, bounds the outgoing envelope and never retries', async () => {
+    const maxOrganizationId = 'o'.repeat(160)
+    const maxWorkspaceId = 'w'.repeat(160)
+    const maxActorUserId = 'a'.repeat(160)
+    getFlowStudioEnabledConfigMock.mockReturnValue({
+      enabled: true,
+      organizationId: maxOrganizationId,
+      adminToken: 'server-admin-token',
+      baseUrl: 'https://flow.internal/',
+    })
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          workspaceId: maxWorkspaceId,
+          status: 'unconfigured',
+          items: [],
+          nextBefore: null,
+        })
+      )
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await requestFlowConversationList({
+      organizationId: maxOrganizationId,
+      workspaceId: maxWorkspaceId,
+      actorUserId: maxActorUserId,
+      limit: 100,
+      before: null,
+    })
+    const [, init] = fetchMock.mock.calls[0]
+    expect(Buffer.byteLength(String(init.body), 'utf8')).toBeLessThanOrEqual(8192)
+    expect(String(init.body)).not.toContain('server-admin-token')
+    expect(init).toMatchObject({ method: 'POST', redirect: 'error' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    const failingFetch = vi.fn().mockRejectedValue(new Error('server-admin-token sensitive detail'))
+    vi.stubGlobal('fetch', failingFetch)
+    await expect(
+      requestFlowConversationList({
+        organizationId: maxOrganizationId,
+        workspaceId: maxWorkspaceId,
+        actorUserId: maxActorUserId,
+        limit: 100,
+        before: null,
+      })
+    ).rejects.toMatchObject({ code: 'unavailable', message: 'Flow Studio is unavailable' })
+    expect(failingFetch).toHaveBeenCalledTimes(1)
+  })
+
 })
