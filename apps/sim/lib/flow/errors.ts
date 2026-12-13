@@ -23,6 +23,13 @@ export class FlowStudioReconciliationConflictError extends OrchestrationError {
   }
 }
 
+export class FlowStudioConversationNotFoundError extends OrchestrationError {
+  constructor() {
+    super('not_found', 'Flow conversation not found')
+    this.name = 'FlowStudioConversationNotFoundError'
+  }
+}
+
 export class FlowStudioInternalError extends OrchestrationError {
   constructor() {
     super('internal', 'Flow Studio request failed')

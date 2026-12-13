@@ -21,6 +21,33 @@ export const flowWorkspaceOperations = {
     principalKinds: ['session'],
     capability: 'none',
   }),
+  // permission-group-exempt: operator-owned conversation evidence has no module capability.
+  conversationList: defineWorkspaceOperation({
+    id: 'flow.workspace.conversation.list',
+    minimumRole: 'admin',
+    workspaceApiKey: 'deny',
+    // principal-kind-parity-exempt: conversation evidence is a native operator session action only.
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
+  // permission-group-exempt: operator-owned conversation evidence has no module capability.
+  conversationDetail: defineWorkspaceOperation({
+    id: 'flow.workspace.conversation.detail',
+    minimumRole: 'admin',
+    workspaceApiKey: 'deny',
+    // principal-kind-parity-exempt: conversation evidence is a native operator session action only.
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
+  // permission-group-exempt: operator-owned conversation evidence has no module capability.
+  conversationTurns: defineWorkspaceOperation({
+    id: 'flow.workspace.conversation.turns',
+    minimumRole: 'admin',
+    workspaceApiKey: 'deny',
+    // principal-kind-parity-exempt: conversation evidence is a native operator session action only.
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
   // permission-group-exempt: explicit operator administration has no module capability.
   blaPreview: defineWorkspaceOperation({
     id: 'flow.workspace.bla.preview',
