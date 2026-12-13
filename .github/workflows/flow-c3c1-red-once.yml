@@ -1,4 +1,4 @@
-name: Flow C3c.1 Development GREEN — one-shot
+name: Flow C3c.1 Turn Revision RED — one-shot
 on:
   push:
     branches: [ci/309-c3c1-red-once]
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        provision: [push, migrate]
+        provision: [push]
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -41,9 +41,9 @@ jobs:
     env:
       CONTROL_HEAD: ${{ github.sha }}
       BASE_SHA: ac213aae676cfffd1bd641432a8d49dd79a03792
-      TARGET_SHA: aee8895ddfbed3b2ce8f449f3f359ac0de887eba
-      EFFECTIVE_SHA: 5d2f10060308bb035267296301f8182b2a169371
-      EFFECTIVE_TREE: db6ee521974aada65bbf9443635d1f30760dbcff
+      TARGET_SHA: fc046f594e95abaf7f3634694e79cbf432537153
+      EFFECTIVE_SHA: 5d741e312f317b6129f32857936e031c410a474e
+      EFFECTIVE_TREE: a7ff11f777d2dc6dec07999550e3b9f08f12c125
       TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
       MIGRATION_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
@@ -125,16 +125,18 @@ jobs:
           bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const extension of ["vector", "btree_gin", "pg_trgm"]) await sql`CREATE EXTENSION IF NOT EXISTS ${sql(extension)}`; await sql.end()'
           bun run db:${{ matrix.provision }}
 
-      - name: Run focused native and regression GREEN
+      - name: Observe invalid turn revision RED
+        shell: bash
         run: |
-          bun run --cwd apps/sim test \
-            'app/api/flow/workspaces/[workspaceId]/conversation-list/route.test.ts' \
-            'app/api/flow/workspaces/[workspaceId]/conversation-detail/route.test.ts' \
-            'app/api/flow/workspaces/[workspaceId]/conversation-turns/route.test.ts' \
-            'app/api/flow/workspaces/[workspaceId]/summary/route.test.ts' \
-            'app/api/flow/workspaces/[workspaceId]/initialize/route.test.ts' \
-            'app/api/flow/workspaces/[workspaceId]/bla-package-preview/route.test.ts' \
-            lib/flow/studio-client.server.test.ts
+          set -Eeuo pipefail
+          log="$RUNNER_TEMP/c3c1-turn-revision-red.log"
+          set +e
+          bun run --cwd apps/sim test lib/flow/studio-client.server.test.ts >"$log" 2>&1
+          status=$?
+          set -e
+          cat "$log"
+          test "$status" -ne 0
+          grep -F 'rejects non-decimal turn revisions without leaking BigInt parsing errors' "$log"
 
       - name: Run PostgreSQL authorization and freshness GREEN
         run: |
@@ -204,9 +206,9 @@ jobs:
           git diff --exit-code
           git diff --cached --exit-code
 
-      - name: Record C3c.1 Development GREEN verified
+      - name: Record C3c.1 turn revision RED verified
         shell: bash
         run: |
-          printf 'C3c.1 Development GREEN verified: target %s; base %s; effective %s; tree %s; provision %s\n' \
+          printf 'C3c.1 turn revision RED verified: target %s; base %s; effective %s; tree %s; provision %s\n' \
             "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" "$EFFECTIVE_TREE" '${{ matrix.provision }}' \
             | tee -a "$GITHUB_STEP_SUMMARY"
