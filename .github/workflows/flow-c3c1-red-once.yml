@@ -41,9 +41,9 @@ jobs:
     env:
       CONTROL_HEAD: ${{ github.sha }}
       BASE_SHA: ac213aae676cfffd1bd641432a8d49dd79a03792
-      TARGET_SHA: c53f2f8114b978a0ba81f432ae3f47c68efd2845
-      EFFECTIVE_SHA: fee337dad03c823783e00795df55a64f1302d084
-      EFFECTIVE_TREE: be9280a9b883b629fd7c52f83a0eed5f2d3d9edd
+      TARGET_SHA: e2c2463b8b09b3af1dc00963a7b1c39ec3d58af2
+      EFFECTIVE_SHA: 4770e610c65c85b71f79478d566594f2f03c429e
+      EFFECTIVE_TREE: d5ce97a8d079e7471e4daedecacfd4eda6af3ed1
       TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
       MIGRATION_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
