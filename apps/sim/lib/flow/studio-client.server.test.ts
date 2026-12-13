@@ -1114,6 +1114,26 @@ describe('Flow Studio conversation evidence client', () => {
     ).rejects.toMatchObject({ code: 'unavailable' })
   })
 
+  it('rejects non-decimal turn revisions without leaking BigInt parsing errors', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            workspaceId,
+            dialogueId,
+            items: [{ ...turn, stateRevisionBefore: 'not-a-revision' }],
+            nextAfter: null,
+          })
+        )
+      )
+    )
+
+    await expect(
+      requestFlowConversationTurns({ ...assertion, dialogueId, limit: 1, after: null })
+    ).rejects.toMatchObject({ code: 'unavailable', message: 'Flow Studio is unavailable' })
+  })
+
   it('rejects malformed UTF-8 and malformed conversation JSON without parser leakage', async () => {
     vi.stubGlobal(
       'fetch',
