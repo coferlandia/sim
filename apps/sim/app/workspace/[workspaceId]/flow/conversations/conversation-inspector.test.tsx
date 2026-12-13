@@ -3,6 +3,7 @@
  */
 
 import { act } from 'react'
+import { flushMacrotask } from '@sim/testing'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
 import { createRoot, type Root } from 'react-dom/client'
 import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
@@ -116,6 +117,18 @@ function click(container: HTMLElement, label: string) {
   act(() => button?.click())
 }
 
+async function clickAndFlush(container: HTMLElement, label: string) {
+  const button = Array.from(container.querySelectorAll('button')).find(
+    (element) => element.textContent?.includes(label)
+  )
+  expect(button).toBeDefined()
+  await act(async () => {
+    button?.click()
+    await flushMacrotask()
+    await flushMacrotask()
+  })
+}
+
 afterEach(() => {
   queryMocks.list.mockReset()
   queryMocks.detail.mockReset()
@@ -125,7 +138,7 @@ afterEach(() => {
 })
 
 describe('ConversationInspector', () => {
-  it('uses a canonical dialogue URL destination and rejects malformed deep links before detail reads', () => {
+  it('uses a canonical dialogue URL destination and rejects malformed deep links before detail reads', async () => {
     authClientMockFns.mockUseSession.mockReturnValue({ data: { user: { id: USER } } })
     queryMocks.list.mockReturnValue(
       success({
@@ -142,7 +155,7 @@ describe('ConversationInspector', () => {
     expect(queryMocks.detail).toHaveBeenLastCalledWith(
       expect.objectContaining({ dialogueId: null, userId: USER, workspaceId: WORKSPACE })
     )
-    click(invalid.container, DIALOGUE)
+    await clickAndFlush(invalid.container, DIALOGUE)
     expect(invalid.onUrlUpdate).toHaveBeenCalled()
     const event = invalid.onUrlUpdate.mock.calls.at(-1)?.[0]
     expect(event?.queryString).toBe(`?dialogue=${DIALOGUE}`)
