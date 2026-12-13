@@ -15,6 +15,7 @@ async function loadRuntime() {
     flowApplication,
     initialization,
     preview,
+    conversations,
   ] = await Promise.all([
     import('@sim/db'),
     import('@sim/db/schema'),
@@ -23,6 +24,7 @@ async function loadRuntime() {
     import('@/lib/flow/application/read-workspace-summary'),
     import('@/lib/flow/application/initialize-workspace'),
     import('@/lib/flow/application/preview-bla-package'),
+    import('@/lib/flow/application/read-conversations'),
   ])
 
   return {
@@ -34,10 +36,18 @@ async function loadRuntime() {
     ...flowApplication,
     ...initialization,
     ...preview,
+    ...conversations,
   }
 }
 
-describe.each(['summary', 'initialize', 'preview'] as const)(
+describe.each([
+  'summary',
+  'initialize',
+  'preview',
+  'conversationList',
+  'conversationDetail',
+  'conversationTurns',
+] as const)(
   'Flow %s authorization',
   (operation) => {
     let runtime: Awaited<ReturnType<typeof loadRuntime>>
@@ -55,6 +65,40 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
     let defaultGroupId: string
     let fetchMock: ReturnType<typeof vi.fn>
     const oldEnv = new Map<string, string | undefined>()
+    const dialogueId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+    const publicationId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+    const turnId = 'cccccccc-cccc-cccc-cccc-cccccccccccc'
+    const createdAt = '2026-12-12T12:34:56.123456Z'
+    const updatedAt = '2026-12-12T12:34:56.123457Z'
+    const dialogueProjection = {
+      dialogueId,
+      publicationId,
+      workflowId: 'workflow-integration',
+      publicationVersion: 1,
+      publicationStatus: 'retired' as const,
+      applicationId: 'secretaria',
+      packageVersion: 'calma-portability-v1',
+      applicationContractHash: 'a'.repeat(64),
+      corpusSemanticHash: 'b'.repeat(64),
+      modelRouteVersionId: 'dddddddd-dddd-dddd-dddd-dddddddddddd',
+      modelCapabilityVersion: 1 as const,
+      runtimeVersion: 'bla-v1',
+      schemaVersion: 4,
+      boundary: 'wait_user' as const,
+      stateRevision: '9007199254740993',
+      createdAt,
+      updatedAt,
+    }
+    const turnProjection = {
+      turnId,
+      dialogueId,
+      publicationId,
+      traceId: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
+      boundary: 'wait_user' as const,
+      stateRevisionBefore: '9007199254740992',
+      stateRevisionAfter: '9007199254740993',
+      createdAt: updatedAt,
+    }
 
     function session(userId: string) {
       return { kind: 'session' as const, userId, sessionId: generateId() }
@@ -249,6 +293,37 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
       process.env.FLOW_OPERATOR_ADMISSION_ENABLED = 'false'
       fetchMock = vi.fn().mockImplementation(async (url, init: RequestInit) => {
         const requestBody = JSON.parse(String(init.body))
+        if (String(url).endsWith('/conversation-list')) {
+          return new Response(
+            JSON.stringify({
+              workspaceId: requestBody.assertion.workspaceId,
+              status: 'ready',
+              items: [dialogueProjection],
+              nextBefore: null,
+            }),
+            { status: 200 }
+          )
+        }
+        if (String(url).endsWith('/conversation-detail')) {
+          return new Response(
+            JSON.stringify({
+              workspaceId: requestBody.assertion.workspaceId,
+              dialogue: dialogueProjection,
+            }),
+            { status: 200 }
+          )
+        }
+        if (String(url).endsWith('/conversation-turns')) {
+          return new Response(
+            JSON.stringify({
+              workspaceId: requestBody.assertion.workspaceId,
+              dialogueId: requestBody.dialogueId,
+              items: [turnProjection],
+              nextAfter: null,
+            }),
+            { status: 200 }
+          )
+        }
         if (String(url).endsWith('/bla-package-preview')) {
           const payload = String(requestBody.payload)
           return new Response(
@@ -361,6 +436,24 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
           input: { workspaceId },
         })
       }
+      if (operation === 'conversationList') {
+        return runtime.readFlowConversationListUseCase.execute({
+          principal,
+          input: { workspaceId, limit: 1, before: null },
+        })
+      }
+      if (operation === 'conversationDetail') {
+        return runtime.readFlowConversationDetailUseCase.execute({
+          principal,
+          input: { workspaceId, dialogueId },
+        })
+      }
+      if (operation === 'conversationTurns') {
+        return runtime.readFlowConversationTurnsUseCase.execute({
+          principal,
+          input: { workspaceId, dialogueId, limit: 1, after: null },
+        })
+      }
       return runtime.previewFlowBlaPackageUseCase.execute({
         principal,
         input: { workspaceId, payload: previewPayload },
@@ -378,6 +471,24 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
         return runtime.initializeFlowWorkspaceUseCase.authorize({
           principal,
           input: { workspaceId },
+        })
+      }
+      if (operation === 'conversationList') {
+        return runtime.readFlowConversationListUseCase.authorize({
+          principal,
+          input: { workspaceId, limit: 1, before: null },
+        })
+      }
+      if (operation === 'conversationDetail') {
+        return runtime.readFlowConversationDetailUseCase.authorize({
+          principal,
+          input: { workspaceId, dialogueId },
+        })
+      }
+      if (operation === 'conversationTurns') {
+        return runtime.readFlowConversationTurnsUseCase.authorize({
+          principal,
+          input: { workspaceId, dialogueId, limit: 1, after: null },
         })
       }
       return runtime.previewFlowBlaPackageUseCase.authorize({
@@ -411,28 +522,57 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
         const result = await executeOperation(principal, operatorWorkspaceId)
         if (operation === 'preview') {
           expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, applicationId: 'demo' })
+        } else if (operation === 'conversationList') {
+          expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+        } else if (operation === 'conversationDetail') {
+          expect(result).toMatchObject({
+            workspaceId: operatorWorkspaceId,
+            dialogue: { dialogueId },
+          })
+        } else if (operation === 'conversationTurns') {
+          expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, dialogueId })
         } else {
           expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
         }
         expect(fetchMock).toHaveBeenCalledTimes(1)
 
         const [url, init] = fetchMock.mock.calls[0]
-        expect(url).toBe(
+        const expectedPath =
           operation === 'preview'
-            ? 'https://flow.integration.test/internal/studio/bla-package-preview'
-            : `https://flow.integration.test/internal/studio/workspace-${operation}`
-        )
+            ? 'bla-package-preview'
+            : operation === 'conversationList'
+              ? 'conversation-list'
+              : operation === 'conversationDetail'
+                ? 'conversation-detail'
+                : operation === 'conversationTurns'
+                  ? 'conversation-turns'
+                  : `workspace-${operation}`
+        expect(url).toBe(`https://flow.integration.test/internal/studio/${expectedPath}`)
         expect(init.method).toBe('POST')
         const requestBody = JSON.parse(String(init.body))
-        if (operation === 'preview') {
+        if (
+          operation === 'preview' ||
+          operation === 'conversationList' ||
+          operation === 'conversationDetail' ||
+          operation === 'conversationTurns'
+        ) {
           expect(requestBody).toMatchObject({
             assertion: {
               organizationId: operatorOrganizationId,
               workspaceId: operatorWorkspaceId,
               actorUserId: principal.userId,
             },
-            payload: previewPayload,
           })
+          if (operation === 'preview') expect(requestBody.payload).toBe(previewPayload)
+          if (operation === 'conversationList') {
+            expect(requestBody).toMatchObject({ limit: 1, before: null })
+          }
+          if (operation === 'conversationDetail') {
+            expect(requestBody).toMatchObject({ dialogueId })
+          }
+          if (operation === 'conversationTurns') {
+            expect(requestBody).toMatchObject({ dialogueId, limit: 1, after: null })
+          }
         } else {
           expect(requestBody).toMatchObject({
             organizationId: operatorOrganizationId,
@@ -485,7 +625,12 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
       await expectDeniedWithoutFlow(make(), getWorkspaceId(), code)
     })
 
-    if (operation === 'preview') {
+    if (
+      operation === 'preview' ||
+      operation === 'conversationList' ||
+      operation === 'conversationDetail' ||
+      operation === 'conversationTurns'
+    ) {
       it('rejects stale or missing operator sessions and accepts a post-membership session', async () => {
         setEnvFlags({
           isHosted: true,
@@ -552,7 +697,7 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
               { kind: 'session', userId: adminId, sessionId: freshSessionId },
               operatorWorkspaceId
             )
-          ).resolves.toMatchObject({ workspaceId: operatorWorkspaceId, applicationId: 'demo' })
+          ).resolves.toMatchObject({ workspaceId: operatorWorkspaceId })
           expect(fetchMock).toHaveBeenCalledTimes(1)
         } finally {
           await runtime.db
@@ -560,6 +705,52 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
             .where(runtime.inArray(runtime.schema.session.id, [staleSessionId, freshSessionId]))
           process.env.FLOW_OPERATOR_ADMISSION_ENABLED = 'false'
         }
+      })
+    }
+
+    if (operation === 'conversationList') {
+      it('rejects a mismatched list cursor after authorization and before Flow fetch', async () => {
+        fetchMock.mockClear()
+        await expect(
+          runtime.readFlowConversationListUseCase.execute({
+            principal: session(adminId),
+            input: {
+              workspaceId: operatorWorkspaceId,
+              limit: 1,
+              before: {
+                organizationId: foreignOrganizationId,
+                workspaceId: operatorWorkspaceId,
+                updatedAt,
+                dialogueId,
+              },
+            },
+          })
+        ).rejects.toMatchObject({ code: 'validation' })
+        expect(fetchMock).not.toHaveBeenCalled()
+      })
+    }
+
+    if (operation === 'conversationTurns') {
+      it('rejects a mismatched turn cursor after authorization and before Flow fetch', async () => {
+        fetchMock.mockClear()
+        await expect(
+          runtime.readFlowConversationTurnsUseCase.execute({
+            principal: session(adminId),
+            input: {
+              workspaceId: operatorWorkspaceId,
+              dialogueId,
+              limit: 1,
+              after: {
+                organizationId: operatorOrganizationId,
+                workspaceId: operatorWorkspaceId,
+                dialogueId: publicationId,
+                createdAt: updatedAt,
+                turnId,
+              },
+            },
+          })
+        ).rejects.toMatchObject({ code: 'validation' })
+        expect(fetchMock).not.toHaveBeenCalled()
       })
     }
 
@@ -580,6 +771,21 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
       expect(explicitWorkspaceAdmin?.permissionType).toBe('admin')
 
       await expectDeniedWithoutFlow(session(adminId), operatorWorkspaceId, 'not_found')
+    })
+
+    it('rejects a downgraded organization administrator despite explicit workspace admin', async () => {
+      await runtime.db
+        .update(runtime.schema.member)
+        .set({ role: 'member' })
+        .where(runtime.eq(runtime.schema.member.userId, adminId))
+      try {
+        await expectDeniedWithoutFlow(session(adminId), operatorWorkspaceId, 'forbidden')
+      } finally {
+        await runtime.db
+          .update(runtime.schema.member)
+          .set({ role: 'admin' })
+          .where(runtime.eq(runtime.schema.member.userId, adminId))
+      }
     })
 
     it.each([
@@ -649,11 +855,7 @@ describe.each(['summary', 'initialize', 'preview'] as const)(
 
       fetchMock.mockClear()
       const result = await executeOperation(session(adminId), operatorWorkspaceId)
-      if (operation === 'preview') {
-        expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, applicationId: 'demo' })
-      } else {
-        expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
-      }
+      expect(result).toMatchObject({ workspaceId: operatorWorkspaceId })
       expect(fetchMock).toHaveBeenCalledTimes(1)
     })
   }
