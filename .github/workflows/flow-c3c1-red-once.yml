@@ -1,4 +1,4 @@
-name: Flow C3c.1 Development GREEN — one-shot
+name: Flow C3c.1 Qualification — one-shot
 on:
   push:
     branches: [ci/309-c3c1-red-once]
@@ -57,7 +57,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Bind exact Development candidate and effective merge
+      - name: Bind exact Qualification candidate and effective merge
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -97,6 +97,26 @@ jobs:
           diff -u "$RUNNER_TEMP/expected-files" "$RUNNER_TEMP/actual-files"
           git diff --check "$BASE_SHA" "$EFFECTIVE_SHA"
 
+          cat >"$RUNNER_TEMP/expected-blobs" <<'EOF'
+          06249a332d11be974f073ebcec77485ef3e4c986 apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-detail/route.test.ts
+          141a1efa2f872a7cb2a541b71123177da18a19c8 apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-detail/route.ts
+          66e45b33e98e35c71046451346ee858a55e8010f apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-list/route.test.ts
+          a67d808f81e712928da470805fc3308309838da3 apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-list/route.ts
+          6bb224109484c348a6d04258f0998e9a272c0715 apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-turns/route.test.ts
+          17874a04c8a0af8f1f78c10782e2e55adb55ef1e apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-turns/route.ts
+          a04f3346edbffcf743e155757ec5ee99387a3011 apps/sim/lib/api/contracts/flow.ts
+          cf39ce7703cb063cdf6bccf3dd507c22c43b4945 apps/sim/lib/flow/application/operations.ts
+          42e0b9db2be0ca5459571ea9baa061b5199f2309 apps/sim/lib/flow/application/read-conversations.ts
+          a3ddd7b0b979f8ff387ab2fc76c0dea020b23c0b apps/sim/lib/flow/application/read-workspace-summary.integration.ts
+          f579c737514b8fd7ac184e21d067cc9887bffeab apps/sim/lib/flow/contracts.ts
+          a006003dd9c782f396cd3c74ff2692bee293622a apps/sim/lib/flow/errors.ts
+          d1028d26726cf2c308078191b657d1921b87dc0d apps/sim/lib/flow/studio-client.server.test.ts
+          c842a9ddabb7074eace37007968156f5f398d3a0 apps/sim/lib/flow/studio-client.server.ts
+          EOF
+          while read -r expected_blob file; do
+            test "$(git rev-parse "$TARGET_SHA:$file")" = "$expected_blob"
+          done <"$RUNNER_TEMP/expected-blobs"
+
           git checkout --detach "$EFFECTIVE_SHA"
 
       - name: Setup Bun
@@ -113,6 +133,7 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Validate changed C3c.1 files with Biome
+        if: matrix.provision == 'push'
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -125,8 +146,13 @@ jobs:
           bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const extension of ["vector", "btree_gin", "pg_trgm"]) await sql`CREATE EXTENSION IF NOT EXISTS ${sql(extension)}`; await sql.end()'
           bun run db:${{ matrix.provision }}
 
-      - name: Run focused native and regression GREEN
+      - name: Run focused native and regression Qualification suite
+        if: matrix.provision == 'push'
+        shell: bash
         run: |
+          set -Eeuo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/test-results"
+          report="$GITHUB_WORKSPACE/test-results/native.json"
           bun run --cwd apps/sim test \
             'app/api/flow/workspaces/[workspaceId]/conversation-list/route.test.ts' \
             'app/api/flow/workspaces/[workspaceId]/conversation-detail/route.test.ts' \
@@ -134,14 +160,43 @@ jobs:
             'app/api/flow/workspaces/[workspaceId]/summary/route.test.ts' \
             'app/api/flow/workspaces/[workspaceId]/initialize/route.test.ts' \
             'app/api/flow/workspaces/[workspaceId]/bla-package-preview/route.test.ts' \
-            lib/flow/studio-client.server.test.ts
+            lib/flow/studio-client.server.test.ts \
+            --reporter=json --outputFile="$report"
+          python3 - "$report" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding='utf-8'))
+          total = data.get('numTotalTests')
+          failed = data.get('numFailedTests')
+          if not isinstance(total, int) or total <= 0:
+              raise SystemExit(f'nonzero-test proof missing: {total!r}')
+          if failed != 0 or data.get('success') is not True:
+              raise SystemExit(f'native qualification not green: failed={failed!r}, success={data.get("success")!r}')
+          print(f'native qualification tests={total}, failed={failed}')
+          PY
 
-      - name: Run PostgreSQL authorization and freshness GREEN
+      - name: Run PostgreSQL authorization and freshness Qualification
+        shell: bash
         run: |
+          set -Eeuo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/test-results"
+          report="$GITHUB_WORKSPACE/test-results/integration-${{ matrix.provision }}.json"
           bun run --cwd apps/sim test --mode integration \
-            lib/flow/application/read-workspace-summary.integration.ts
+            lib/flow/application/read-workspace-summary.integration.ts \
+            --reporter=json --outputFile="$report"
+          python3 - "$report" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding='utf-8'))
+          total = data.get('numTotalTests')
+          failed = data.get('numFailedTests')
+          if not isinstance(total, int) or total <= 0:
+              raise SystemExit(f'nonzero-test proof missing: {total!r}')
+          if failed != 0 or data.get('success') is not True:
+              raise SystemExit(f'integration qualification not green: failed={failed!r}, success={data.get("success")!r}')
+          print(f'integration qualification tests={total}, failed={failed}')
+          PY
 
       - name: Check affected source and test types
+        if: matrix.provision == 'push'
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -173,19 +228,26 @@ jobs:
           bun run --cwd apps/sim type-check --project tsconfig.flow-c3c1-dev.json
 
       - name: Check native API contracts
+        if: matrix.provision == 'push'
         run: |
           bun run check:api-validation:strict
           bun run check:api-contract-routes
           bun run check:route-verbs
 
-      - name: Check native application boundaries
+      - name: Check native application and security boundaries
+        if: matrix.provision == 'push'
         run: |
+          bun run check:native-typecheck
           bun run check:application-graph
           bun run check:client-boundary
           bun run check:boundaries
+          bun run check:principal-kind-parity
+          bun run check:permission-group-enforcement
+          bun run check:egress-boundary
           bun run check:test-patterns
+          python3 -B .github/scripts/test-flow-development-scope.py -v
 
-      - name: Revalidate exact candidate identity
+      - name: Revalidate exact Qualification candidate identity
         if: always()
         shell: bash
         run: |
@@ -204,9 +266,18 @@ jobs:
           git diff --exit-code
           git diff --cached --exit-code
 
-      - name: Record C3c.1 Development GREEN verified
+      - name: Upload Qualification test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e8e2b8a02f5b7e5f7a8a68df9cf8c1c9dbe
+        with:
+          name: c3c1-qualification-${{ matrix.provision }}
+          path: test-results/*.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Record C3c.1 Qualification PASS
         shell: bash
         run: |
-          printf 'C3c.1 Development GREEN verified: target %s; base %s; effective %s; tree %s; provision %s\n' \
+          printf 'C3c.1 Qualification PASS: target %s; base %s; effective %s; tree %s; provision %s\n' \
             "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" "$EFFECTIVE_TREE" '${{ matrix.provision }}' \
             | tee -a "$GITHUB_STEP_SUMMARY"
