@@ -794,7 +794,7 @@ describe('Flow Studio conversation evidence client', () => {
   })
 
   function uuidFor(index: number): string {
-    return \`00000000-0000-0000-0000-\${index.toString(16).padStart(12, '0')}\`
+    return '00000000-0000-0000-0000-' + index.toString(16).padStart(12, '0')
   }
 
   it('accepts bounded Unicode code points but rejects lone surrogates and out-of-range database values', async () => {
