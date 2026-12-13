@@ -1,0 +1,194 @@
+name: Flow C3c.2 Qualification — one-shot
+
+on:
+  push:
+    branches: [ci/309-c3c2-qualification-once]
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    if: github.repository == 'coferlandia/sim' && github.ref_name == 'ci/309-c3c2-qualification-once'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CONTROL_HEAD: ${{ github.sha }}
+      BASE_SHA: 74a4c5c68531327f329ff3c69ad4dae6489d8474
+      TARGET_SHA: c95dba4176437038a4076ee4cb39ce427a50cf5e
+      EFFECTIVE_SHA: 783cb1fc3d0817e4a734c3cab58b4ec44ed896a7
+      EFFECTIVE_TREE: c800dff8a0071a64dc3e7007342b9ef4c71c4897
+
+    steps:
+      - name: Checkout reviewed control
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Bind exact Qualification candidate and effective merge
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/validation/base \
+            +refs/heads/ci/309-c3c2-qualification-once:refs/validation/control \
+            +refs/pull/40/head:refs/validation/target \
+            +refs/pull/40/merge:refs/validation/effective
+
+          test "$(git rev-parse HEAD)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/control)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/base)" = "$BASE_SHA"
+          test "$(git diff --name-only "$BASE_SHA" "$CONTROL_HEAD")" = '.github/workflows/flow-c3c2-qualification-once.yml'
+
+          test "$(git rev-parse refs/validation/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/validation/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-list --parents -n 1 "$EFFECTIVE_SHA")" = "$EFFECTIVE_SHA $BASE_SHA $TARGET_SHA"
+          test "$(git rev-parse "$EFFECTIVE_SHA^{tree}")" = "$EFFECTIVE_TREE"
+
+          cat >"$RUNNER_TEMP/expected-files" <<'EOF'
+          apps/sim/app/workspace/[workspaceId]/flow/conversations/conversation-inspector.test.tsx
+          apps/sim/app/workspace/[workspaceId]/flow/conversations/conversation-inspector.tsx
+          apps/sim/app/workspace/[workspaceId]/flow/conversations/page.tsx
+          apps/sim/app/workspace/[workspaceId]/flow/conversations/search-params.ts
+          apps/sim/app/workspace/[workspaceId]/flow/flow-workspace-summary.tsx
+          apps/sim/hooks/queries/flow-conversations.test.tsx
+          apps/sim/hooks/queries/flow-conversations.ts
+          apps/sim/hooks/queries/flow.test.tsx
+          EOF
+          git diff --name-only "$BASE_SHA" "$EFFECTIVE_SHA" >"$RUNNER_TEMP/actual-files"
+          diff -u "$RUNNER_TEMP/expected-files" "$RUNNER_TEMP/actual-files"
+          git diff --check "$BASE_SHA" "$EFFECTIVE_SHA"
+
+          cat >"$RUNNER_TEMP/expected-blobs" <<'EOF'
+          c29174616c46c32ca0bc5491f6b8c5644bda7414 apps/sim/app/workspace/[workspaceId]/flow/conversations/conversation-inspector.test.tsx
+          079fb69d7df9585a339fc2de78fa89af2981f716 apps/sim/app/workspace/[workspaceId]/flow/conversations/conversation-inspector.tsx
+          fbe5b258519d7d1cb41f8de556cb080a9a3a4cc8 apps/sim/app/workspace/[workspaceId]/flow/conversations/page.tsx
+          3d1a624a833d1728dd3d04918e6441c0b2ab6b3d apps/sim/app/workspace/[workspaceId]/flow/conversations/search-params.ts
+          5301e80f113260a316c4aa92a912ea3c140ce708 apps/sim/app/workspace/[workspaceId]/flow/flow-workspace-summary.tsx
+          6416b7f885f2999be0265f9c034ac77c5cb11009 apps/sim/hooks/queries/flow-conversations.test.tsx
+          b56acedd365f158144f8c1e0a44a36930e34b6fb apps/sim/hooks/queries/flow-conversations.ts
+          2fa5fe7eb35838464fd2c63c42e7c7bc7f875ef7 apps/sim/hooks/queries/flow.test.tsx
+          EOF
+          while read -r expected_blob file; do
+            test "$(git rev-parse "$TARGET_SHA:$file")" = "$expected_blob"
+          done <"$RUNNER_TEMP/expected-blobs"
+
+          git checkout --detach "$EFFECTIVE_SHA"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Validate changed C3c.2 files with Biome
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mapfile -t files < "$RUNNER_TEMP/expected-files"
+          bunx --no-install biome check "${files[@]}"
+
+      - name: Run focused C3c.2 Qualification suite
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/test-results"
+          report="$GITHUB_WORKSPACE/test-results/c3c2-native.json"
+          bun run --cwd apps/sim test \
+            'app/workspace/[workspaceId]/flow/conversations/conversation-inspector.test.tsx' \
+            hooks/queries/flow-conversations.test.tsx \
+            hooks/queries/flow.test.tsx \
+            --reporter=json --outputFile="$report"
+          python3 - "$report" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding='utf-8'))
+          total = data.get('numTotalTests')
+          failed = data.get('numFailedTests')
+          if not isinstance(total, int) or total <= 0:
+              raise SystemExit(f'nonzero-test proof missing: {total!r}')
+          if failed != 0 or data.get('success') is not True:
+              raise SystemExit(f'C3c.2 qualification not green: failed={failed!r}, success={data.get("success")!r}')
+          print(f'C3c.2 qualification tests={total}, failed={failed}')
+          PY
+
+      - name: Check affected source and test types
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          config=apps/sim/tsconfig.flow-c3c2-qualification.json
+          test ! -e "$config"
+          trap 'rm -f "$config"' EXIT
+          python3 - "$config" "$RUNNER_TEMP/expected-files" <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+
+          config = Path(sys.argv[1])
+          expected = Path(sys.argv[2])
+          app = Path('apps/sim').resolve()
+          roots = []
+          for raw in expected.read_text().splitlines():
+              roots.append('./' + Path(raw).resolve().relative_to(app).as_posix())
+          config.write_text(json.dumps({
+              'extends': './tsconfig.json',
+              'compilerOptions': {'incremental': False, 'types': ['node', 'next']},
+              'files': sorted(roots),
+              'include': [
+                  '**/*.d.ts',
+                  '../next-env.d.ts',
+                  '../../packages/emcn/src/css-modules.d.ts',
+              ],
+          }))
+          PY
+          bun run --cwd apps/sim type-check --project tsconfig.flow-c3c2-qualification.json
+
+      - name: Check native client boundaries and test policy
+        run: |
+          bun run check:client-boundary
+          bun run check:boundaries
+          bun run check:test-patterns
+          python3 -B .github/scripts/test-flow-development-scope.py -v
+
+      - name: Revalidate exact Qualification candidate identity
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/validation/base \
+            +refs/heads/ci/309-c3c2-qualification-once:refs/validation/control \
+            +refs/pull/40/head:refs/validation/target \
+            +refs/pull/40/merge:refs/validation/effective
+          test "$(git rev-parse refs/validation/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/validation/control)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/validation/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-parse HEAD)" = "$EFFECTIVE_SHA"
+          test "$(git rev-parse "$EFFECTIVE_SHA^{tree}")" = "$EFFECTIVE_TREE"
+          git diff --exit-code
+          git diff --cached --exit-code
+
+      - name: Upload Qualification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: c3c2-qualification
+          path: test-results/*.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Record C3c.2 Qualification PASS
+        shell: bash
+        run: |
+          printf 'C3c.2 Qualification PASS: target %s; base %s; effective %s; tree %s\n' \
+            "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" "$EFFECTIVE_TREE" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
