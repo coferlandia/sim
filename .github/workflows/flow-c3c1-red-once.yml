@@ -1,0 +1,190 @@
+name: Flow C3c.1 RED — one-shot
+on:
+  pull_request:
+    branches: [main]
+    types: [ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    if: github.repository == 'coferlandia/sim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/309-c3c1-red-once' && github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        provision: [push, migrate]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sim_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sim_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:8.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CONTROL_HEAD: ${{ github.event.pull_request.head.sha }}
+      CONTROL_PR: ${{ github.event.pull_request.number }}
+      BASE_SHA: ac213aae676cfffd1bd641432a8d49dd79a03792
+      TARGET_SHA: 864f997459c136ae33b8449836c3784fd9250f93
+      EFFECTIVE_SHA: e841646f68fe1984b1329cbb1122ff3a9acd01c5
+      EFFECTIVE_TREE: 39f5bce48aa66708ccecfd2fd4b67b966ebffe56
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
+      MIGRATION_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
+      TEST_REDIS_URL: redis://127.0.0.1:6379/15
+
+    steps:
+      - name: Checkout reviewed control
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Bind exact test-only candidate and effective merge
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/validation/base \
+            "+refs/pull/$CONTROL_PR/head:refs/validation/control" \
+            "+refs/pull/$CONTROL_PR/merge:refs/validation/control-merge" \
+            +refs/pull/36/head:refs/validation/target \
+            +refs/pull/36/merge:refs/validation/effective
+
+          test "$(git rev-parse HEAD)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/control)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/control-merge)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 "$GITHUB_SHA")" = "$GITHUB_SHA $BASE_SHA $CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/base)" = "$BASE_SHA"
+          test "$(git diff --name-only "$BASE_SHA" "$CONTROL_HEAD")" = '.github/workflows/flow-c3c1-red-once.yml'
+
+          test "$(git rev-parse refs/validation/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/validation/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-list --parents -n 1 "$EFFECTIVE_SHA")" = "$EFFECTIVE_SHA $BASE_SHA $TARGET_SHA"
+          test "$(git rev-parse "$EFFECTIVE_SHA^{tree}")" = "$EFFECTIVE_TREE"
+
+          cat >"$RUNNER_TEMP/expected-files" <<'EOF'
+          apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-detail/route.test.ts
+          apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-list/route.test.ts
+          apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-turns/route.test.ts
+          apps/sim/lib/flow/application/read-workspace-summary.integration.ts
+          apps/sim/lib/flow/studio-client.server.test.ts
+          EOF
+          git diff --name-only "$BASE_SHA" "$EFFECTIVE_SHA" >"$RUNNER_TEMP/actual-files"
+          diff -u "$RUNNER_TEMP/expected-files" "$RUNNER_TEMP/actual-files"
+          git diff --check "$BASE_SHA" "$EFFECTIVE_SHA"
+
+          git checkout --detach "$EFFECTIVE_SHA"
+          test ! -e 'apps/sim/lib/flow/application/read-conversations.ts'
+          test ! -e 'apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-list/route.ts'
+          test ! -e 'apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-detail/route.ts'
+          test ! -e 'apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-turns/route.ts'
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.4
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Validate RED tests are syntactically/style valid
+        run: |
+          bunx --no-install biome check \
+            'apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-detail/route.test.ts' \
+            'apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-list/route.test.ts' \
+            'apps/sim/app/api/flow/workspaces/[workspaceId]/conversation-turns/route.test.ts' \
+            'apps/sim/lib/flow/application/read-workspace-summary.integration.ts' \
+            'apps/sim/lib/flow/studio-client.server.test.ts'
+
+      - name: Provision isolated database using native command
+        working-directory: packages/db
+        run: |
+          bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const extension of ["vector", "btree_gin", "pg_trgm"]) await sql`CREATE EXTENSION IF NOT EXISTS ${sql(extension)}`; await sql.end()'
+          bun run db:${{ matrix.provision }}
+
+      - name: Observe intended route RED
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          log="$RUNNER_TEMP/c3c1-route-red-${{ matrix.provision }}.log"
+          set +e
+          bun run --cwd apps/sim test \
+            'app/api/flow/workspaces/[workspaceId]/conversation-list/route.test.ts' \
+            'app/api/flow/workspaces/[workspaceId]/conversation-detail/route.test.ts' \
+            'app/api/flow/workspaces/[workspaceId]/conversation-turns/route.test.ts' \
+            >"$log" 2>&1
+          status=$?
+          set -e
+          cat "$log"
+          test "$status" -ne 0
+          grep -F 'conversation-list/route' "$log"
+          grep -F 'conversation-detail/route' "$log"
+          grep -F 'conversation-turns/route' "$log"
+
+      - name: Observe intended PostgreSQL authorization RED
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          log="$RUNNER_TEMP/c3c1-integration-red-${{ matrix.provision }}.log"
+          set +e
+          bun run --cwd apps/sim test --mode integration \
+            lib/flow/application/read-workspace-summary.integration.ts \
+            >"$log" 2>&1
+          status=$?
+          set -e
+          cat "$log"
+          test "$status" -ne 0
+          grep -F 'read-conversations' "$log"
+
+      - name: Revalidate exact candidate identity
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/validation/base \
+            "+refs/pull/$CONTROL_PR/head:refs/validation/control" \
+            "+refs/pull/$CONTROL_PR/merge:refs/validation/control-merge" \
+            +refs/pull/36/head:refs/validation/target \
+            +refs/pull/36/merge:refs/validation/effective
+          test "$(git rev-parse refs/validation/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/validation/control)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/control-merge)" = "$GITHUB_SHA"
+          test "$(git rev-parse refs/validation/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/validation/effective)" = "$EFFECTIVE_SHA"
+          test "$(git rev-parse HEAD)" = "$EFFECTIVE_SHA"
+          test "$(git rev-parse "$EFFECTIVE_SHA^{tree}")" = "$EFFECTIVE_TREE"
+          git diff --exit-code
+          git diff --cached --exit-code
+
+      - name: Record C3c.1 RED PASS
+        shell: bash
+        run: |
+          printf 'C3c.1 intended RED verified: target %s; base %s; effective %s; tree %s; provision %s\n' \
+            "$TARGET_SHA" "$BASE_SHA" "$EFFECTIVE_SHA" "$EFFECTIVE_TREE" '${{ matrix.provision }}' \
+            | tee -a "$GITHUB_STEP_SUMMARY"
