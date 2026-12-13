@@ -317,6 +317,10 @@ describe('Flow workspace initialization recovery', () => {
     await flush()
     expect(page.container.textContent).toContain(ready.flowTenantId)
     expect(button(page.container, 'Initialize Flow')).toBeUndefined()
+    expect(
+      page.container.querySelector('a[href="/workspace/workspace-a/flow/conversations"]')
+        ?.textContent
+    ).toBe('Conversations')
     expect(posts).toBe(1)
     page.unmount()
   })
