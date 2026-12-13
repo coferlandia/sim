@@ -177,7 +177,7 @@ function ConversationList({
   }
 
   return (
-    <section aria-label='Conversations' className='flex min-h-0 flex-col gap-3'>
+    <section aria-label='Conversations' className='flex h-full min-h-0 flex-col gap-3'>
       <div className='flex items-center justify-between gap-3'>
         <div>
           <h2 className='text-[var(--text-body)] text-md'>Conversations</h2>
@@ -194,7 +194,7 @@ function ConversationList({
         </button>
       </div>
 
-      <ol className='flex min-h-0 flex-col gap-2 lg:overflow-y-auto lg:pr-1'>
+      <ol className='flex min-h-0 flex-col gap-2 lg:flex-1 lg:overflow-y-auto lg:pr-1'>
         {data.items.map((item) => {
           const selected = item.dialogueId === selectedDialogueId
           return (
@@ -473,7 +473,7 @@ function ScopedInspector({ workspaceId, userId }: ScopedInspectorProps) {
   )
 
   return (
-    <main className='mx-auto flex h-full w-full max-w-[1400px] flex-col overflow-hidden p-4 sm:p-6'>
+    <main className='mx-auto flex h-full w-full max-w-[1400px] flex-col overflow-y-auto p-4 sm:p-6 lg:overflow-hidden'>
       <header className='shrink-0'>
         <h1 className='text-2xl text-[var(--text-body)]'>Conversation Inspector</h1>
         <p className='mt-1 text-[var(--text-muted)] text-sm'>
