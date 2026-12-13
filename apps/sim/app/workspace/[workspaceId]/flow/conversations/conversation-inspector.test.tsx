@@ -191,6 +191,14 @@ describe('ConversationInspector', () => {
     expect(
       page.container.querySelector('[data-layout="conversation-inspector"]')?.className
     ).toContain('lg:grid-cols')
+    expect(page.container.querySelector('main')?.className).toContain('overflow-y-auto')
+    expect(page.container.querySelector('main')?.className).toContain('lg:overflow-hidden')
+    expect(page.container.querySelector('[aria-label="Conversations"]')?.className).toContain(
+      'h-full'
+    )
+    expect(
+      page.container.querySelector('[aria-label="Conversations"] ol')?.className
+    ).toContain('lg:flex-1')
     page.unmount()
   })
 
