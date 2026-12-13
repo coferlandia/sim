@@ -794,18 +794,20 @@ describe('Flow Studio conversation evidence client', () => {
   })
 
   function uuidFor(index: number): string {
-    return '00000000-0000-0000-0000-' + index.toString(16).padStart(12, '0')
+    return `00000000-0000-0000-0000-${index.toString(16).padStart(12, '0')}`
   }
 
   it('accepts bounded Unicode code points but rejects lone surrogates and out-of-range database values', async () => {
     const astral = { ...dialogue, workflowId: '😀'.repeat(160) }
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({ workspaceId, status: 'ready', items: [astral], nextBefore: null })
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ workspaceId, status: 'ready', items: [astral], nextBefore: null })
+          )
         )
-      )
     )
     await expect(
       requestFlowConversationList({ ...assertion, limit: 1, before: null })
@@ -1039,24 +1041,37 @@ describe('Flow Studio conversation evidence client', () => {
   })
 
   it.each([
-    [400, 'conversation_inspector_request_invalid', 'validation', 'Invalid conversation inspector request'],
-    [413, 'conversation_inspector_request_too_large', 'payload_too_large', 'Conversation inspector request is too large'],
+    [
+      400,
+      'conversation_inspector_request_invalid',
+      'validation',
+      'Invalid conversation inspector request',
+    ],
+    [
+      413,
+      'conversation_inspector_request_too_large',
+      'payload_too_large',
+      'Conversation inspector request is too large',
+    ],
     [404, 'workspace_not_found', 'not_found', 'Flow workspace not found'],
     [404, 'conversation_not_found', 'not_found', 'Flow conversation not found'],
     [409, 'reconciliation_required', 'conflict', 'Flow workspace requires reconciliation'],
     [503, 'conversation_inspector_unavailable', 'unavailable', 'Flow Studio is unavailable'],
     [401, 'unauthorized', 'unavailable', 'Flow Studio is unavailable'],
     [500, 'conversation_inspector_unavailable', 'internal', 'Flow Studio request failed'],
-  ])('maps only the exact conversation downstream %i/%s pair', async (status, detail, code, message) => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail }), { status }))
-    )
+  ])(
+    'maps only the exact conversation downstream %i/%s pair',
+    async (status, detail, code, message) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail }), { status }))
+      )
 
-    await expect(
-      requestFlowConversationList({ ...assertion, limit: 1, before: null })
-    ).rejects.toMatchObject({ code, message })
-  })
+      await expect(
+        requestFlowConversationList({ ...assertion, limit: 1, before: null })
+      ).rejects.toMatchObject({ code, message })
+    }
+  )
 
   it.each([
     [400, 'unknown_detail'],
@@ -1107,7 +1122,10 @@ describe('Flow Studio conversation evidence client', () => {
       requestFlowConversationList({ ...assertion, limit: 1, before: null })
     ).rejects.toMatchObject({ code: 'unavailable', message: 'Flow Studio is unavailable' })
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('{not-json', { status: 200 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(new Response('{not-json', { status: 200 }))
+    )
     await expect(
       requestFlowConversationList({ ...assertion, limit: 1, before: null })
     ).rejects.toMatchObject({ code: 'unavailable', message: 'Flow Studio is unavailable' })
@@ -1182,6 +1200,4 @@ describe('Flow Studio conversation evidence client', () => {
       })
     ).rejects.toMatchObject({ code: 'unavailable', message: 'Flow Studio is unavailable' })
     expect(failingFetch).toHaveBeenCalledTimes(1)
-  })
-
-})
+  })})
