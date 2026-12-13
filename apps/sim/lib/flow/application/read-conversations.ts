@@ -44,10 +44,7 @@ function requireListCursorScope(
   organizationId: string,
   workspaceId: string
 ): void {
-  if (
-    cursor &&
-    (cursor.organizationId !== organizationId || cursor.workspaceId !== workspaceId)
-  ) {
+  if (cursor && (cursor.organizationId !== organizationId || cursor.workspaceId !== workspaceId)) {
     invalidConversationRequest()
   }
 }

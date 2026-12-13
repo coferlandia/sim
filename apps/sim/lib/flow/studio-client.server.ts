@@ -335,7 +335,6 @@ export async function requestFlowBlaPackagePreview(
   }
 }
 
-
 type FlowConversationListRequest = FlowWorkspaceSummaryRequest & {
   limit: number
   before: FlowDialogueCursor | null
@@ -446,7 +445,7 @@ async function requestFlowConversationEvidence<T>({
         signal: controller.signal,
         headers: {
           accept: 'application/json',
-          authorization: 'Bearer ' + config.adminToken,
+          authorization: `Bearer ${config.adminToken}`,
           'content-type': 'application/json',
         },
         body,
