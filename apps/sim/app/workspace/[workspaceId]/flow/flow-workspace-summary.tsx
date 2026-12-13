@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { useFlowWorkspaceSummary, useInitializeFlowWorkspace } from '@/hooks/queries/flow'
@@ -88,6 +89,17 @@ export function FlowWorkspaceSummary({ workspaceId }: FlowWorkspaceSummaryProps)
             </div>
           )}
         </dl>
+
+        {data.status === 'ready' && (
+          <div className='mt-5'>
+            <Link
+              href={`/workspace/${workspaceId}/flow/conversations`}
+              className='inline-flex rounded-md border border-[var(--border)] px-3 py-2 text-[var(--text-primary)] text-sm transition-colors hover:bg-[var(--surface-2)]'
+            >
+              Conversations
+            </Link>
+          </div>
+        )}
 
         {data.status === 'unconfigured' && (
           <div className='mt-5'>
