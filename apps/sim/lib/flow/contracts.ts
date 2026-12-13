@@ -130,7 +130,9 @@ const flowTurnBoundarySchema = z.enum(['wait_user', 'idle', 'external_wait'])
 const flowRevisionSchema = z
   .string()
   .regex(flowRevisionPattern)
-  .refine((value) => BigInt(value) <= FLOW_POSTGRES_BIGINT_MAX)
+  .refine(
+    (value) => !flowRevisionPattern.test(value) || BigInt(value) <= FLOW_POSTGRES_BIGINT_MAX
+  )
 
 export const flowDialogueEvidenceSchema = z
   .strictObject({
