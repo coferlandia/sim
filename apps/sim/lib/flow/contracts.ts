@@ -174,7 +174,11 @@ export const flowTurnEvidenceSchema = z
     createdAt: flowUtcMicrosecondSchema,
   })
   .superRefine((turn, ctx) => {
-    if (BigInt(turn.stateRevisionAfter) < BigInt(turn.stateRevisionBefore)) {
+    if (
+      flowRevisionPattern.test(turn.stateRevisionBefore) &&
+      flowRevisionPattern.test(turn.stateRevisionAfter) &&
+      BigInt(turn.stateRevisionAfter) < BigInt(turn.stateRevisionBefore)
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: ['stateRevisionAfter'],
