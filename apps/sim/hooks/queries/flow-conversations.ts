@@ -19,13 +19,7 @@ export const flowConversationKeys = {
     limit: number,
     before: FlowDialogueCursor | null
   ) =>
-    [
-      ...flowConversationKeys.lists(),
-      workspaceId,
-      userId ?? 'signed-out',
-      limit,
-      before,
-    ] as const,
+    [...flowConversationKeys.lists(), workspaceId, userId ?? 'signed-out', limit, before] as const,
   details: () => [...flowConversationKeys.all, 'detail'] as const,
   detail: (workspaceId: string, userId: string | undefined, dialogueId: string | null) =>
     [...flowConversationKeys.details(), workspaceId, userId ?? 'signed-out', dialogueId] as const,

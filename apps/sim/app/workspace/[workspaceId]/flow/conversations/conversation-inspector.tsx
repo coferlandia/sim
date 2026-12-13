@@ -11,14 +11,14 @@ import type {
   FlowTurnCursor,
 } from '@/lib/flow/contracts'
 import {
+  conversationInspectorParsers,
+  conversationInspectorUrlKeys,
+} from '@/app/workspace/[workspaceId]/flow/conversations/search-params'
+import {
   useFlowConversationDetail,
   useFlowConversationList,
   useFlowConversationTurns,
 } from '@/hooks/queries/flow-conversations'
-import {
-  conversationInspectorParsers,
-  conversationInspectorUrlKeys,
-} from '@/app/workspace/[workspaceId]/flow/conversations/search-params'
 
 type DialogueEvidence = FlowConversationDetail['dialogue']
 type TurnEvidence = FlowConversationTurns['items'][number]
@@ -512,11 +512,5 @@ export function ConversationInspector({ workspaceId }: ConversationInspectorProp
   const userId = session?.user?.id
   if (!userId) return null
 
-  return (
-    <ScopedInspector
-      key={`${workspaceId}:${userId}`}
-      workspaceId={workspaceId}
-      userId={userId}
-    />
-  )
+  return <ScopedInspector key={`${workspaceId}:${userId}`} workspaceId={workspaceId} userId={userId} />
 }

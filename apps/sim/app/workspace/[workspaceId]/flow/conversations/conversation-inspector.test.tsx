@@ -5,8 +5,8 @@
 import { act } from 'react'
 import { flushMacrotask } from '@sim/testing'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
-import { createRoot, type Root } from 'react-dom/client'
 import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
+import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const queryMocks = vi.hoisted(() => ({
@@ -22,8 +22,8 @@ vi.mock('@/hooks/queries/flow-conversations', () => ({
   useFlowConversationTurns: queryMocks.turns,
 }))
 
-import { ConversationInspector } from '@/app/workspace/[workspaceId]/flow/conversations/conversation-inspector'
 import { ApiClientError } from '@/lib/api/client/errors'
+import { ConversationInspector } from '@/app/workspace/[workspaceId]/flow/conversations/conversation-inspector'
 
 const WORKSPACE = 'workspace-a'
 const USER = 'user-a'
@@ -87,7 +87,10 @@ function pending() {
   }
 }
 
-function renderInspector(searchParams = '', onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>()) {
+function renderInspector(
+  searchParams = '',
+  onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>()
+) {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   const container = document.createElement('div')
   document.body.appendChild(container)
@@ -110,8 +113,8 @@ function renderInspector(searchParams = '', onUrlUpdate = vi.fn<(event: UrlUpdat
 }
 
 function click(container: HTMLElement, label: string) {
-  const button = Array.from(container.querySelectorAll('button')).find(
-    (element) => element.textContent?.includes(label)
+  const button = Array.from(container.querySelectorAll('button')).find((element) =>
+    element.textContent?.includes(label)
   )
   expect(button).toBeDefined()
   act(() => button?.click())
@@ -168,9 +171,7 @@ describe('ConversationInspector', () => {
     queryMocks.list.mockReturnValue(
       success({ workspaceId: WORKSPACE, status: 'ready', items: [dialogue], nextBefore: null })
     )
-    queryMocks.detail.mockReturnValue(
-      success({ workspaceId: WORKSPACE, dialogue })
-    )
+    queryMocks.detail.mockReturnValue(success({ workspaceId: WORKSPACE, dialogue }))
     queryMocks.turns.mockReturnValue(
       success({ workspaceId: WORKSPACE, dialogueId: DIALOGUE, items: [turn], nextAfter: null })
     )
@@ -187,9 +188,9 @@ describe('ConversationInspector', () => {
     expect(text).toContain(turn.createdAt)
     expect(text).toContain(turn.stateRevisionBefore)
     expect(text).toContain(turn.stateRevisionAfter)
-    expect(page.container.querySelector('[data-layout="conversation-inspector"]')?.className).toContain(
-      'lg:grid-cols'
-    )
+    expect(
+      page.container.querySelector('[data-layout="conversation-inspector"]')?.className
+    ).toContain('lg:grid-cols')
     page.unmount()
   })
 

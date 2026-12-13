@@ -1,7 +1,6 @@
 import { createParser } from 'nuqs/server'
 
-const FLOW_CANONICAL_UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const FLOW_CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /**
  * Deliberately nullable: a missing or malformed dialogue is the list destination
