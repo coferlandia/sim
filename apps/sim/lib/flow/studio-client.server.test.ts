@@ -1200,5 +1200,5 @@ describe('Flow Studio conversation evidence client', () => {
       })
     ).rejects.toMatchObject({ code: 'unavailable', message: 'Flow Studio is unavailable' })
     expect(failingFetch).toHaveBeenCalledTimes(1)
-   })
+  })
 })
