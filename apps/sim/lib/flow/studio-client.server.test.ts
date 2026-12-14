@@ -18,6 +18,10 @@ import {
   requestFlowConversationDetail,
   requestFlowConversationList,
   requestFlowConversationTurns,
+  requestFlowModelLabCapabilities,
+  requestFlowModelLabRollback,
+  requestFlowModelLabSave,
+  requestFlowModelLabSnapshot,
   requestFlowWorkspaceInitialization,
   requestFlowWorkspaceSummary,
 } from '@/lib/flow/studio-client.server'
@@ -1221,5 +1225,124 @@ describe('Flow Studio conversation evidence client', () => {
       })
     ).rejects.toMatchObject({ code: 'unavailable', message: 'Flow Studio is unavailable' })
     expect(failingFetch).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Flow Studio global Model Lab client', () => {
+  const actor = { organizationId: 'operator-org', actorUserId: 'actor-user' }
+  const capabilityDefinitionId = '11111111-1111-4111-8111-111111111111'
+  const routeVersionId = '22222222-2222-4222-8222-222222222222'
+  const sourceVersionId = '33333333-3333-4333-8333-333333333333'
+  const candidateProfileIds = [
+    '44444444-4444-4444-8444-444444444444',
+    '55555555-5555-4555-8555-555555555555',
+    '66666666-6666-4666-8666-666666666666',
+  ]
+  const capability = {
+    capability_definition_id: capabilityDefinitionId,
+    key: 'fixture.command',
+    name: 'Fixture command',
+    version: 1,
+    required_model_features: ['structured_output'],
+  }
+  const version = {
+    route_version_id: routeVersionId,
+    version: 2,
+    candidate_profile_ids: candidateProfileIds,
+    contract_version: null,
+    published_at: '2026-12-14T12:00:00Z',
+  }
+  const snapshot = {
+    capability,
+    scope: { type: 'system', tenant_id: null, workflow_id: null },
+    profiles: [],
+    explicit_route: null,
+    effective_route: null,
+    history: [],
+  }
+  const save = { ...actor, capabilityDefinitionId, candidateProfileIds, enableSelectedForProduction: false }
+
+  beforeEach(() => {
+    resetIdMock()
+    getFlowStudioEnabledConfigMock.mockReturnValue({
+      enabled: true,
+      organizationId: actor.organizationId,
+      adminToken: 'server-admin-token',
+      baseUrl: 'https://flow.internal/',
+    })
+  })
+
+  it('uses the four fixed global endpoints without workspace authority or implicit enabling', async () => {
+    const catalog = [{ ...capability, description: null, owner: 'fixture' }]
+    const rollback = { ...version, source_version_id: sourceVersionId }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(catalog)))
+      .mockResolvedValueOnce(new Response(JSON.stringify(snapshot)))
+      .mockResolvedValueOnce(new Response(JSON.stringify(version)))
+      .mockResolvedValueOnce(new Response(JSON.stringify(rollback)))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(requestFlowModelLabCapabilities(actor)).resolves.toEqual(catalog)
+    await expect(requestFlowModelLabSnapshot({ ...actor, capabilityDefinitionId })).resolves.toEqual(snapshot)
+    await expect(requestFlowModelLabSave(save)).resolves.toEqual(version)
+    await expect(requestFlowModelLabRollback({ ...actor, capabilityDefinitionId, sourceVersionId })).resolves.toEqual(rollback)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    const operations = [
+      ['capabilities', {}],
+      ['snapshot', { capabilityDefinitionId }],
+      ['save', { capabilityDefinitionId, candidateProfileIds, enableSelectedForProduction: false }],
+      ['rollback', { capabilityDefinitionId, sourceVersionId }],
+    ] as const
+    for (const [index, [operation, body]] of operations.entries()) {
+      const [url, init] = fetchMock.mock.calls[index]
+      expect(url).toBe(`https://flow.internal/internal/studio/model-lab/${operation}`)
+      expect(init).toMatchObject({ method: 'POST', redirect: 'error' })
+      expect(new Headers(init.headers).get('authorization')).toBe('Bearer server-admin-token')
+      expect(JSON.parse(String(init.body))).toEqual({
+        assertion: { ...actor, requestId: expect.any(String) },
+        ...body,
+      })
+      expect(String(init.body)).not.toContain('server-admin-token')
+    }
+  })
+
+  it('rejects foreign organizations and duplicate candidate identities before fetch', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(requestFlowModelLabCapabilities({ ...actor, organizationId: 'foreign' })).rejects.toMatchObject({ code: 'unavailable' })
+    await expect(requestFlowModelLabSave({ ...save, candidateProfileIds: [candidateProfileIds[0], candidateProfileIds[0], candidateProfileIds[2]] })).rejects.toBeDefined()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('accepts only valid optional E06 attempt policy and the requested capability', async () => {
+    const policy = { max_total_attempts: 2, semantic_repair_limit: 1, timeout_seconds: 15, attempt_lease_seconds: 10 }
+    const withPolicy = { ...snapshot, capability: { ...capability, attempt_policy: policy } }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(withPolicy)))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ...snapshot, capability: { ...capability, attempt_policy: { ...policy, attempt_lease_seconds: 16 } } })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ...snapshot, capability: { ...capability, capability_definition_id: sourceVersionId } })))
+    vi.stubGlobal('fetch', fetchMock)
+    const request = { ...actor, capabilityDefinitionId }
+    await expect(requestFlowModelLabSnapshot(request)).resolves.toEqual(withPolicy)
+    await expect(requestFlowModelLabSnapshot(request)).rejects.toMatchObject({ code: 'unavailable' })
+    await expect(requestFlowModelLabSnapshot(request)).rejects.toMatchObject({ code: 'unavailable' })
+  })
+
+  it('does not accept mismatched save order or rollback source as success', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ...version, candidate_profile_ids: [...candidateProfileIds].reverse() })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ...version, source_version_id: routeVersionId }))))
+    await expect(requestFlowModelLabSave(save)).rejects.toMatchObject({ code: 'unavailable' })
+    await expect(requestFlowModelLabRollback({ ...actor, capabilityDefinitionId, sourceVersionId })).rejects.toMatchObject({ code: 'unavailable' })
+  })
+
+  it('sanitizes a lost mutation response and never retries automatically', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error('private diagnostic'))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(requestFlowModelLabSave(save)).rejects.toMatchObject({
+      code: 'unavailable',
+      message: 'Flow Studio is unavailable',
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
