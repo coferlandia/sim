@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   useFlowModelLabCapabilities,
   useFlowModelLabMutation,
@@ -24,8 +24,13 @@ export function ModelLab({ workspaceId }: { workspaceId: string }) {
 function ModelLabSession({ workspaceId, userId, sessionId }: { workspaceId: string; userId: string; sessionId: string }) {
   const catalog = useFlowModelLabCapabilities({ userId, sessionId })
   const [selected, setSelected] = useState('')
+  const [blocked, setBlocked] = useState(false)
   const selectedCapability = catalog.data?.find((item) => item.capability_definition_id === selected)
-    ?? catalog.data?.[0]
+  useEffect(() => {
+    if (!blocked && catalog.data && !selectedCapability) {
+      setSelected(catalog.data[0]?.capability_definition_id ?? '')
+    }
+  }, [blocked, catalog.data, selectedCapability])
   return (
     <main className='mx-auto flex w-full max-w-5xl flex-col gap-5 p-4 sm:p-8'>
       <header>
@@ -38,18 +43,31 @@ function ModelLabSession({ workspaceId, userId, sessionId }: { workspaceId: stri
       ) : selectedCapability ? (
         <>
           <label className='flex flex-col gap-2'>Capability
-            <select className={control} value={selectedCapability.capability_definition_id} onChange={(event) => setSelected(event.target.value)}>
+            <select className={control} value={selectedCapability.capability_definition_id} disabled={blocked} onChange={(event) => setSelected(event.target.value)}>
               {catalog.data?.map((item) => <option key={item.capability_definition_id} value={item.capability_definition_id}>{item.name} ({item.key}) v{item.version}</option>)}
             </select>
           </label>
-          <CapabilityLab key={selectedCapability.capability_definition_id} {...{ userId, sessionId }} capabilityDefinitionId={selectedCapability.capability_definition_id} />
         </>
-      ) : <p>No capabilities available.</p>}
+      ) : catalog.data?.length === 0 ? <p>No capabilities available.</p> : null}
+      {selected && (
+        <CapabilityLab
+          key={selected}
+          {...{ userId, sessionId }}
+          capabilityDefinitionId={selected}
+          catalogReady={Boolean(selectedCapability)}
+          onBlocked={setBlocked}
+        />
+      )}
     </main>
   )
 }
 
-function CapabilityLab({ userId, sessionId, capabilityDefinitionId }: { userId: string; sessionId: string; capabilityDefinitionId: string }) {
+function CapabilityLab({
+  userId, sessionId, capabilityDefinitionId, catalogReady, onBlocked,
+}: {
+  userId: string; sessionId: string; capabilityDefinitionId: string
+  catalogReady: boolean; onBlocked: (value: boolean) => void
+}) {
   const query = useFlowModelLabSnapshot({ userId, sessionId, capabilityDefinitionId })
   const mutation = useFlowModelLabMutation()
   const [needsCheck, setNeedsCheck] = useState(false)
@@ -58,12 +76,16 @@ function CapabilityLab({ userId, sessionId, capabilityDefinitionId }: { userId: 
   async function checkStatus() {
     setNotice('')
     const checked = await query.refetch()
-    if (!checked.isError) setNeedsCheck(false)
+    if (!checked.isError) {
+      setNeedsCheck(false)
+      onBlocked(false)
+    }
   }
   async function change(input: Parameters<typeof mutation.mutateAsync>[0]) {
-    if (locked.current || needsCheck || !query.data || query.isFetching || query.isError) return
+    if (locked.current || needsCheck || !catalogReady || !query.data || query.isFetching || query.isError) return
     if (!window.confirm(input.kind === 'save' ? 'Save this global system route?' : 'Restore this version as a new global system route version?')) return
     locked.current = true
+    onBlocked(true)
     setNotice('')
     try {
       await mutation.mutateAsync(input)
@@ -71,6 +93,7 @@ function CapabilityLab({ userId, sessionId, capabilityDefinitionId }: { userId: 
       const checked = await query.refetch()
       if (!checked.isError) {
         setNeedsCheck(false)
+        onBlocked(false)
         setNotice('Global route updated.')
       }
     } catch {
@@ -83,6 +106,7 @@ function CapabilityLab({ userId, sessionId, capabilityDefinitionId }: { userId: 
       locked.current = false
     }
   }
+  if (!catalogReady) return null
   return (
     <div className='flex flex-col gap-4'>
       {notice && <p role='status'>{notice}</p>}
