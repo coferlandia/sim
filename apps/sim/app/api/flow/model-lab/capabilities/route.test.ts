@@ -1,0 +1,69 @@
+import { authMockFns } from '@sim/testing'
+import { createRouteContext } from '@sim/testing/helpers/http'
+import { rateLimiterMock, rateLimiterMockFns } from '@sim/testing/mocks/rate-limiter.mock'
+import { NextRequest, NextResponse } from 'next/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { execute, authorize } = vi.hoisted(() => ({ execute: vi.fn(), authorize: vi.fn() }))
+vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
+vi.mock('@/lib/flow/config.server', () => ({
+  getFlowStudioEnabledConfig: () => ({ organizationId: 'operator-org' }),
+}))
+vi.mock('@/lib/flow/application/model-lab', async () => {
+  const { flowModelLabOperations } = await import('@/lib/flow/application/operations')
+  return { readFlowModelLabCapabilitiesUseCase: { operation: flowModelLabOperations.capabilities, execute, authorize } }
+})
+import { POST } from '@/app/api/flow/model-lab/capabilities/route'
+
+const body = {}
+const projection = []
+
+async function request(payload: unknown = body, query = '') {
+  const response = await POST(
+    new NextRequest(`http://localhost/api/flow/model-lab/capabilities${query}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+    createRouteContext({})
+  )
+  expect(response.headers.get('cache-control')).toBe('private, no-store')
+  return response
+}
+
+describe('Model Lab capabilities native route', () => {
+  beforeEach(() => {
+    execute.mockReset().mockResolvedValue(projection)
+    authorize.mockReset().mockResolvedValue(undefined)
+    authMockFns.mockGetSession.mockReset().mockResolvedValue({
+      user: { id: 'operator-1', email: 'operator@example.invalid' },
+      session: { id: 'session-1' },
+    })
+    rateLimiterMockFns.mockEnforceUserRateLimit.mockClear().mockResolvedValue(null)
+  })
+  it('requires a session and rate admission', async () => {
+    authMockFns.mockGetSession.mockResolvedValueOnce(null)
+    expect((await request()).status).toBe(401)
+    rateLimiterMockFns.mockEnforceUserRateLimit.mockResolvedValueOnce(
+      NextResponse.json({ error: 'Rate limited' }, { status: 429 })
+    )
+    expect((await request()).status).toBe(429)
+    expect(execute).not.toHaveBeenCalled()
+  })
+  it('uses only configured organization and exact request body', async () => {
+    const response = await request()
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toEqual(projection)
+    expect(execute).toHaveBeenCalledWith(expect.objectContaining({
+      principal: { kind: 'session', userId: 'operator-1', sessionId: 'session-1' },
+      input: { ...body, organizationId: 'operator-org' },
+    }))
+  })
+  it('rejects browser authority and extraneous queries', async () => {
+    for (const field of ['organizationId', 'actorUserId', 'workspaceId', 'tenantId']) {
+      expect((await request({ ...body, [field]: 'forged' })).status).toBe(400)
+    }
+    expect((await request(body, '?organizationId=forged')).status).toBe(400)
+    expect(execute).not.toHaveBeenCalled()
+  })
+})
