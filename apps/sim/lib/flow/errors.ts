@@ -71,3 +71,17 @@ export class FlowStudioBlaPackageTooLargeError extends OrchestrationError {
     this.name = 'FlowStudioBlaPackageTooLargeError'
   }
 }
+
+export class FlowStudioModelLabRejectedError extends OrchestrationError {
+  constructor() {
+    super('validation', 'Model Lab request rejected')
+    this.name = 'FlowStudioModelLabRejectedError'
+  }
+}
+
+export class FlowStudioOrganizationNotFoundError extends OrchestrationError {
+  constructor() {
+    super('not_found', 'Organization not found')
+    this.name = 'FlowStudioOrganizationNotFoundError'
+  }
+}
