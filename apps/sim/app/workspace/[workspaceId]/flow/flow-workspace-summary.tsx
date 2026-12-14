@@ -90,6 +90,10 @@ export function FlowWorkspaceSummary({ workspaceId }: FlowWorkspaceSummaryProps)
           )}
         </dl>
 
+        <div className='mt-5'>
+          <Link href={`/workspace/${workspaceId}/flow/model-lab`} className='inline-flex rounded-md border border-[var(--border)] px-3 py-2 text-[var(--text-primary)] text-sm hover:bg-[var(--surface-2)]'>Model Lab (global)</Link>
+        </div>
+
         {data.status === 'ready' && (
           <div className='mt-5'>
             <Link
