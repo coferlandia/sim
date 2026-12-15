@@ -93,9 +93,9 @@ describe('Flow Model Lab native organization authority', () => {
         updatedAt: now,
       }))
     )
-    await runtime.db.insert(runtime.schema.organization).values(
-      organizations.map((id) => ({ id, name: 'Flow Model Lab', slug: id }))
-    )
+    await runtime.db
+      .insert(runtime.schema.organization)
+      .values(organizations.map((id) => ({ id, name: 'Flow Model Lab', slug: id })))
     await runtime.db.insert(runtime.schema.member).values([
       {
         id: generateId(),
@@ -173,10 +173,18 @@ describe('Flow Model Lab native organization authority', () => {
       else process.env[key] = value
     }
     if (!runtime) return
-    await runtime.db.delete(runtime.schema.session).where(runtime.inArray(runtime.schema.session.userId, users))
-    await runtime.db.delete(runtime.schema.member).where(runtime.inArray(runtime.schema.member.organizationId, organizations))
-    await runtime.db.delete(runtime.schema.organization).where(runtime.inArray(runtime.schema.organization.id, organizations))
-    await runtime.db.delete(runtime.schema.user).where(runtime.inArray(runtime.schema.user.id, users))
+    await runtime.db
+      .delete(runtime.schema.session)
+      .where(runtime.inArray(runtime.schema.session.userId, users))
+    await runtime.db
+      .delete(runtime.schema.member)
+      .where(runtime.inArray(runtime.schema.member.organizationId, organizations))
+    await runtime.db
+      .delete(runtime.schema.organization)
+      .where(runtime.inArray(runtime.schema.organization.id, organizations))
+    await runtime.db
+      .delete(runtime.schema.user)
+      .where(runtime.inArray(runtime.schema.user.id, users))
   }, 30_000)
 
   describe.each(['capabilities', 'snapshot', 'save', 'rollback'] as const)('%s', (operation) => {
@@ -193,7 +201,12 @@ describe('Flow Model Lab native organization authority', () => {
         case 'save':
           return runtime.saveFlowModelLabUseCase.execute({
             principal,
-            input: { ...input, capabilityDefinitionId, candidateProfileIds, enableSelectedForProduction: false },
+            input: {
+              ...input,
+              capabilityDefinitionId,
+              candidateProfileIds,
+              enableSelectedForProduction: false,
+            },
           })
         case 'rollback':
           return runtime.rollbackFlowModelLabUseCase.execute({
