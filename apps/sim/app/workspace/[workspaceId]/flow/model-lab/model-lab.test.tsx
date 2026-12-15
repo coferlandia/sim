@@ -15,8 +15,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 vi.mock('@/lib/auth/client', () => authClientMock)
 
-import { ModelLab } from '@/app/workspace/[workspaceId]/flow/model-lab/model-lab'
 import type { FlowModelLabSnapshot } from '@/lib/flow/contracts'
+import { ModelLab } from '@/app/workspace/[workspaceId]/flow/model-lab/model-lab'
 
 const capabilityDefinitionId = '11111111-1111-4111-8111-111111111111'
 const ids = [
@@ -221,7 +221,9 @@ describe('Native Model Lab global editor', () => {
       act(() => button('Restore selected version')?.click())
       await flush()
       await flush()
-      const rollbacks = request.mock.calls.filter(([contract]) => contract.path.endsWith('/rollback'))
+      const rollbacks = request.mock.calls.filter(([contract]) =>
+        contract.path.endsWith('/rollback')
+      )
       expect(rollbacks).toHaveLength(1)
       expect(rollbacks[0][1].body).toEqual({
         capabilityDefinitionId,
