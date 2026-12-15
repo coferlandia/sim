@@ -23,7 +23,7 @@ vi.mock('@/lib/flow/application/model-lab', async () => {
 import { POST } from '@/app/api/flow/model-lab/capabilities/route'
 
 const body = {}
-const projection = []
+const projection: [] = []
 
 async function request(payload: unknown = body, query = '') {
   const response = await POST(
