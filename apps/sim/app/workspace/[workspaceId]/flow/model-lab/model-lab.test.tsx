@@ -198,7 +198,9 @@ describe('Native Model Lab global editor', () => {
       expect(refreshedPrimary.value).toBe(ids[1])
       expect(refreshedFallback1.value).toBe(ids[0])
       expect(refreshedFallback2.value).toBe(ids[2])
-      expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true)
+      expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(
+        true
+      )
       expect(button('Save global route')?.disabled).toBe(false)
       act(() => button('Save global route')?.click())
       expect(confirm).toHaveBeenCalledTimes(1)
@@ -257,8 +259,8 @@ describe('Native Model Lab global editor', () => {
       })
       await flush()
       expect(
-        container.querySelector<HTMLInputElement>('input[name="rollback-version"]:checked')?.parentElement
-          ?.textContent
+        container.querySelector<HTMLInputElement>('input[name="rollback-version"]:checked')
+          ?.parentElement?.textContent
       ).toContain(historical.route_version_id)
       expect(button('Restore selected version')?.disabled).toBe(false)
       confirm.mockReturnValue(false)
@@ -283,7 +285,9 @@ describe('Native Model Lab global editor', () => {
       })
       expect(container.textContent).toContain('version 3')
       expect(container.querySelector('input[name="rollback-version"]:checked')).toBeNull()
-      expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false)
+      expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(
+        false
+      )
       expect(
         [...container.querySelectorAll('select')].slice(1).map((select) => select.value)
       ).toEqual(ids)

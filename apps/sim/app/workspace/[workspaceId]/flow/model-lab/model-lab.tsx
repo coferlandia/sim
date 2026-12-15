@@ -380,7 +380,9 @@ function RouteEditor({
                         disabled ||
                         version.route_version_id === snapshot.explicit_route?.route_version_id
                       }
-                      onChange={() => onDraftChange({ ...draft, rollback: version.route_version_id })}
+                      onChange={() =>
+                        onDraftChange({ ...draft, rollback: version.route_version_id })
+                      }
                     />
                     <span>
                       v{version.version} — {version.published_at}
