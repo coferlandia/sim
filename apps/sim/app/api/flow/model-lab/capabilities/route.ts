@@ -2,10 +2,10 @@ import { NextResponse } from 'next/server'
 import { readFlowModelLabCapabilitiesContract } from '@/lib/api/contracts/flow'
 import {
   defineInternalJsonRoute,
-  internalOrchestrationErrorPolicy,
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
+import { internalOrganizationErrorPolicy } from '@/lib/api/server/routes/organizations'
 import { readFlowModelLabCapabilitiesUseCase } from '@/lib/flow/application/model-lab'
 import { flowModelLabOperations } from '@/lib/flow/application/operations'
 import { getFlowStudioEnabledConfig } from '@/lib/flow/config.server'
@@ -17,7 +17,7 @@ export const POST = defineInternalJsonRoute({
   auth: internalSessionAuth,
   operation: flowModelLabOperations.capabilities,
   rateLimit: internalRateLimits.user({ bucketName: 'flow.model_lab.capabilities' }),
-  errorPolicy: internalOrchestrationErrorPolicy,
+  errorPolicy: internalOrganizationErrorPolicy,
   parseOptions: {
     maxBodyBytes: 8192,
     validationErrorResponse: () =>

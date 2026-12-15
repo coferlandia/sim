@@ -103,6 +103,13 @@ function ModelLabSession({
   )
 }
 
+interface RouteDraft {
+  routeIdentity: string
+  ids: string[]
+  enable: boolean
+  rollback: string
+}
+
 function CapabilityLab({
   userId,
   sessionId,
@@ -120,7 +127,40 @@ function CapabilityLab({
   const mutation = useFlowModelLabMutation()
   const [needsCheck, setNeedsCheck] = useState(false)
   const [notice, setNotice] = useState('')
+  const [draft, setDraft] = useState<RouteDraft | null>(null)
   const locked = useRef(false)
+  const snapshot = catalogReady ? query.data : undefined
+  // Keep only local edits while fresh server evidence is concealed.
+  if (snapshot) {
+    const routeIdentity = JSON.stringify([
+      snapshot.explicit_route?.route_version_id,
+      snapshot.effective_route?.route_version_id,
+    ])
+    if (!draft || draft.routeIdentity !== routeIdentity) {
+      const currentIds = snapshot.explicit_route?.candidate_profile_ids ?? []
+      setDraft({
+        routeIdentity,
+        ids: currentIds.length === 3 ? [...currentIds] : ['', '', ''],
+        enable: false,
+        rollback: '',
+      })
+    } else {
+      const ids = draft.ids.map((id) =>
+        snapshot.profiles.some((profile) => profile.profile_id === id && profile.compatible)
+          ? id
+          : ''
+      )
+      const rollback =
+        snapshot.explicit_route &&
+        draft.rollback !== snapshot.explicit_route.route_version_id &&
+        snapshot.history.some((version) => version.route_version_id === draft.rollback)
+          ? draft.rollback
+          : ''
+      if (ids.some((id, index) => id !== draft.ids[index]) || rollback !== draft.rollback) {
+        setDraft({ ...draft, ids, rollback })
+      }
+    }
+  }
   async function checkStatus() {
     setNotice('')
     const checked = await query.refetch()
@@ -191,10 +231,11 @@ function CapabilityLab({
             Retry
           </button>
         </section>
-      ) : (
+      ) : snapshot && draft ? (
         <RouteEditor
-          key={query.data.explicit_route?.route_version_id ?? 'no-explicit-route'}
-          snapshot={query.data}
+          snapshot={snapshot}
+          draft={draft}
+          onDraftChange={setDraft}
           disabled={mutation.isPending || needsCheck}
           onSave={(candidateProfileIds, enableSelectedForProduction) =>
             void change({
@@ -206,28 +247,27 @@ function CapabilityLab({
             void change({ kind: 'rollback', body: { capabilityDefinitionId, sourceVersionId } })
           }
         />
-      )}
+      ) : null}
     </div>
   )
 }
 
 function RouteEditor({
   snapshot,
+  draft,
+  onDraftChange,
   disabled,
   onSave,
   onRollback,
 }: {
   snapshot: FlowModelLabSnapshot
+  draft: RouteDraft
+  onDraftChange: (draft: RouteDraft) => void
   disabled: boolean
   onSave: (candidateProfileIds: string[], enableSelectedForProduction: boolean) => void
   onRollback: (sourceVersionId: string) => void
 }) {
-  const currentIds = snapshot.explicit_route?.candidate_profile_ids ?? []
-  const [ids, setIds] = useState<string[]>(() =>
-    currentIds.length === 3 ? [...currentIds] : ['', '', '']
-  )
-  const [enable, setEnable] = useState(false)
-  const [rollback, setRollback] = useState('')
+  const { ids, enable, rollback } = draft
   const profileFor = (id: string) => snapshot.profiles.find((profile) => profile.profile_id === id)
   const valid =
     ids.every((id) => {
@@ -275,9 +315,10 @@ function RouteEditor({
                 className={control}
                 value={ids[index] ?? ''}
                 onChange={(event) =>
-                  setIds((previous) =>
-                    previous.map((id, i) => (i === index ? event.target.value : id))
-                  )
+                  onDraftChange({
+                    ...draft,
+                    ids: ids.map((id, i) => (i === index ? event.target.value : id)),
+                  })
                 }
               >
                 <option value=''>Select profile</option>
@@ -304,7 +345,7 @@ function RouteEditor({
             <input
               type='checkbox'
               checked={enable}
-              onChange={(event) => setEnable(event.target.checked)}
+              onChange={(event) => onDraftChange({ ...draft, enable: event.target.checked })}
             />
             Enable selected profiles for production globally
           </label>
@@ -339,7 +380,7 @@ function RouteEditor({
                         disabled ||
                         version.route_version_id === snapshot.explicit_route?.route_version_id
                       }
-                      onChange={() => setRollback(version.route_version_id)}
+                      onChange={() => onDraftChange({ ...draft, rollback: version.route_version_id })}
                     />
                     <span>
                       v{version.version} — {version.published_at}

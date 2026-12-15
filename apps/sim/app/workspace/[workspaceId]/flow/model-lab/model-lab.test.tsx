@@ -25,6 +25,7 @@ const ids = [
   '55555555-5555-4555-8555-555555555555',
   '66666666-6666-4666-8666-666666666666',
 ]
+const incompatibleId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const capability = {
   capability_definition_id: capabilityDefinitionId,
   key: 'fixture',
@@ -35,7 +36,7 @@ const capability = {
 const snapshot: FlowModelLabSnapshot = {
   capability,
   scope: { type: 'system', tenant_id: null, workflow_id: null },
-  profiles: ids.map((id, index) => ({
+  profiles: [...ids, incompatibleId].map((id, index) => ({
     profile_id: id,
     profile_key: `fixture-${index}`,
     profile_name: `Fixture ${index}`,
@@ -44,7 +45,7 @@ const snapshot: FlowModelLabSnapshot = {
     model: `fixture-${index}`,
     display_name: `Profile ${index}`,
     production_eligible: index !== 2,
-    compatible: true,
+    compatible: id !== incompatibleId,
     evidence_badge: 'untested',
     provider_state: 'unknown',
     billing_mode: 'paid',
@@ -159,11 +160,16 @@ describe('Native Model Lab global editor', () => {
       const [, primary, fallback1, fallback2] = [...container.querySelectorAll('select')]
       expect(fallback2.querySelector(`option[value="${ids[2]}"]`)).toHaveProperty('disabled', true)
       choose(primary, ids[1])
+      expect(fallback1.querySelector(`option[value="${ids[1]}"]`)).toHaveProperty('disabled', true)
       choose(fallback1, ids[0])
       expect(button('Save global route')?.disabled).toBe(true)
       const checkbox = container.querySelector<HTMLInputElement>('input[type="checkbox"]')
       expect(checkbox).not.toBeNull()
       act(() => checkbox?.click())
+      expect(fallback2.querySelector(`option[value="${incompatibleId}"]`)).toHaveProperty(
+        'disabled',
+        true
+      )
       choose(fallback2, ids[2])
       expect(button('Save global route')?.disabled).toBe(false)
       // Refetch hides server projections, but must preserve the local draft.
@@ -278,7 +284,9 @@ describe('Native Model Lab global editor', () => {
       expect(container.textContent).toContain('version 3')
       expect(container.querySelector('input[name="rollback-version"]:checked')).toBeNull()
       expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false)
-      expect([...container.querySelectorAll('select')].slice(1).map((select) => select.value)).toEqual(ids)
+      expect(
+        [...container.querySelectorAll('select')].slice(1).map((select) => select.value)
+      ).toEqual(ids)
       expect(container.textContent).toContain('Global route updated.')
       expect(button('Check status')).toBeUndefined()
       expect(

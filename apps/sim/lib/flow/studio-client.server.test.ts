@@ -1396,6 +1396,44 @@ describe('Flow Studio global Model Lab client', () => {
     ).rejects.toMatchObject({ code: 'unavailable' })
   })
 
+  it('projects only exact Model Lab rejection responses and bounds mutation receipts separately', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: 'model_lab_rejected' }), { status: 422 })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: 'model_lab_request_invalid' }), { status: 422 })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: 'organization_not_found' }), { status: 404 })
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: 'model_lab_rejected', extra: true }), {
+          status: 422,
+        })
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify(snapshot) + ' '.repeat(64 * 1024)))
+      .mockResolvedValueOnce(new Response(JSON.stringify(version) + ' '.repeat(64 * 1024)))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(requestFlowModelLabSave(save)).rejects.toMatchObject({
+      code: 'validation',
+      message: 'Model Lab request rejected',
+    })
+    await expect(
+      requestFlowModelLabRollback({ ...actor, capabilityDefinitionId, sourceVersionId })
+    ).rejects.toMatchObject({ code: 'validation', message: 'Model Lab request rejected' })
+    await expect(requestFlowModelLabCapabilities(actor)).rejects.toMatchObject({
+      code: 'not_found',
+      message: 'Organization not found',
+    })
+    const read = { ...actor, capabilityDefinitionId }
+    await expect(requestFlowModelLabSnapshot(read)).rejects.toMatchObject({ code: 'unavailable' })
+    await expect(requestFlowModelLabSnapshot(read)).resolves.toEqual(snapshot)
+    await expect(requestFlowModelLabSave(save)).rejects.toMatchObject({ code: 'unavailable' })
+    expect(fetchMock).toHaveBeenCalledTimes(6)
+  })
+
   it('sanitizes a lost mutation response and never retries automatically', async () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error('private diagnostic'))
     vi.stubGlobal('fetch', fetchMock)
