@@ -72,13 +72,13 @@ describe('Model Lab snapshot native route', () => {
     expect(execute).not.toHaveBeenCalled()
   })
   it('projects the native organization membership denial', async () => {
-    authorize.mockRejectedValueOnce(new OrganizationMembershipNotFoundError())
+    execute.mockRejectedValueOnce(new OrganizationMembershipNotFoundError())
     const response = await request()
     expect(response.status).toBe(403)
     await expect(response.json()).resolves.toEqual({
       error: 'Forbidden - Not a member of this organization',
     })
-    expect(execute).not.toHaveBeenCalled()
+    expect(execute).toHaveBeenCalledTimes(1)
   })
   it('uses only configured organization and exact request body', async () => {
     const response = await request()

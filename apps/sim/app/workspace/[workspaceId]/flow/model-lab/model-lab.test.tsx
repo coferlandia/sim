@@ -3,6 +3,7 @@
  */
 import { act } from 'react'
 import { flushMacrotask } from '@sim/testing'
+import { createDeferred, type Deferred } from '@sim/testing/helpers/deferred'
 import {
   apiClientRequestMock,
   apiClientRequestMockFns,
@@ -93,10 +94,11 @@ describe('Native Model Lab global editor', () => {
       contract_version: null,
     }
     let currentSnapshot = snapshot
+    let pendingSnapshot: Deferred<FlowModelLabSnapshot> | undefined
     request.mockImplementation(async (contract) => {
       if (contract.path.endsWith('/capabilities'))
         return [{ ...capability, description: null, owner: 'fixture' }]
-      if (contract.path.endsWith('/snapshot')) return currentSnapshot
+      if (contract.path.endsWith('/snapshot')) return pendingSnapshot?.promise ?? currentSnapshot
       if (contract.path.endsWith('/save')) throw new Error('response lost')
       if (contract.path.endsWith('/rollback')) {
         const restored = {
@@ -165,8 +167,23 @@ describe('Native Model Lab global editor', () => {
       choose(fallback2, ids[2])
       expect(button('Save global route')?.disabled).toBe(false)
       // Refetch hides server projections, but must preserve the local draft.
+      pendingSnapshot = createDeferred<FlowModelLabSnapshot>()
+      const readsBeforeRefresh = request.mock.calls.filter(([contract]) =>
+        contract.path.endsWith('/snapshot')
+      ).length
+      act(() => {
+        void client.invalidateQueries({ queryKey: ['flow', 'model-lab'] })
+      })
+      await flush()
+      expect(
+        request.mock.calls.filter(([contract]) => contract.path.endsWith('/snapshot'))
+      ).toHaveLength(readsBeforeRefresh + 1)
+      expect(button('Save global route')).toBeUndefined()
+      expect(container.querySelector('input[type="checkbox"]')).toBeNull()
+      const completedRefresh = pendingSnapshot
+      pendingSnapshot = undefined
       await act(async () => {
-        await client.invalidateQueries({ queryKey: ['flow', 'model-lab'] })
+        completedRefresh.resolve(currentSnapshot)
       })
       await flush()
       const [, refreshedPrimary, refreshedFallback1, refreshedFallback2] = [
@@ -221,8 +238,16 @@ describe('Native Model Lab global editor', () => {
       expect(currentVersion.disabled).toBe(true)
       expect(button('Restore selected version')?.disabled).toBe(true)
       act(() => historicalVersion.click())
+      pendingSnapshot = createDeferred<FlowModelLabSnapshot>()
+      act(() => {
+        void client.invalidateQueries({ queryKey: ['flow', 'model-lab'] })
+      })
+      await flush()
+      expect(button('Restore selected version')).toBeUndefined()
+      const completedHistoryRefresh = pendingSnapshot
+      pendingSnapshot = undefined
       await act(async () => {
-        await client.invalidateQueries({ queryKey: ['flow', 'model-lab'] })
+        completedHistoryRefresh.resolve(currentSnapshot)
       })
       await flush()
       expect(
