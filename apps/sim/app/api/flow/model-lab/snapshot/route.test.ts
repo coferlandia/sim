@@ -11,12 +11,32 @@ vi.mock('@/lib/flow/config.server', () => ({
 }))
 vi.mock('@/lib/flow/application/model-lab', async () => {
   const { flowModelLabOperations } = await import('@/lib/flow/application/operations')
-  return { readFlowModelLabSnapshotUseCase: { operation: flowModelLabOperations.snapshot, execute, authorize } }
+  return {
+    readFlowModelLabSnapshotUseCase: {
+      operation: flowModelLabOperations.snapshot,
+      execute,
+      authorize,
+    },
+  }
 })
+
 import { POST } from '@/app/api/flow/model-lab/snapshot/route'
 
-const body = {"capabilityDefinitionId":"11111111-1111-4111-8111-111111111111"}
-const projection = {"capability":{"capability_definition_id":"11111111-1111-4111-8111-111111111111","key":"fixture","name":"Fixture","version":1,"required_model_features":[]},"scope":{"type":"system","tenant_id":null,"workflow_id":null},"profiles":[],"explicit_route":null,"effective_route":null,"history":[]}
+const body = { capabilityDefinitionId: '11111111-1111-4111-8111-111111111111' }
+const projection = {
+  capability: {
+    capability_definition_id: '11111111-1111-4111-8111-111111111111',
+    key: 'fixture',
+    name: 'Fixture',
+    version: 1,
+    required_model_features: [],
+  },
+  scope: { type: 'system', tenant_id: null, workflow_id: null },
+  profiles: [],
+  explicit_route: null,
+  effective_route: null,
+  history: [],
+}
 
 async function request(payload: unknown = body, query = '') {
   const response = await POST(
@@ -54,10 +74,12 @@ describe('Model Lab snapshot native route', () => {
     const response = await request()
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual(projection)
-    expect(execute).toHaveBeenCalledWith(expect.objectContaining({
-      principal: { kind: 'session', userId: 'operator-1', sessionId: 'session-1' },
-      input: { ...body, organizationId: 'operator-org' },
-    }))
+    expect(execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        principal: { kind: 'session', userId: 'operator-1', sessionId: 'session-1' },
+        input: { ...body, organizationId: 'operator-org' },
+      })
+    )
   })
   it('rejects browser authority and extraneous queries', async () => {
     for (const field of ['organizationId', 'actorUserId', 'workspaceId', 'tenantId']) {

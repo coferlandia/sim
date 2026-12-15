@@ -11,8 +11,15 @@ vi.mock('@/lib/flow/config.server', () => ({
 }))
 vi.mock('@/lib/flow/application/model-lab', async () => {
   const { flowModelLabOperations } = await import('@/lib/flow/application/operations')
-  return { readFlowModelLabCapabilitiesUseCase: { operation: flowModelLabOperations.capabilities, execute, authorize } }
+  return {
+    readFlowModelLabCapabilitiesUseCase: {
+      operation: flowModelLabOperations.capabilities,
+      execute,
+      authorize,
+    },
+  }
 })
+
 import { POST } from '@/app/api/flow/model-lab/capabilities/route'
 
 const body = {}
@@ -54,10 +61,12 @@ describe('Model Lab capabilities native route', () => {
     const response = await request()
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual(projection)
-    expect(execute).toHaveBeenCalledWith(expect.objectContaining({
-      principal: { kind: 'session', userId: 'operator-1', sessionId: 'session-1' },
-      input: { ...body, organizationId: 'operator-org' },
-    }))
+    expect(execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        principal: { kind: 'session', userId: 'operator-1', sessionId: 'session-1' },
+        input: { ...body, organizationId: 'operator-org' },
+      })
+    )
   })
   it('rejects browser authority and extraneous queries', async () => {
     for (const field of ['organizationId', 'actorUserId', 'workspaceId', 'tenantId']) {

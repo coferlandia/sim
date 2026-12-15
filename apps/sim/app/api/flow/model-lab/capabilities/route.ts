@@ -23,7 +23,10 @@ export const POST = defineInternalJsonRoute({
     validationErrorResponse: () =>
       NextResponse.json({ error: 'Invalid Model Lab request' }, { status: 400 }),
   },
-  mapInput: ({ body }) => ({ ...body, organizationId: getFlowStudioEnabledConfig().organizationId }),
+  mapInput: ({ body }) => ({
+    ...body,
+    organizationId: getFlowStudioEnabledConfig().organizationId,
+  }),
   useCase: readFlowModelLabCapabilitiesUseCase,
   staticResponseHeaders: { 'Cache-Control': 'private, no-store' },
 })

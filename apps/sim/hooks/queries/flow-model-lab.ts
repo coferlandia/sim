@@ -25,7 +25,10 @@ export const flowModelLabKeys = {
     [...flowModelLabKeys.all, userId, sessionId, 'snapshot', capabilityDefinitionId] as const,
 }
 
-function conceal<T extends { data: unknown; isFetching: boolean; isError: boolean }>(query: T, enabled: boolean) {
+function conceal<T extends { data: unknown; isFetching: boolean; isError: boolean }>(
+  query: T,
+  enabled: boolean
+) {
   return !enabled || query.isFetching || query.isError ? { ...query, data: undefined } : query
 }
 
@@ -33,7 +36,13 @@ export function useFlowModelLabCapabilities(identity: Identity) {
   const enabled = Boolean(identity.userId && identity.sessionId)
   const query = useQuery({
     queryKey: flowModelLabKeys.capabilities(identity),
-    queryFn: ({ signal }) => requestJson(readFlowModelLabCapabilitiesContract, { params: {}, query: {}, body: {}, signal }),
+    queryFn: ({ signal }) =>
+      requestJson(readFlowModelLabCapabilitiesContract, {
+        params: {},
+        query: {},
+        body: {},
+        signal,
+      }),
     enabled,
     staleTime: 0,
     retry: false,
@@ -47,9 +56,13 @@ export function useFlowModelLabSnapshot(identity: SnapshotIdentity) {
   const enabled = Boolean(identity.userId && identity.sessionId && identity.capabilityDefinitionId)
   const query = useQuery({
     queryKey: flowModelLabKeys.snapshot(identity),
-    queryFn: ({ signal }) => requestJson(readFlowModelLabSnapshotContract, {
-      params: {}, query: {}, body: { capabilityDefinitionId: identity.capabilityDefinitionId as string }, signal,
-    }),
+    queryFn: ({ signal }) =>
+      requestJson(readFlowModelLabSnapshotContract, {
+        params: {},
+        query: {},
+        body: { capabilityDefinitionId: identity.capabilityDefinitionId as string },
+        signal,
+      }),
     enabled,
     staleTime: 0,
     retry: false,
@@ -70,7 +83,11 @@ export function useFlowModelLabMutation() {
       if (mutation.kind === 'save') {
         return requestJson(saveFlowModelLabContract, { params: {}, query: {}, body: mutation.body })
       }
-      return requestJson(rollbackFlowModelLabContract, { params: {}, query: {}, body: mutation.body })
+      return requestJson(rollbackFlowModelLabContract, {
+        params: {},
+        query: {},
+        body: mutation.body,
+      })
     },
   })
 }

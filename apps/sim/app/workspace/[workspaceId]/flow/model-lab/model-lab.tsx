@@ -1,14 +1,14 @@
 'use client'
 
-import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import { useSession } from '@/lib/auth/client'
+import type { FlowModelLabSnapshot } from '@/lib/flow/contracts'
 import {
   useFlowModelLabCapabilities,
   useFlowModelLabMutation,
   useFlowModelLabSnapshot,
 } from '@/hooks/queries/flow-model-lab'
-import { useSession } from '@/lib/auth/client'
-import type { FlowModelLabSnapshot } from '@/lib/flow/contracts'
 
 const control = 'rounded-md border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-sm text-[var(--text-primary)] disabled:opacity-50'
 const card = 'rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-4 sm:p-6'
@@ -34,7 +34,7 @@ function ModelLabSession({ workspaceId, userId, sessionId }: { workspaceId: stri
   return (
     <main className='mx-auto flex w-full max-w-5xl flex-col gap-5 p-4 sm:p-8'>
       <header>
-        <Link className='text-sm text-[var(--text-muted)]' href={`/workspace/${workspaceId}/flow`}>Back to Flow</Link>
+        <Link className='text-[var(--text-muted)] text-sm' href={`/workspace/${workspaceId}/flow`}>Back to Flow</Link>
         <h1 className='mt-2 font-semibold text-2xl text-[var(--text-primary)]'>Model Lab — global system routes</h1>
         <p className='text-sm text-[var(--text-muted)]'>Changes affect the configured Flow system, not just this workspace.</p>
       </header>

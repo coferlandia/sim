@@ -6,7 +6,11 @@ export const metadata: Metadata = {
   robots: { index: false },
 }
 
-export default async function FlowModelLabPage({ params }: { params: Promise<{ workspaceId: string }> }) {
+export default async function FlowModelLabPage({
+  params,
+}: {
+  params: Promise<{ workspaceId: string }>
+}) {
   const { workspaceId } = await params
   return <ModelLab workspaceId={workspaceId} />
 }

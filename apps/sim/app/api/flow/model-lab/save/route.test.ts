@@ -13,10 +13,29 @@ vi.mock('@/lib/flow/application/model-lab', async () => {
   const { flowModelLabOperations } = await import('@/lib/flow/application/operations')
   return { saveFlowModelLabUseCase: { operation: flowModelLabOperations.save, execute, authorize } }
 })
+
 import { POST } from '@/app/api/flow/model-lab/save/route'
 
-const body = {"capabilityDefinitionId":"11111111-1111-4111-8111-111111111111","candidateProfileIds":["44444444-4444-4444-8444-444444444444","55555555-5555-4555-8555-555555555555","66666666-6666-4666-8666-666666666666"],"enableSelectedForProduction":false}
-const projection = {"route_version_id":"22222222-2222-4222-8222-222222222222","version":2,"candidate_profile_ids":["44444444-4444-4444-8444-444444444444","55555555-5555-4555-8555-555555555555","66666666-6666-4666-8666-666666666666"],"contract_version":null,"published_at":"2026-12-14T12:00:00Z"}
+const body = {
+  capabilityDefinitionId: '11111111-1111-4111-8111-111111111111',
+  candidateProfileIds: [
+    '44444444-4444-4444-8444-444444444444',
+    '55555555-5555-4555-8555-555555555555',
+    '66666666-6666-4666-8666-666666666666',
+  ],
+  enableSelectedForProduction: false,
+}
+const projection = {
+  route_version_id: '22222222-2222-4222-8222-222222222222',
+  version: 2,
+  candidate_profile_ids: [
+    '44444444-4444-4444-8444-444444444444',
+    '55555555-5555-4555-8555-555555555555',
+    '66666666-6666-4666-8666-666666666666',
+  ],
+  contract_version: null,
+  published_at: '2026-12-14T12:00:00Z',
+}
 
 async function request(payload: unknown = body, query = '') {
   const response = await POST(
@@ -54,10 +73,12 @@ describe('Model Lab save native route', () => {
     const response = await request()
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual(projection)
-    expect(execute).toHaveBeenCalledWith(expect.objectContaining({
-      principal: { kind: 'session', userId: 'operator-1', sessionId: 'session-1' },
-      input: { ...body, organizationId: 'operator-org' },
-    }))
+    expect(execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        principal: { kind: 'session', userId: 'operator-1', sessionId: 'session-1' },
+        input: { ...body, organizationId: 'operator-org' },
+      })
+    )
   })
   it('rejects browser authority and extraneous queries', async () => {
     for (const field of ['organizationId', 'actorUserId', 'workspaceId', 'tenantId']) {

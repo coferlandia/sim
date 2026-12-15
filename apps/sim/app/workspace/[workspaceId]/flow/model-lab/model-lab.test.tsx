@@ -3,7 +3,10 @@
  */
 import { act } from 'react'
 import { flushMacrotask } from '@sim/testing'
-import { apiClientRequestMock, apiClientRequestMockFns } from '@sim/testing/mocks/api-client-request.mock'
+import {
+  apiClientRequestMock,
+  apiClientRequestMockFns,
+} from '@sim/testing/mocks/api-client-request.mock'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
@@ -20,21 +23,38 @@ const ids = [
   '55555555-5555-4555-8555-555555555555',
   '66666666-6666-4666-8666-666666666666',
 ]
-const capability = { capability_definition_id: capabilityDefinitionId, key: 'fixture', name: 'Fixture', version: 1, required_model_features: [] }
+const capability = {
+  capability_definition_id: capabilityDefinitionId,
+  key: 'fixture',
+  name: 'Fixture',
+  version: 1,
+  required_model_features: [],
+}
 const snapshot = {
   capability,
   scope: { type: 'system', tenant_id: null, workflow_id: null },
   profiles: ids.map((id, index) => ({
-    profile_id: id, profile_key: `fixture-${index}`, profile_name: `Fixture ${index}`,
-    profile_version: 1, provider: 'fixture', model: `fixture-${index}`, display_name: `Profile ${index}`,
-    production_eligible: index !== 2, compatible: true, evidence_badge: 'untested',
-    provider_state: 'unknown', billing_mode: 'paid',
+    profile_id: id,
+    profile_key: `fixture-${index}`,
+    profile_name: `Fixture ${index}`,
+    profile_version: 1,
+    provider: 'fixture',
+    model: `fixture-${index}`,
+    display_name: `Profile ${index}`,
+    production_eligible: index !== 2,
+    compatible: true,
+    evidence_badge: 'untested',
+    provider_state: 'unknown',
+    billing_mode: 'paid',
   })),
   explicit_route: null,
   effective_route: {
     route_id: '22222222-2222-4222-8222-222222222222',
     route_version_id: '33333333-3333-4333-8333-333333333333',
-    version: 1, candidate_profile_ids: [ids[0]], contract_version: null, source: 'system_default',
+    version: 1,
+    candidate_profile_ids: [ids[0]],
+    contract_version: null,
+    source: 'system_default',
   },
   history: [],
 }
@@ -53,18 +73,25 @@ describe('Native Model Lab global editor', () => {
     })
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     request.mockImplementation(async (contract) => {
-      if (contract.path.endsWith('/capabilities')) return [{ ...capability, description: null, owner: 'fixture' }]
+      if (contract.path.endsWith('/capabilities'))
+        return [{ ...capability, description: null, owner: 'fixture' }]
       if (contract.path.endsWith('/snapshot')) return snapshot
       if (contract.path.endsWith('/save')) throw new Error('response lost')
       throw new Error('unexpected request')
     })
     const container = document.createElement('div')
     const root = createRoot(container)
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
     const flush = async () => {
-      await act(async () => { await flushMacrotask(); await flushMacrotask() })
+      await act(async () => {
+        await flushMacrotask()
+        await flushMacrotask()
+      })
     }
-    const button = (label: string) => [...container.querySelectorAll('button')].find((element) => element.textContent === label)
+    const button = (label: string) =>
+      [...container.querySelectorAll('button')].find((element) => element.textContent === label)
     function choose(select: HTMLSelectElement, value: string) {
       act(() => {
         select.value = value
@@ -72,11 +99,19 @@ describe('Native Model Lab global editor', () => {
       })
     }
     try {
-      act(() => root.render(<QueryClientProvider client={client}><ModelLab workspaceId='workspace-presentation-only' /></QueryClientProvider>))
+      act(() =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <ModelLab workspaceId='workspace-presentation-only' />
+          </QueryClientProvider>
+        )
+      )
       await flush()
       await flush()
       expect(container.textContent).toContain('Inherited system route')
-      expect(container.textContent).toContain('Configured candidates do not guarantee fallback attempts.')
+      expect(container.textContent).toContain(
+        'Configured candidates do not guarantee fallback attempts.'
+      )
       expect(button('Restore selected version')).toBeUndefined()
       const [, primary, fallback1, fallback2] = [...container.querySelectorAll('select')]
       expect(fallback2.querySelector(`option[value="${ids[2]}"]`)).toHaveProperty('disabled', true)
@@ -90,14 +125,20 @@ describe('Native Model Lab global editor', () => {
       expect(button('Save global route')?.disabled).toBe(false)
       act(() => button('Save global route')?.click())
       expect(confirm).toHaveBeenCalledTimes(1)
-      expect(request.mock.calls.filter(([contract]) => contract.path.endsWith('/save'))).toHaveLength(0)
+      expect(
+        request.mock.calls.filter(([contract]) => contract.path.endsWith('/save'))
+      ).toHaveLength(0)
       confirm.mockReturnValue(true)
       act(() => button('Save global route')?.click())
       await flush()
       await flush()
       const writes = request.mock.calls.filter(([contract]) => contract.path.endsWith('/save'))
       expect(writes).toHaveLength(1)
-      expect(writes[0][1].body).toEqual({ capabilityDefinitionId, candidateProfileIds: [ids[1], ids[0], ids[2]], enableSelectedForProduction: true })
+      expect(writes[0][1].body).toEqual({
+        capabilityDefinitionId,
+        candidateProfileIds: [ids[1], ids[0], ids[2]],
+        enableSelectedForProduction: true,
+      })
       expect(button('Check status')).toBeDefined()
       expect(button('Save global route')?.disabled).toBe(true)
     } finally {
