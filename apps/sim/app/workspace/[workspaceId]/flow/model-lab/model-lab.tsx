@@ -242,8 +242,10 @@ function RouteEditor({
         {snapshot.effective_route ? (
           <>
             <p>
-              {snapshot.explicit_route ? 'Explicit system capability route' : 'Inherited system route'} — version{' '}
-              {snapshot.effective_route.version}
+              {snapshot.explicit_route
+                ? 'Explicit system capability route'
+                : 'Inherited system route'}{' '}
+              — version {snapshot.effective_route.version}
             </p>
             <ol className='mt-2 list-decimal pl-6'>
               {snapshot.effective_route.candidate_profile_ids.map((id, index) => (
@@ -273,7 +275,9 @@ function RouteEditor({
                 className={control}
                 value={ids[index] ?? ''}
                 onChange={(event) =>
-                  setIds((previous) => previous.map((id, i) => (i === index ? event.target.value : id)))
+                  setIds((previous) =>
+                    previous.map((id, i) => (i === index ? event.target.value : id))
+                  )
                 }
               >
                 <option value=''>Select profile</option>
@@ -287,7 +291,8 @@ function RouteEditor({
                       ids.some((id, i) => i !== index && id === profile.profile_id)
                     }
                   >
-                    {profile.display_name} ({profile.provider}/{profile.model}) — {profile.evidence_badge}
+                    {profile.display_name} ({profile.provider}/{profile.model}) —{' '}
+                    {profile.evidence_badge}
                     {profile.production_eligible ? '' : ', not production eligible'}
                     {profile.compatible ? '' : ', incompatible'}
                   </option>
@@ -331,7 +336,8 @@ function RouteEditor({
                       name='rollback-version'
                       checked={rollback === version.route_version_id}
                       disabled={
-                        disabled || version.route_version_id === snapshot.explicit_route?.route_version_id
+                        disabled ||
+                        version.route_version_id === snapshot.explicit_route?.route_version_id
                       }
                       onChange={() => setRollback(version.route_version_id)}
                     />
@@ -348,7 +354,9 @@ function RouteEditor({
             </ul>
             <button
               className={`${control} mt-3`}
-              disabled={disabled || !rollback || rollback === snapshot.explicit_route.route_version_id}
+              disabled={
+                disabled || !rollback || rollback === snapshot.explicit_route.route_version_id
+              }
               onClick={() => onRollback(rollback)}
             >
               Restore selected version
