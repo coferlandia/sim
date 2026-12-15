@@ -16,6 +16,7 @@ vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 vi.mock('@/lib/auth/client', () => authClientMock)
 
 import { ModelLab } from '@/app/workspace/[workspaceId]/flow/model-lab/model-lab'
+import type { FlowModelLabSnapshot } from '@/lib/flow/contracts'
 
 const capabilityDefinitionId = '11111111-1111-4111-8111-111111111111'
 const ids = [
@@ -30,7 +31,7 @@ const capability = {
   version: 1,
   required_model_features: [],
 }
-const snapshot = {
+const snapshot: FlowModelLabSnapshot = {
   capability,
   scope: { type: 'system', tenant_id: null, workflow_id: null },
   profiles: ids.map((id, index) => ({
@@ -71,11 +72,52 @@ describe('Native Model Lab global editor', () => {
       data: { user: { id: 'operator' }, session: { id: 'session' } },
     })
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const historical = {
+      route_version_id: '77777777-7777-4777-8777-777777777777',
+      version: 1,
+      candidate_profile_ids: [...ids],
+      contract_version: null,
+      published_at: '2026-12-01T00:00:00Z',
+    }
+    const saved = {
+      ...historical,
+      route_version_id: '88888888-8888-4888-8888-888888888888',
+      version: 2,
+      candidate_profile_ids: [ids[1], ids[0], ids[2]],
+    }
+    const explicitRoute = {
+      route_id: '99999999-9999-4999-8999-999999999999',
+      route_version_id: saved.route_version_id,
+      version: saved.version,
+      candidate_profile_ids: saved.candidate_profile_ids,
+      contract_version: null,
+    }
+    let currentSnapshot = snapshot
     request.mockImplementation(async (contract) => {
       if (contract.path.endsWith('/capabilities'))
         return [{ ...capability, description: null, owner: 'fixture' }]
-      if (contract.path.endsWith('/snapshot')) return snapshot
+      if (contract.path.endsWith('/snapshot')) return currentSnapshot
       if (contract.path.endsWith('/save')) throw new Error('response lost')
+      if (contract.path.endsWith('/rollback')) {
+        const restored = {
+          ...historical,
+          route_version_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          version: 3,
+        }
+        const route = {
+          ...explicitRoute,
+          route_version_id: restored.route_version_id,
+          version: restored.version,
+          candidate_profile_ids: restored.candidate_profile_ids,
+        }
+        currentSnapshot = {
+          ...currentSnapshot,
+          explicit_route: route,
+          effective_route: { ...route, source: 'system_capability' },
+          history: [restored, saved, historical],
+        }
+        return { ...restored, source_version_id: historical.route_version_id }
+      }
       throw new Error('unexpected request')
     })
     const container = document.createElement('div')
@@ -140,6 +182,57 @@ describe('Native Model Lab global editor', () => {
       })
       expect(button('Check status')).toBeDefined()
       expect(button('Save global route')?.disabled).toBe(true)
+
+      currentSnapshot = {
+        ...snapshot,
+        profiles: snapshot.profiles.map((profile) => ({ ...profile, production_eligible: true })),
+        explicit_route: explicitRoute,
+        effective_route: { ...explicitRoute, source: 'system_capability' },
+        history: [saved, historical],
+      }
+      const snapshotReads = request.mock.calls.filter(([contract]) =>
+        contract.path.endsWith('/snapshot')
+      ).length
+      act(() => button('Check status')?.click())
+      await flush()
+      await flush()
+      expect(
+        request.mock.calls.filter(([contract]) => contract.path.endsWith('/snapshot'))
+      ).toHaveLength(snapshotReads + 1)
+      expect(button('Check status')).toBeUndefined()
+      expect(container.textContent).toContain('Explicit system capability route')
+      expect(button('Save global route')?.disabled).toBe(false)
+      const [currentVersion, historicalVersion] = [
+        ...container.querySelectorAll<HTMLInputElement>('input[name="rollback-version"]'),
+      ]
+      expect(currentVersion.disabled).toBe(true)
+      expect(button('Restore selected version')?.disabled).toBe(true)
+      act(() => historicalVersion.click())
+      expect(button('Restore selected version')?.disabled).toBe(false)
+      confirm.mockReturnValue(false)
+      act(() => button('Restore selected version')?.click())
+      expect(confirm).toHaveBeenLastCalledWith(
+        'Restore this version as a new global system route version?'
+      )
+      expect(
+        request.mock.calls.filter(([contract]) => contract.path.endsWith('/rollback'))
+      ).toHaveLength(0)
+      confirm.mockReturnValue(true)
+      act(() => button('Restore selected version')?.click())
+      await flush()
+      await flush()
+      const rollbacks = request.mock.calls.filter(([contract]) => contract.path.endsWith('/rollback'))
+      expect(rollbacks).toHaveLength(1)
+      expect(rollbacks[0][1].body).toEqual({
+        capabilityDefinitionId,
+        sourceVersionId: historical.route_version_id,
+      })
+      expect(container.textContent).toContain('version 3')
+      expect(container.textContent).toContain('Global route updated.')
+      expect(button('Check status')).toBeUndefined()
+      expect(
+        request.mock.calls.filter(([contract]) => contract.path.endsWith('/save'))
+      ).toHaveLength(1)
     } finally {
       act(() => root.unmount())
       client.clear()
