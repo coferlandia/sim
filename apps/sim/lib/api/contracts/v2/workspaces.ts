@@ -126,7 +126,9 @@ export const v2FlowWorkspaceSummarySchema = z
           .string()
           .uuid()
           .describe('Persistent Flow tenant identifier bound to this Sim workspace.'),
-        status: z.literal('ready').describe('The workspace has a usable persistent Flow tenant binding.'),
+        status: z
+          .literal('ready')
+          .describe('The workspace has a usable persistent Flow tenant binding.'),
       })
       .strict(),
   ])
