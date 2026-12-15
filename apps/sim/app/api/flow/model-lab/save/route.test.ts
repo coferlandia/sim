@@ -14,6 +14,7 @@ vi.mock('@/lib/flow/application/model-lab', async () => {
   return { saveFlowModelLabUseCase: { operation: flowModelLabOperations.save, execute, authorize } }
 })
 
+import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
 import { POST } from '@/app/api/flow/model-lab/save/route'
 
 const body = {
@@ -67,6 +68,15 @@ describe('Model Lab save native route', () => {
       NextResponse.json({ error: 'Rate limited' }, { status: 429 })
     )
     expect((await request()).status).toBe(429)
+    expect(execute).not.toHaveBeenCalled()
+  })
+  it('projects the native organization membership denial', async () => {
+    authorize.mockRejectedValueOnce(new OrganizationMembershipNotFoundError())
+    const response = await request()
+    expect(response.status).toBe(403)
+    await expect(response.json()).resolves.toEqual({
+      error: 'Forbidden - Not a member of this organization',
+    })
     expect(execute).not.toHaveBeenCalled()
   })
   it('uses only configured organization and exact request body', async () => {

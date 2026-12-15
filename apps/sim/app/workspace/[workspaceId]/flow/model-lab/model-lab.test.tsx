@@ -164,6 +164,19 @@ describe('Native Model Lab global editor', () => {
       act(() => checkbox?.click())
       choose(fallback2, ids[2])
       expect(button('Save global route')?.disabled).toBe(false)
+      // Refetch hides server projections, but must preserve the local draft.
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: ['flow', 'model-lab'] })
+      })
+      await flush()
+      const [, refreshedPrimary, refreshedFallback1, refreshedFallback2] = [
+        ...container.querySelectorAll('select'),
+      ]
+      expect(refreshedPrimary.value).toBe(ids[1])
+      expect(refreshedFallback1.value).toBe(ids[0])
+      expect(refreshedFallback2.value).toBe(ids[2])
+      expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true)
+      expect(button('Save global route')?.disabled).toBe(false)
       act(() => button('Save global route')?.click())
       expect(confirm).toHaveBeenCalledTimes(1)
       expect(
@@ -208,6 +221,14 @@ describe('Native Model Lab global editor', () => {
       expect(currentVersion.disabled).toBe(true)
       expect(button('Restore selected version')?.disabled).toBe(true)
       act(() => historicalVersion.click())
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: ['flow', 'model-lab'] })
+      })
+      await flush()
+      expect(
+        container.querySelector<HTMLInputElement>('input[name="rollback-version"]:checked')?.parentElement
+          ?.textContent
+      ).toContain(historical.route_version_id)
       expect(button('Restore selected version')?.disabled).toBe(false)
       confirm.mockReturnValue(false)
       act(() => button('Restore selected version')?.click())
@@ -230,6 +251,9 @@ describe('Native Model Lab global editor', () => {
         sourceVersionId: historical.route_version_id,
       })
       expect(container.textContent).toContain('version 3')
+      expect(container.querySelector('input[name="rollback-version"]:checked')).toBeNull()
+      expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false)
+      expect([...container.querySelectorAll('select')].slice(1).map((select) => select.value)).toEqual(ids)
       expect(container.textContent).toContain('Global route updated.')
       expect(button('Check status')).toBeUndefined()
       expect(
