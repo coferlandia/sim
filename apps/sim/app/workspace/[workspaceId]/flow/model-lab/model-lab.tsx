@@ -10,7 +10,8 @@ import {
   useFlowModelLabSnapshot,
 } from '@/hooks/queries/flow-model-lab'
 
-const control = 'rounded-md border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-sm text-[var(--text-primary)] disabled:opacity-50'
+const control =
+  'rounded-md border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 text-sm text-[var(--text-primary)] disabled:opacity-50'
 const card = 'rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-4 sm:p-6'
 
 export function ModelLab({ workspaceId }: { workspaceId: string }) {
@@ -18,14 +19,29 @@ export function ModelLab({ workspaceId }: { workspaceId: string }) {
   const userId = session?.user?.id
   const sessionId = session?.session?.id
   if (!userId || !sessionId) return null
-  return <ModelLabSession key={JSON.stringify([userId, sessionId])} {...{ workspaceId, userId, sessionId }} />
+  return (
+    <ModelLabSession
+      key={JSON.stringify([userId, sessionId])}
+      {...{ workspaceId, userId, sessionId }}
+    />
+  )
 }
 
-function ModelLabSession({ workspaceId, userId, sessionId }: { workspaceId: string; userId: string; sessionId: string }) {
+function ModelLabSession({
+  workspaceId,
+  userId,
+  sessionId,
+}: {
+  workspaceId: string
+  userId: string
+  sessionId: string
+}) {
   const catalog = useFlowModelLabCapabilities({ userId, sessionId })
   const [selected, setSelected] = useState('')
   const [blocked, setBlocked] = useState(false)
-  const selectedCapability = catalog.data?.find((item) => item.capability_definition_id === selected)
+  const selectedCapability = catalog.data?.find(
+    (item) => item.capability_definition_id === selected
+  )
   useEffect(() => {
     if (!blocked && catalog.data && !selectedCapability) {
       setSelected(catalog.data[0]?.capability_definition_id ?? '')
@@ -34,21 +50,46 @@ function ModelLabSession({ workspaceId, userId, sessionId }: { workspaceId: stri
   return (
     <main className='mx-auto flex w-full max-w-5xl flex-col gap-5 p-4 sm:p-8'>
       <header>
-        <Link className='text-[var(--text-muted)] text-sm' href={`/workspace/${workspaceId}/flow`}>Back to Flow</Link>
-        <h1 className='mt-2 font-semibold text-2xl text-[var(--text-primary)]'>Model Lab — global system routes</h1>
-        <p className='text-sm text-[var(--text-muted)]'>Changes affect the configured Flow system, not just this workspace.</p>
+        <Link className='text-[var(--text-muted)] text-sm' href={`/workspace/${workspaceId}/flow`}>
+          Back to Flow
+        </Link>
+        <h1 className='mt-2 font-semibold text-2xl text-[var(--text-primary)]'>
+          Model Lab — global system routes
+        </h1>
+        <p className='text-[var(--text-muted)] text-sm'>
+          Changes affect the configured Flow system, not just this workspace.
+        </p>
       </header>
-      {catalog.isFetching ? <p role='status'>Loading capabilities…</p> : catalog.isError ? (
-        <section className={card}><p role='alert'>Model Lab is unavailable.</p><button className={control} onClick={() => void catalog.refetch()}>Retry</button></section>
+      {catalog.isFetching ? (
+        <p role='status'>Loading capabilities…</p>
+      ) : catalog.isError ? (
+        <section className={card}>
+          <p role='alert'>Model Lab is unavailable.</p>
+          <button className={control} onClick={() => void catalog.refetch()}>
+            Retry
+          </button>
+        </section>
       ) : selectedCapability ? (
         <>
-          <label className='flex flex-col gap-2'>Capability
-            <select className={control} value={selectedCapability.capability_definition_id} disabled={blocked} onChange={(event) => setSelected(event.target.value)}>
-              {catalog.data?.map((item) => <option key={item.capability_definition_id} value={item.capability_definition_id}>{item.name} ({item.key}) v{item.version}</option>)}
+          <label className='flex flex-col gap-2'>
+            Capability
+            <select
+              className={control}
+              value={selectedCapability.capability_definition_id}
+              disabled={blocked}
+              onChange={(event) => setSelected(event.target.value)}
+            >
+              {catalog.data?.map((item) => (
+                <option key={item.capability_definition_id} value={item.capability_definition_id}>
+                  {item.name} ({item.key}) v{item.version}
+                </option>
+              ))}
             </select>
           </label>
         </>
-      ) : catalog.data?.length === 0 ? <p>No capabilities available.</p> : null}
+      ) : catalog.data?.length === 0 ? (
+        <p>No capabilities available.</p>
+      ) : null}
       {selected && (
         <CapabilityLab
           key={selected}
@@ -63,10 +104,17 @@ function ModelLabSession({ workspaceId, userId, sessionId }: { workspaceId: stri
 }
 
 function CapabilityLab({
-  userId, sessionId, capabilityDefinitionId, catalogReady, onBlocked,
+  userId,
+  sessionId,
+  capabilityDefinitionId,
+  catalogReady,
+  onBlocked,
 }: {
-  userId: string; sessionId: string; capabilityDefinitionId: string
-  catalogReady: boolean; onBlocked: (value: boolean) => void
+  userId: string
+  sessionId: string
+  capabilityDefinitionId: string
+  catalogReady: boolean
+  onBlocked: (value: boolean) => void
 }) {
   const query = useFlowModelLabSnapshot({ userId, sessionId, capabilityDefinitionId })
   const mutation = useFlowModelLabMutation()
@@ -82,8 +130,23 @@ function CapabilityLab({
     }
   }
   async function change(input: Parameters<typeof mutation.mutateAsync>[0]) {
-    if (locked.current || needsCheck || !catalogReady || !query.data || query.isFetching || query.isError) return
-    if (!window.confirm(input.kind === 'save' ? 'Save this global system route?' : 'Restore this version as a new global system route version?')) return
+    if (
+      locked.current ||
+      needsCheck ||
+      !catalogReady ||
+      !query.data ||
+      query.isFetching ||
+      query.isError
+    )
+      return
+    if (
+      !window.confirm(
+        input.kind === 'save'
+          ? 'Save this global system route?'
+          : 'Restore this version as a new global system route version?'
+      )
+    )
+      return
     locked.current = true
     onBlocked(true)
     setNotice('')
@@ -110,37 +173,67 @@ function CapabilityLab({
   return (
     <div className='flex flex-col gap-4'>
       {notice && <p role='status'>{notice}</p>}
-      {needsCheck && <button className={control} disabled={mutation.isPending || query.isFetching} onClick={() => void checkStatus()}>Check status</button>}
-      {query.isFetching ? <p role='status'>Loading route…</p> : query.isError || !query.data ? (
-        <section className={card}><p role='alert'>Route is unavailable.</p><button className={control} onClick={() => void checkStatus()}>Retry</button></section>
+      {needsCheck && (
+        <button
+          className={control}
+          disabled={mutation.isPending || query.isFetching}
+          onClick={() => void checkStatus()}
+        >
+          Check status
+        </button>
+      )}
+      {query.isFetching ? (
+        <p role='status'>Loading route…</p>
+      ) : query.isError || !query.data ? (
+        <section className={card}>
+          <p role='alert'>Route is unavailable.</p>
+          <button className={control} onClick={() => void checkStatus()}>
+            Retry
+          </button>
+        </section>
       ) : (
         <RouteEditor
           key={query.data.explicit_route?.route_version_id ?? 'no-explicit-route'}
           snapshot={query.data}
           disabled={mutation.isPending || needsCheck}
-          onSave={(candidateProfileIds, enableSelectedForProduction) => void change({ kind: 'save', body: { capabilityDefinitionId, candidateProfileIds, enableSelectedForProduction } })}
-          onRollback={(sourceVersionId) => void change({ kind: 'rollback', body: { capabilityDefinitionId, sourceVersionId } })}
+          onSave={(candidateProfileIds, enableSelectedForProduction) =>
+            void change({
+              kind: 'save',
+              body: { capabilityDefinitionId, candidateProfileIds, enableSelectedForProduction },
+            })
+          }
+          onRollback={(sourceVersionId) =>
+            void change({ kind: 'rollback', body: { capabilityDefinitionId, sourceVersionId } })
+          }
         />
       )}
     </div>
   )
 }
 
-function RouteEditor({ snapshot, disabled, onSave, onRollback }: {
+function RouteEditor({
+  snapshot,
+  disabled,
+  onSave,
+  onRollback,
+}: {
   snapshot: FlowModelLabSnapshot
   disabled: boolean
   onSave: (candidateProfileIds: string[], enableSelectedForProduction: boolean) => void
   onRollback: (sourceVersionId: string) => void
 }) {
   const currentIds = snapshot.explicit_route?.candidate_profile_ids ?? []
-  const [ids, setIds] = useState<string[]>(() => currentIds.length === 3 ? [...currentIds] : ['', '', ''])
+  const [ids, setIds] = useState<string[]>(() =>
+    currentIds.length === 3 ? [...currentIds] : ['', '', '']
+  )
   const [enable, setEnable] = useState(false)
   const [rollback, setRollback] = useState('')
   const profileFor = (id: string) => snapshot.profiles.find((profile) => profile.profile_id === id)
-  const valid = ids.every((id) => {
-    const profile = profileFor(id)
-    return Boolean(profile?.compatible && (profile.production_eligible || enable))
-  }) && new Set(ids).size === 3
+  const valid =
+    ids.every((id) => {
+      const profile = profileFor(id)
+      return Boolean(profile?.compatible && (profile.production_eligible || enable))
+    }) && new Set(ids).size === 3
   const policy = snapshot.capability.attempt_policy
   return (
     <div className='grid gap-4 lg:grid-cols-2'>
@@ -148,60 +241,135 @@ function RouteEditor({ snapshot, disabled, onSave, onRollback }: {
         <h2 className='font-semibold text-[var(--text-primary)]'>Effective route</h2>
         {snapshot.effective_route ? (
           <>
-            <p>{snapshot.explicit_route ? 'Explicit system capability route' : 'Inherited system route'} — version {snapshot.effective_route.version}</p>
+            <p>
+              {snapshot.explicit_route ? 'Explicit system capability route' : 'Inherited system route'} — version{' '}
+              {snapshot.effective_route.version}
+            </p>
             <ol className='mt-2 list-decimal pl-6'>
-              {snapshot.effective_route.candidate_profile_ids.map((id, index) => <li key={`${index}:${id}`}>{profileFor(id)?.display_name ?? id}</li>)}
+              {snapshot.effective_route.candidate_profile_ids.map((id, index) => (
+                <li key={`${index}:${id}`}>{profileFor(id)?.display_name ?? id}</li>
+              ))}
             </ol>
           </>
-        ) : <p>No effective route.</p>}
-        <p className='mt-3 text-sm text-[var(--text-muted)]'>
-          {policy ? `Attempt cap: ${policy.max_total_attempts}; semantic repairs: ${policy.semantic_repair_limit}; timeout: ${policy.timeout_seconds}s; lease: ${policy.attempt_lease_seconds}s.` : 'Effective attempt policy is not available from this receiver.'}
-          {' '}Configured candidates do not guarantee fallback attempts.
+        ) : (
+          <p>No effective route.</p>
+        )}
+        <p className='mt-3 text-[var(--text-muted)] text-sm'>
+          {policy
+            ? `Attempt cap: ${policy.max_total_attempts}; semantic repairs: ${policy.semantic_repair_limit}; timeout: ${policy.timeout_seconds}s; lease: ${policy.attempt_lease_seconds}s.`
+            : 'Effective attempt policy is not available from this receiver.'}{' '}
+          Configured candidates do not guarantee fallback attempts.
         </p>
       </section>
       <section className={card}>
-        <h2 className='font-semibold text-[var(--text-primary)]'>Configure three ordered candidates</h2>
+        <h2 className='font-semibold text-[var(--text-primary)]'>
+          Configure three ordered candidates
+        </h2>
         <fieldset disabled={disabled} className='mt-3 flex flex-col gap-3'>
           {['Primary', 'Fallback 1', 'Fallback 2'].map((label, index) => (
-            <label key={label} className='flex flex-col gap-1'>{label}
-              <select className={control} value={ids[index] ?? ''} onChange={(event) => setIds((previous) => previous.map((id, i) => i === index ? event.target.value : id))}>
+            <label key={label} className='flex flex-col gap-1'>
+              {label}
+              <select
+                className={control}
+                value={ids[index] ?? ''}
+                onChange={(event) =>
+                  setIds((previous) => previous.map((id, i) => (i === index ? event.target.value : id)))
+                }
+              >
                 <option value=''>Select profile</option>
                 {snapshot.profiles.map((profile) => (
-                  <option key={profile.profile_id} value={profile.profile_id}
-                    disabled={!profile.compatible || (!profile.production_eligible && !enable) || ids.some((id, i) => i !== index && id === profile.profile_id)}>
-                    {profile.display_name} ({profile.provider}/{profile.model}) — {profile.evidence_badge}{profile.production_eligible ? '' : ', not production eligible'}{profile.compatible ? '' : ', incompatible'}
+                  <option
+                    key={profile.profile_id}
+                    value={profile.profile_id}
+                    disabled={
+                      !profile.compatible ||
+                      (!profile.production_eligible && !enable) ||
+                      ids.some((id, i) => i !== index && id === profile.profile_id)
+                    }
+                  >
+                    {profile.display_name} ({profile.provider}/{profile.model}) — {profile.evidence_badge}
+                    {profile.production_eligible ? '' : ', not production eligible'}
+                    {profile.compatible ? '' : ', incompatible'}
                   </option>
                 ))}
               </select>
             </label>
           ))}
-          <label className='flex items-center gap-2 text-sm'><input type='checkbox' checked={enable} onChange={(event) => setEnable(event.target.checked)} />Enable selected profiles for production globally</label>
-          <button type='button' className={control} disabled={!valid || disabled} onClick={() => onSave(ids, enable)}>Save global route</button>
+          <label className='flex items-center gap-2 text-sm'>
+            <input
+              type='checkbox'
+              checked={enable}
+              onChange={(event) => setEnable(event.target.checked)}
+            />
+            Enable selected profiles for production globally
+          </label>
+          <button
+            type='button'
+            className={control}
+            disabled={!valid || disabled}
+            onClick={() => onSave(ids, enable)}
+          >
+            Save global route
+          </button>
         </fieldset>
       </section>
       <section className={card}>
         <h2 className='font-semibold text-[var(--text-primary)]'>Immutable explicit history</h2>
-        {!snapshot.explicit_route || snapshot.history.length === 0 ? <p>No explicit version history. Inherited routes cannot be rolled back here.</p> : (
+        {!snapshot.explicit_route || snapshot.history.length === 0 ? (
+          <p>No explicit version history. Inherited routes cannot be rolled back here.</p>
+        ) : (
           <>
             <ul className='mt-3 flex flex-col gap-2 text-sm'>
               {snapshot.history.map((version) => (
-                <li key={version.route_version_id} className='break-all rounded-md border border-[var(--border)] p-2'>
+                <li
+                  key={version.route_version_id}
+                  className='break-all rounded-md border border-[var(--border)] p-2'
+                >
                   <label className='flex items-start gap-2'>
-                    <input type='radio' name='rollback-version' checked={rollback === version.route_version_id} disabled={disabled || version.route_version_id === snapshot.explicit_route?.route_version_id} onChange={() => setRollback(version.route_version_id)} />
-                    <span>v{version.version} — {version.published_at}<br />{version.route_version_id}<br />{version.candidate_profile_ids.join(' → ')}</span>
+                    <input
+                      type='radio'
+                      name='rollback-version'
+                      checked={rollback === version.route_version_id}
+                      disabled={
+                        disabled || version.route_version_id === snapshot.explicit_route?.route_version_id
+                      }
+                      onChange={() => setRollback(version.route_version_id)}
+                    />
+                    <span>
+                      v{version.version} — {version.published_at}
+                      <br />
+                      {version.route_version_id}
+                      <br />
+                      {version.candidate_profile_ids.join(' → ')}
+                    </span>
                   </label>
                 </li>
               ))}
             </ul>
-            <button className={control + ' mt-3'} disabled={disabled || !rollback || rollback === snapshot.explicit_route.route_version_id} onClick={() => onRollback(rollback)}>Restore selected version</button>
+            <button
+              className={`${control} mt-3`}
+              disabled={disabled || !rollback || rollback === snapshot.explicit_route.route_version_id}
+              onClick={() => onRollback(rollback)}
+            >
+              Restore selected version
+            </button>
           </>
         )}
       </section>
       <section className={card}>
         <h2 className='font-semibold text-[var(--text-primary)]'>Profile evidence</h2>
-        <p className='text-sm text-[var(--text-muted)]'>Recorded operational evidence is not semantic quality or live provider health.</p>
+        <p className='text-[var(--text-muted)] text-sm'>
+          Recorded operational evidence is not semantic quality or live provider health.
+        </p>
         <ul className='mt-3 flex flex-col gap-2 text-sm'>
-          {snapshot.profiles.map((profile) => <li className='break-all' key={profile.profile_id}>{profile.display_name} — {profile.profile_key} v{profile.profile_version} — {profile.evidence_badge}; discovery: {profile.provider_state}; {profile.billing_mode}; {profile.compatible ? 'compatible' : 'incompatible'}; {profile.production_eligible ? 'production eligible' : 'not production eligible'}</li>)}
+          {snapshot.profiles.map((profile) => (
+            <li className='break-all' key={profile.profile_id}>
+              {profile.display_name} — {profile.profile_key} v{profile.profile_version} —{' '}
+              {profile.evidence_badge}; discovery: {profile.provider_state}; {profile.billing_mode};{' '}
+              {profile.compatible ? 'compatible' : 'incompatible'};{' '}
+              {profile.production_eligible ? 'production eligible' : 'not production eligible'}
+            </li>
+          ))}
         </ul>
       </section>
     </div>

@@ -52,15 +52,30 @@ export const readFlowModelLabCapabilitiesUseCase = defineAuthorizedOrganizationU
 export const readFlowModelLabSnapshotUseCase = defineAuthorizedOrganizationUseCase({
   operation: flowModelLabOperations.snapshot,
   authorizeResource: authorizeModelLab,
-  async execute({ context, input }: { context: OrganizationMembershipContext; input: OperatorInput & FlowModelLabSnapshotInput }) {
-    return requestFlowModelLabSnapshot({ ...actor(context), capabilityDefinitionId: input.capabilityDefinitionId })
+  async execute({
+    context,
+    input,
+  }: {
+    context: OrganizationMembershipContext
+    input: OperatorInput & FlowModelLabSnapshotInput
+  }) {
+    return requestFlowModelLabSnapshot({
+      ...actor(context),
+      capabilityDefinitionId: input.capabilityDefinitionId,
+    })
   },
 })
 
 export const saveFlowModelLabUseCase = defineAuthorizedOrganizationUseCase({
   operation: flowModelLabOperations.save,
   authorizeResource: authorizeModelLab,
-  async execute({ context, input }: { context: OrganizationMembershipContext; input: OperatorInput & FlowModelLabSaveInput }) {
+  async execute({
+    context,
+    input,
+  }: {
+    context: OrganizationMembershipContext
+    input: OperatorInput & FlowModelLabSaveInput
+  }) {
     return requestFlowModelLabSave({
       ...actor(context),
       capabilityDefinitionId: input.capabilityDefinitionId,
@@ -73,7 +88,13 @@ export const saveFlowModelLabUseCase = defineAuthorizedOrganizationUseCase({
 export const rollbackFlowModelLabUseCase = defineAuthorizedOrganizationUseCase({
   operation: flowModelLabOperations.rollback,
   authorizeResource: authorizeModelLab,
-  async execute({ context, input }: { context: OrganizationMembershipContext; input: OperatorInput & FlowModelLabRollbackInput }) {
+  async execute({
+    context,
+    input,
+  }: {
+    context: OrganizationMembershipContext
+    input: OperatorInput & FlowModelLabRollbackInput
+  }) {
     return requestFlowModelLabRollback({
       ...actor(context),
       capabilityDefinitionId: input.capabilityDefinitionId,

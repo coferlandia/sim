@@ -811,9 +811,10 @@ async function requestFlowModelLab<T>(
     let responseBody: Buffer
     try {
       responseBody = await readResponseToBufferWithLimit(response, {
-        maxBytes: operation === 'save' || operation === 'rollback'
-          ? FLOW_STUDIO_MAX_RESPONSE_BYTES
-          : FLOW_CONVERSATION_RESPONSE_MAX_BYTES,
+        maxBytes:
+          operation === 'save' || operation === 'rollback'
+            ? FLOW_STUDIO_MAX_RESPONSE_BYTES
+            : FLOW_CONVERSATION_RESPONSE_MAX_BYTES,
         label: 'Flow Studio Model Lab response',
         signal: controller.signal,
         requestMethod: 'POST',
@@ -823,7 +824,10 @@ async function requestFlowModelLab<T>(
     }
     if (!response.ok) {
       const detail = readExactPreviewErrorDetail(responseBody)
-      if (response.status === 422 && (detail === 'model_lab_rejected' || detail === 'model_lab_request_invalid')) {
+      if (
+        response.status === 422 &&
+        (detail === 'model_lab_rejected' || detail === 'model_lab_request_invalid')
+      ) {
         throw new FlowStudioModelLabRejectedError()
       }
       if (response.status === 404 && detail === 'organization_not_found') {
@@ -840,7 +844,8 @@ async function requestFlowModelLab<T>(
       error instanceof FlowStudioModelLabRejectedError ||
       error instanceof FlowStudioOrganizationNotFoundError ||
       error instanceof FlowStudioInternalError
-    ) throw error
+    )
+      throw error
     throw new FlowStudioInternalError()
   } finally {
     clearTimeout(timeout)
@@ -851,12 +856,17 @@ export async function requestFlowModelLabCapabilities(actor: FlowModelLabActor) 
   return requestFlowModelLab(actor, 'capabilities', {}, flowModelLabCapabilitiesSchema)
 }
 
-export async function requestFlowModelLabSnapshot(request: FlowModelLabActor & FlowModelLabSnapshotInput) {
+export async function requestFlowModelLabSnapshot(
+  request: FlowModelLabActor & FlowModelLabSnapshotInput
+) {
   const { organizationId, actorUserId, ...payload } = request
   const parsed = flowModelLabSnapshotInputSchema.safeParse(payload)
   if (!parsed.success) throw new FlowStudioModelLabRejectedError()
   return requestFlowModelLab(
-    { organizationId, actorUserId }, 'snapshot', parsed.data, flowModelLabSnapshotSchema,
+    { organizationId, actorUserId },
+    'snapshot',
+    parsed.data,
+    flowModelLabSnapshotSchema,
     (result) => result.capability.capability_definition_id === parsed.data.capabilityDefinitionId
   )
 }
@@ -867,18 +877,27 @@ export async function requestFlowModelLabSave(request: FlowModelLabActor & FlowM
   if (!parsed.success) throw new FlowStudioModelLabRejectedError()
   const ids = parsed.data.candidateProfileIds
   return requestFlowModelLab(
-    { organizationId, actorUserId }, 'save', parsed.data, flowModelLabVersionSchema,
-    (result) => result.candidate_profile_ids.length === ids.length &&
+    { organizationId, actorUserId },
+    'save',
+    parsed.data,
+    flowModelLabVersionSchema,
+    (result) =>
+      result.candidate_profile_ids.length === ids.length &&
       ids.every((id, index) => result.candidate_profile_ids[index] === id)
   )
 }
 
-export async function requestFlowModelLabRollback(request: FlowModelLabActor & FlowModelLabRollbackInput) {
+export async function requestFlowModelLabRollback(
+  request: FlowModelLabActor & FlowModelLabRollbackInput
+) {
   const { organizationId, actorUserId, ...payload } = request
   const parsed = flowModelLabRollbackInputSchema.safeParse(payload)
   if (!parsed.success) throw new FlowStudioModelLabRejectedError()
   return requestFlowModelLab(
-    { organizationId, actorUserId }, 'rollback', parsed.data, flowModelLabRollbackVersionSchema,
+    { organizationId, actorUserId },
+    'rollback',
+    parsed.data,
+    flowModelLabRollbackVersionSchema,
     (result) => result.source_version_id === parsed.data.sourceVersionId
   )
 }

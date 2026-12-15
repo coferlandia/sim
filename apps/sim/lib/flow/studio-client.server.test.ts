@@ -1260,7 +1260,12 @@ describe('Flow Studio global Model Lab client', () => {
     effective_route: null,
     history: [],
   }
-  const save = { ...actor, capabilityDefinitionId, candidateProfileIds, enableSelectedForProduction: false }
+  const save = {
+    ...actor,
+    capabilityDefinitionId,
+    candidateProfileIds,
+    enableSelectedForProduction: false,
+  }
 
   beforeEach(() => {
     resetIdMock()
@@ -1275,7 +1280,8 @@ describe('Flow Studio global Model Lab client', () => {
   it('uses the four fixed global endpoints without workspace authority or implicit enabling', async () => {
     const catalog = [{ ...capability, description: null, owner: 'fixture' }]
     const rollback = { ...version, source_version_id: sourceVersionId }
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(catalog)))
       .mockResolvedValueOnce(new Response(JSON.stringify(snapshot)))
       .mockResolvedValueOnce(new Response(JSON.stringify(version)))
@@ -1283,9 +1289,13 @@ describe('Flow Studio global Model Lab client', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(requestFlowModelLabCapabilities(actor)).resolves.toEqual(catalog)
-    await expect(requestFlowModelLabSnapshot({ ...actor, capabilityDefinitionId })).resolves.toEqual(snapshot)
+    await expect(
+      requestFlowModelLabSnapshot({ ...actor, capabilityDefinitionId })
+    ).resolves.toEqual(snapshot)
     await expect(requestFlowModelLabSave(save)).resolves.toEqual(version)
-    await expect(requestFlowModelLabRollback({ ...actor, capabilityDefinitionId, sourceVersionId })).resolves.toEqual(rollback)
+    await expect(
+      requestFlowModelLabRollback({ ...actor, capabilityDefinitionId, sourceVersionId })
+    ).resolves.toEqual(rollback)
     expect(fetchMock).toHaveBeenCalledTimes(4)
     const operations = [
       ['capabilities', {}],
@@ -1309,31 +1319,81 @@ describe('Flow Studio global Model Lab client', () => {
   it('rejects foreign organizations and duplicate candidate identities before fetch', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
-    await expect(requestFlowModelLabCapabilities({ ...actor, organizationId: 'foreign' })).rejects.toMatchObject({ code: 'unavailable' })
-    await expect(requestFlowModelLabSave({ ...save, candidateProfileIds: [candidateProfileIds[0], candidateProfileIds[0], candidateProfileIds[2]] })).rejects.toBeDefined()
+    await expect(
+      requestFlowModelLabCapabilities({ ...actor, organizationId: 'foreign' })
+    ).rejects.toMatchObject({ code: 'unavailable' })
+    await expect(
+      requestFlowModelLabSave({
+        ...save,
+        candidateProfileIds: [
+          candidateProfileIds[0],
+          candidateProfileIds[0],
+          candidateProfileIds[2],
+        ],
+      })
+    ).rejects.toBeDefined()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('accepts only valid optional E06 attempt policy and the requested capability', async () => {
-    const policy = { max_total_attempts: 2, semantic_repair_limit: 1, timeout_seconds: 15, attempt_lease_seconds: 10 }
+    const policy = {
+      max_total_attempts: 2,
+      semantic_repair_limit: 1,
+      timeout_seconds: 15,
+      attempt_lease_seconds: 10,
+    }
     const withPolicy = { ...snapshot, capability: { ...capability, attempt_policy: policy } }
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(withPolicy)))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ ...snapshot, capability: { ...capability, attempt_policy: { ...policy, attempt_lease_seconds: 16 } } })))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ ...snapshot, capability: { ...capability, capability_definition_id: sourceVersionId } })))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ...snapshot,
+            capability: { ...capability, attempt_policy: { ...policy, attempt_lease_seconds: 16 } },
+          })
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ...snapshot,
+            capability: { ...capability, capability_definition_id: sourceVersionId },
+          })
+        )
+      )
     vi.stubGlobal('fetch', fetchMock)
     const request = { ...actor, capabilityDefinitionId }
     await expect(requestFlowModelLabSnapshot(request)).resolves.toEqual(withPolicy)
-    await expect(requestFlowModelLabSnapshot(request)).rejects.toMatchObject({ code: 'unavailable' })
-    await expect(requestFlowModelLabSnapshot(request)).rejects.toMatchObject({ code: 'unavailable' })
+    await expect(requestFlowModelLabSnapshot(request)).rejects.toMatchObject({
+      code: 'unavailable',
+    })
+    await expect(requestFlowModelLabSnapshot(request)).rejects.toMatchObject({
+      code: 'unavailable',
+    })
   })
 
   it('does not accept mismatched save order or rollback source as success', async () => {
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ ...version, candidate_profile_ids: [...candidateProfileIds].reverse() })))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ ...version, source_version_id: routeVersionId }))))
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              ...version,
+              candidate_profile_ids: [...candidateProfileIds].reverse(),
+            })
+          )
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ ...version, source_version_id: routeVersionId }))
+        )
+    )
     await expect(requestFlowModelLabSave(save)).rejects.toMatchObject({ code: 'unavailable' })
-    await expect(requestFlowModelLabRollback({ ...actor, capabilityDefinitionId, sourceVersionId })).rejects.toMatchObject({ code: 'unavailable' })
+    await expect(
+      requestFlowModelLabRollback({ ...actor, capabilityDefinitionId, sourceVersionId })
+    ).rejects.toMatchObject({ code: 'unavailable' })
   })
 
   it('sanitizes a lost mutation response and never retries automatically', async () => {

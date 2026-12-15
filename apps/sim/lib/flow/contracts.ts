@@ -265,10 +265,10 @@ export const flowModelLabSnapshotInputSchema = z.strictObject({
 })
 
 export const flowModelLabSaveInputSchema = flowModelLabSnapshotInputSchema.extend({
-  candidateProfileIds: z.array(flowCanonicalUuidSchema).length(3).refine(
-    (ids) => new Set(ids).size === 3,
-    'Three distinct ordered candidates are required'
-  ),
+  candidateProfileIds: z
+    .array(flowCanonicalUuidSchema)
+    .length(3)
+    .refine((ids) => new Set(ids).size === 3, 'Three distinct ordered candidates are required'),
   enableSelectedForProduction: z.boolean(),
 })
 
@@ -276,12 +276,14 @@ export const flowModelLabRollbackInputSchema = flowModelLabSnapshotInputSchema.e
   sourceVersionId: flowCanonicalUuidSchema,
 })
 
-const flowModelLabAttemptPolicySchema = z.strictObject({
-  max_total_attempts: flowDatabaseVersionSchema,
-  semantic_repair_limit: z.number().int().min(0).max(1),
-  timeout_seconds: flowDatabaseVersionSchema,
-  attempt_lease_seconds: flowDatabaseVersionSchema,
-}).refine((policy) => policy.attempt_lease_seconds <= policy.timeout_seconds)
+const flowModelLabAttemptPolicySchema = z
+  .strictObject({
+    max_total_attempts: flowDatabaseVersionSchema,
+    semantic_repair_limit: z.number().int().min(0).max(1),
+    timeout_seconds: flowDatabaseVersionSchema,
+    attempt_lease_seconds: flowDatabaseVersionSchema,
+  })
+  .refine((policy) => policy.attempt_lease_seconds <= policy.timeout_seconds)
 
 const flowModelLabCapabilitySchema = z.strictObject({
   capability_definition_id: flowCanonicalUuidSchema,
@@ -293,10 +295,12 @@ const flowModelLabCapabilitySchema = z.strictObject({
   attempt_policy: flowModelLabAttemptPolicySchema.optional(),
 })
 
-export const flowModelLabCapabilitiesSchema = z.array(flowModelLabCapabilitySchema.extend({
-  description: z.string().nullable(),
-  owner: z.string(),
-}))
+export const flowModelLabCapabilitiesSchema = z.array(
+  flowModelLabCapabilitySchema.extend({
+    description: z.string().nullable(),
+    owner: z.string(),
+  })
+)
 
 const flowModelLabProfileSchema = z.strictObject({
   profile_id: flowCanonicalUuidSchema,
@@ -309,7 +313,13 @@ const flowModelLabProfileSchema = z.strictObject({
   production_eligible: z.boolean(),
   compatible: z.boolean(),
   evidence_badge: z.enum(['untested', 'known-failure', 'tested']),
-  provider_state: z.enum(['unknown', 'unavailable', 'healthy', 'healthy/authenticated', 'healthy/unauthenticated']),
+  provider_state: z.enum([
+    'unknown',
+    'unavailable',
+    'healthy',
+    'healthy/authenticated',
+    'healthy/unauthenticated',
+  ]),
   billing_mode: z.string(),
 })
 
@@ -334,9 +344,11 @@ export const flowModelLabSnapshotSchema = z.strictObject({
   scope: z.strictObject({ type: z.literal('system'), tenant_id: z.null(), workflow_id: z.null() }),
   profiles: z.array(flowModelLabProfileSchema),
   explicit_route: flowModelLabRouteSchema.nullable(),
-  effective_route: flowModelLabRouteSchema.extend({
-    source: z.enum(['system_capability', 'system_default']),
-  }).nullable(),
+  effective_route: flowModelLabRouteSchema
+    .extend({
+      source: z.enum(['system_capability', 'system_default']),
+    })
+    .nullable(),
   history: z.array(flowModelLabVersionSchema),
 })
 
