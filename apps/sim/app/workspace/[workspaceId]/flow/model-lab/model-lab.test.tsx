@@ -62,7 +62,6 @@ const request = apiClientRequestMockFns.mockRequestJson
 afterEach(() => {
   request.mockReset()
   authClientMockFns.mockUseSession.mockReset()
-  vi.restoreAllMocks()
 })
 
 describe('Native Model Lab global editor', () => {
