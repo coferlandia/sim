@@ -30,7 +30,7 @@ describe('Model Lab snapshot ownership', () => {
     let userId: string | undefined = 'user-a'
     let staleSignal: AbortSignal | undefined
     let resolveStale: ((value: unknown) => void) | undefined
-    let latest: ReturnType<typeof useFlowModelLabSnapshot>
+    let latest: ReturnType<typeof useFlowModelLabSnapshot> | undefined
     const snapshot = {
       capability: {
         capability_definition_id: capabilityDefinitionId,
@@ -55,6 +55,10 @@ describe('Model Lab snapshot ownership', () => {
       .mockResolvedValueOnce(snapshot)
       .mockRejectedValueOnce(new Error('denied'))
 
+    function requireLatest() {
+      if (!latest) throw new Error('Model Lab snapshot probe has not rendered')
+      return latest
+    }
     function Probe() {
       latest = useFlowModelLabSnapshot({ userId, sessionId, capabilityDefinitionId })
       return null
@@ -79,21 +83,21 @@ describe('Model Lab snapshot ownership', () => {
       await flush()
       sessionId = 'session-b'
       render()
-      expect(latest!.data).toBeUndefined()
+      expect(requireLatest().data).toBeUndefined()
       await flush()
       expect(staleSignal?.aborted).toBe(true)
-      expect(latest!.data).toEqual(snapshot)
+      expect(requireLatest().data).toEqual(snapshot)
       resolveStale?.({ ...snapshot, capability: { ...snapshot.capability, name: 'Stale' } })
       await flush()
-      expect(latest!.data).toEqual(snapshot)
+      expect(requireLatest().data).toEqual(snapshot)
       await act(async () => {
-        await latest!.refetch()
+        await requireLatest().refetch()
       })
       await flush()
-      expect(latest!.data).toBeUndefined()
+      expect(requireLatest().data).toBeUndefined()
       userId = undefined
       render()
-      expect(latest!.data).toBeUndefined()
+      expect(requireLatest().data).toBeUndefined()
       expect(mockRequest).toHaveBeenCalledTimes(3)
     } finally {
       act(() => root.unmount())

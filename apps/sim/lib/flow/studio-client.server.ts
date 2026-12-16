@@ -506,16 +506,11 @@ function correlateConversationListPage(
     }
   }
 
+  const before = request.before
   if (
-    request.before &&
+    before &&
     page.items.some(
-      (item) =>
-        compareWireKeys(
-          item.updatedAt,
-          item.dialogueId,
-          request.before!.updatedAt,
-          request.before!.dialogueId
-        ) >= 0
+      (item) => compareWireKeys(item.updatedAt, item.dialogueId, before.updatedAt, before.dialogueId) >= 0
     )
   ) {
     return false
@@ -562,16 +557,11 @@ function correlateConversationTurnsPage(
     }
   }
 
+  const after = request.after
   if (
-    request.after &&
+    after &&
     page.items.some(
-      (item) =>
-        compareWireKeys(
-          item.createdAt,
-          item.turnId,
-          request.after!.createdAt,
-          request.after!.turnId
-        ) <= 0
+      (item) => compareWireKeys(item.createdAt, item.turnId, after.createdAt, after.turnId) <= 0
     )
   ) {
     return false

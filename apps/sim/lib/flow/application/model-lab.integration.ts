@@ -267,6 +267,7 @@ describe('Flow Model Lab native organization authority', () => {
       const membership = runtime.eq(runtime.schema.member.userId, adminId)
       const [original] = await runtime.db.select().from(runtime.schema.member).where(membership)
       expect(original).toBeDefined()
+      if (!original) throw new Error('Missing original membership fixture')
       try {
         await runtime.db.update(runtime.schema.member).set({ role: 'member' }).where(membership)
         await expect(execute(session(adminId, adminSessionId))).rejects.toBeDefined()
@@ -275,7 +276,7 @@ describe('Flow Model Lab native organization authority', () => {
         expect(fetchMock).not.toHaveBeenCalled()
       } finally {
         await runtime.db.delete(runtime.schema.member).where(membership)
-        await runtime.db.insert(runtime.schema.member).values(original!)
+        await runtime.db.insert(runtime.schema.member).values(original)
       }
     })
   })
