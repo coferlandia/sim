@@ -510,7 +510,8 @@ function correlateConversationListPage(
   if (
     before &&
     page.items.some(
-      (item) => compareWireKeys(item.updatedAt, item.dialogueId, before.updatedAt, before.dialogueId) >= 0
+      (item) =>
+        compareWireKeys(item.updatedAt, item.dialogueId, before.updatedAt, before.dialogueId) >= 0
     )
   ) {
     return false
