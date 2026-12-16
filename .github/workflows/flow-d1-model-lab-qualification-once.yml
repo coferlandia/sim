@@ -1,0 +1,354 @@
+name: Flow D1 Model Lab Qualification — one-shot
+on:
+  pull_request:
+    branches: [main]
+    types: [ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: ${{ github.repository == 'coferlandia/sim' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/307-model-lab-qualification-once' && github.event.pull_request.draft == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [audit, owner, source-types, test-types, pg-push, pg-migrate]
+    services:
+      postgres:
+        image: ${{ startsWith(matrix.suite, 'pg-') && 'pgvector/pgvector:pg17' || '' }}
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sim_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sim_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: ${{ startsWith(matrix.suite, 'pg-') && 'redis:8.2-alpine' || '' }}
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CONTROL_HEAD: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: 73d79a3f312e126dfc71fcf9341551c05ce442f3
+      TARGET_SHA: bc35b4eb59efbfb946da3862aa785e6399cf743e
+      FROZEN_PRODUCT: b4928eda11b58cabf78d5e8c1cd92dd6a78eb76a
+      TARGET_TREE: 39906eabb47a4e8a9d2ef5bdb0eaa938415f64cf
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - name: Checkout reviewed control
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Bind exact staging candidate, base, prospective merge tree and blobs
+        id: bind
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/validation/base \
+            +refs/heads/issue-307-native-model-lab-integration:refs/validation/target \
+            +refs/pull/42/head:refs/validation/product \
+            +refs/heads/ci/307-model-lab-qualification-once:refs/validation/control
+          test "$(git rev-parse HEAD)" = "$CONTROL_HEAD"
+          test "$(git rev-parse refs/validation/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/validation/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/validation/product)" = "$FROZEN_PRODUCT"
+          test "$(git rev-parse refs/validation/control)" = "$CONTROL_HEAD"
+          test "$(git diff --name-only "$BASE_SHA" "$CONTROL_HEAD")" = '.github/workflows/flow-d1-model-lab-qualification-once.yml'
+          git merge-base --is-ancestor "$BASE_SHA" "$TARGET_SHA"
+          git merge-base --is-ancestor "$FROZEN_PRODUCT" "$TARGET_SHA"
+          test "$(git rev-parse "$TARGET_SHA^{tree}")" = "$TARGET_TREE"
+          test "$(git merge-tree --write-tree "$BASE_SHA" "$TARGET_SHA")" = "$TARGET_TREE"
+          cat > "$RUNNER_TEMP/expected-files" <<'EOF'
+          apps/docs/openapi-v2-resources.json
+          apps/sim/app/api/flow/model-lab/capabilities/route.test.ts
+          apps/sim/app/api/flow/model-lab/capabilities/route.ts
+          apps/sim/app/api/flow/model-lab/rollback/route.test.ts
+          apps/sim/app/api/flow/model-lab/rollback/route.ts
+          apps/sim/app/api/flow/model-lab/save/route.test.ts
+          apps/sim/app/api/flow/model-lab/save/route.ts
+          apps/sim/app/api/flow/model-lab/snapshot/route.test.ts
+          apps/sim/app/api/flow/model-lab/snapshot/route.ts
+          apps/sim/app/workspace/[workspaceId]/flow/conversations/conversation-inspector.tsx
+          apps/sim/app/workspace/[workspaceId]/flow/flow-workspace-summary.tsx
+          apps/sim/app/workspace/[workspaceId]/flow/model-lab/model-lab.test.tsx
+          apps/sim/app/workspace/[workspaceId]/flow/model-lab/model-lab.tsx
+          apps/sim/app/workspace/[workspaceId]/flow/model-lab/page.tsx
+          apps/sim/hooks/queries/flow-conversations.ts
+          apps/sim/hooks/queries/flow-model-lab.test.tsx
+          apps/sim/hooks/queries/flow-model-lab.ts
+          apps/sim/hooks/queries/flow.ts
+          apps/sim/lib/api/contracts/flow.ts
+          apps/sim/lib/api/contracts/v2/openapi/resources.ts
+          apps/sim/lib/api/contracts/v2/workspaces.ts
+          apps/sim/lib/api/server/routes/v2-route-table.generated.ts
+          apps/sim/lib/flow/application/model-lab.integration.ts
+          apps/sim/lib/flow/application/model-lab.ts
+          apps/sim/lib/flow/application/operations.ts
+          apps/sim/lib/flow/application/read-workspace-summary.integration.ts
+          apps/sim/lib/flow/contracts.ts
+          apps/sim/lib/flow/errors.ts
+          apps/sim/lib/flow/operator-admission.server.ts
+          apps/sim/lib/flow/studio-client.server.test.ts
+          apps/sim/lib/flow/studio-client.server.ts
+          scripts/check-spec-example-ids.ts
+          scripts/check-tool-registry-boundary.baseline.json
+          EOF
+          git diff --name-only --no-renames "$BASE_SHA" "$TARGET_SHA" > "$RUNNER_TEMP/actual-files"
+          diff -u "$RUNNER_TEMP/expected-files" "$RUNNER_TEMP/actual-files"
+          cat > "$RUNNER_TEMP/expected-blobs" <<'EOF'
+          bf6527c1fd21128aa1ebe8a7635e10fcdd466dcd apps/docs/openapi-v2-resources.json
+          a7c38aa50956b602e0c9a7d77aba79daea40563c apps/sim/app/api/flow/model-lab/capabilities/route.test.ts
+          cca79f2924763650cedb46bdf036f95cb413d9a0 apps/sim/app/api/flow/model-lab/capabilities/route.ts
+          dd16e576847daf2818034ded80c64b1b8d7d5651 apps/sim/app/api/flow/model-lab/rollback/route.test.ts
+          3668b547836e90320c13d0f0674609bec4db1d75 apps/sim/app/api/flow/model-lab/rollback/route.ts
+          f5c9ea2ef7531e47d634c6e16df7b64709547f7d apps/sim/app/api/flow/model-lab/save/route.test.ts
+          9dc91eb3ea7e9597cc58d1d5e37191cb45af704a apps/sim/app/api/flow/model-lab/save/route.ts
+          6eb3f2ab281080fe2df4bee7182b0972337bb0f9 apps/sim/app/api/flow/model-lab/snapshot/route.test.ts
+          9512c673605f29e892941087775f904973a27894 apps/sim/app/api/flow/model-lab/snapshot/route.ts
+          564d87c2d86391f805566466e74d98b6719a682c apps/sim/app/workspace/[workspaceId]/flow/conversations/conversation-inspector.tsx
+          bfaf1fdf6cbd19d3d3260e716b23200ffdbb588b apps/sim/app/workspace/[workspaceId]/flow/flow-workspace-summary.tsx
+          df29d69a69ec97e7404869baf0b839ab533eed94 apps/sim/app/workspace/[workspaceId]/flow/model-lab/model-lab.test.tsx
+          66c08c1aec9c97d621dda4d96524edf041eaf84c apps/sim/app/workspace/[workspaceId]/flow/model-lab/model-lab.tsx
+          04b0453efd000b3cbb68cf7ab0d1c58cecd1c743 apps/sim/app/workspace/[workspaceId]/flow/model-lab/page.tsx
+          a90a02fd943a91b9fa1a7c261c581b45ca91ab57 apps/sim/hooks/queries/flow-conversations.ts
+          5d475d1203fd0653e527416b2eb5c44df8d7ba1a apps/sim/hooks/queries/flow-model-lab.test.tsx
+          a0ce5a9ac8b599269dc078e1a906346c77437f80 apps/sim/hooks/queries/flow-model-lab.ts
+          c7390fd4ce61faf421522b54bc6e8bb3c634ec59 apps/sim/hooks/queries/flow.ts
+          9cc5e4a7a54ca180311a06fcef7d038ea4fa8bd8 apps/sim/lib/api/contracts/flow.ts
+          23d4b4a13039ce40c6afefbbfde391e1d5a933f0 apps/sim/lib/api/contracts/v2/openapi/resources.ts
+          1615fcf6e86b7600262fd4a6673e576d9619be66 apps/sim/lib/api/contracts/v2/workspaces.ts
+          b23992a9058ece53d00761c749e1f28c11e0e9a2 apps/sim/lib/api/server/routes/v2-route-table.generated.ts
+          b8468e3a7f192d262f67564fe63a131f63d018d9 apps/sim/lib/flow/application/model-lab.integration.ts
+          2947265fe0f8c59994e221707e9c33995cbfb09b apps/sim/lib/flow/application/model-lab.ts
+          80d0e4353a125e7d11ae8cba9cd98a1fb41f703b apps/sim/lib/flow/application/operations.ts
+          d2bfb4762aa2c0a20c5c3cbe5829088c342cce4d apps/sim/lib/flow/application/read-workspace-summary.integration.ts
+          4ce33990ae569255be6740bfea7aebb1c4d52495 apps/sim/lib/flow/contracts.ts
+          8330c26429e5f11d750ff220646e06f38f96f7ab apps/sim/lib/flow/errors.ts
+          6ab451d0bd4688af8f7771d2e1090800f905e065 apps/sim/lib/flow/operator-admission.server.ts
+          c99534223c4206303aa5c99b197bf53faa513c87 apps/sim/lib/flow/studio-client.server.test.ts
+          26ac739130b216555fe49e725907e997cddc527d apps/sim/lib/flow/studio-client.server.ts
+          46612f6630cd8bedd6a46f9019a36f1b7bccfd38 scripts/check-spec-example-ids.ts
+          ed7cf4b8b84b0a7c528ce5f6c2905e6ef3937be5 scripts/check-tool-registry-boundary.baseline.json
+          EOF
+          while read -r blob file; do
+            test "$(git rev-parse "$TARGET_SHA:$file")" = "$blob"
+          done < "$RUNNER_TEMP/expected-blobs"
+          git diff --check "$BASE_SHA" "$TARGET_SHA"
+          mkdir -p "$RUNNER_TEMP/qualification-evidence"
+          cp "$RUNNER_TEMP/expected-blobs" "$RUNNER_TEMP/qualification-evidence/blobs.txt"
+          cp '.github/workflows/flow-d1-model-lab-qualification-once.yml' "$RUNNER_TEMP/reviewed-control.yml"
+          git checkout --detach "$TARGET_SHA"
+          printf 'base=%s\ntarget=%s\ntree=%s\ncontrol=%s\nsuite=%s\n' \
+            "$BASE_SHA" "$TARGET_SHA" "$TARGET_TREE" "$CONTROL_HEAD" "$SUITE" \
+            > "$RUNNER_TEMP/qualification-evidence/identity.txt"
+
+      - name: Install native pinned workspace
+        uses: ./.github/actions/setup
+        with:
+          provider: github
+
+      - name: Native lint, all audits and schema checks
+        if: matrix.suite == 'audit'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          evidence="$RUNNER_TEMP/qualification-evidence"
+          if bun audit > "$evidence/bun-audit.log" 2>&1; then
+            echo "bun audit completed without findings"
+          else
+            echo "::warning::Native nonblocking bun audit returned nonzero; retained output requires release triage"
+          fi
+          cat "$evidence/bun-audit.log"
+          FILE=apps/sim/lib/core/config/env-flags.ts
+          HARDCODED=$(perl -0777 -ne 'while (/export const (is[A-Za-z]+)\s*=\s*\n?\s*(true|false)\b/g) { print "  $1 = $2\n" }' "$FILE")
+          test -z "$HARDCODED"
+          BAD_NAMES=$(grep -E "^export const [a-z]" "$FILE" | grep -vE "^export const (is|get)" || true)
+          test -z "$BAD_NAMES"
+          bun run apps/sim/scripts/check-block-registry.ts "$BASE_SHA"
+          bun run lint:check
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL -o "$archive" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color -shellcheck= -pyflakes=
+          "$RUNNER_TEMP/actionlint" -color -shellcheck= -pyflakes= "$RUNNER_TEMP/reviewed-control.yml"
+          bun run --cwd apps/docs content:generate --prune
+          bun run check:audits 2>&1 | tee "$evidence/audits.log"
+          bun run check:migrations "$BASE_SHA"
+          bun run check:sdk-names-frozen "$BASE_SHA"
+          bun run type-check:scripts:esm
+          (cd packages/db && bunx drizzle-kit generate --config=./drizzle.config.ts)
+          test -z "$(git status --porcelain -- packages/db/migrations)"
+
+      - name: Run native owner tests
+        if: matrix.suite == 'owner'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          evidence="$RUNNER_TEMP/qualification-evidence"
+          cat > "$evidence/app-files.txt" <<'EOF'
+          app/api/flow/model-lab/capabilities/route.test.ts
+          app/api/flow/model-lab/rollback/route.test.ts
+          app/api/flow/model-lab/save/route.test.ts
+          app/api/flow/model-lab/snapshot/route.test.ts
+          app/workspace/[workspaceId]/flow/model-lab/model-lab.test.tsx
+          hooks/queries/flow-model-lab.test.tsx
+          hooks/queries/flow.test.tsx
+          lib/flow/studio-client.server.test.ts
+          app/workspace/[workspaceId]/flow/conversations/conversation-inspector.test.tsx
+          hooks/queries/flow-conversations.test.tsx
+          lib/flow/operator-admission.server.test.ts
+          lib/auth/session-hooks.test.ts
+          app/api/v2/workspaces/[workspaceId]/flow/summary/route.test.ts
+          EOF
+          cat > "$evidence/root-files.txt" <<'EOF'
+          scripts/check-tool-registry-boundary.test.ts
+          scripts/check-utils-enforcement.test.ts
+          scripts/openapi/documents.test.ts
+          scripts/openapi/generator.test.ts
+          EOF
+          mapfile -t app_files < "$evidence/app-files.txt"
+          mapfile -t root_files < "$evidence/root-files.txt"
+          bun run --cwd apps/sim test "${app_files[@]}" --reporter=json --outputFile="$evidence/app.json"
+          bun run test:scripts "${root_files[@]}" --reporter=json --outputFile="$evidence/root.json"
+          python3 - "$evidence" <<'PY'
+          import json, sys
+          from pathlib import Path
+          evidence = Path(sys.argv[1])
+          for name, root in [('app', Path('apps/sim')), ('root', Path('.'))]:
+              expected = {str((root / p).resolve()) for p in (evidence / f'{name}-files.txt').read_text().splitlines()}
+              report = json.loads((evidence / f'{name}.json').read_text())
+              assert report.get('success') is True
+              seen = set()
+              for result in report['testResults']:
+                  path = str(Path(result['name']).resolve())
+                  assert path in expected and path not in seen, path
+                  seen.add(path)
+                  assertions = result['assertionResults']
+                  assert result['status'] == 'passed' and assertions, path
+                  assert all(a['status'] == 'passed' for a in assertions), path
+              assert seen == expected, sorted(expected - seen)
+              print(name, len(seen), 'files; passed:', report['numPassedTests'])
+          PY
+
+      - name: Affected and full application source types
+        if: matrix.suite == 'source-types'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          config=apps/sim/tsconfig.flow-d1-qualification.json
+          test ! -e "$config"
+          trap 'rm -f "$config"' EXIT
+          python3 - "$config" "$RUNNER_TEMP/expected-files" <<'PY'
+          import json, sys
+          from pathlib import Path
+          app = Path('apps/sim').resolve()
+          roots = set()
+          for raw in Path(sys.argv[2]).read_text().splitlines():
+              if raw.startswith('apps/sim/') and raw.endswith(('.ts', '.tsx')):
+                  roots.add('./' + Path(raw).resolve().relative_to(app).as_posix())
+          assert roots
+          Path(sys.argv[1]).write_text(json.dumps({
+              'extends': './tsconfig.json',
+              'compilerOptions': {'incremental': False, 'types': ['node', 'next']},
+              'files': sorted(roots),
+              'include': ['**/*.d.ts', '../next-env.d.ts', '../../packages/emcn/src/css-modules.d.ts'],
+          }))
+          PY
+          bun run --cwd apps/sim type-check --project tsconfig.flow-d1-qualification.json
+          rm "$config"
+          bun run --cwd apps/sim type-check
+
+      - name: Native complete test-type ratchet
+        if: matrix.suite == 'test-types'
+        run: bun run scripts/check-test-types.ts --report "$RUNNER_TEMP/qualification-evidence/test-types"
+
+      - name: Provision isolated PostgreSQL and run both native owner suites
+        if: startsWith(matrix.suite, 'pg-')
+        shell: bash
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
+          MIGRATION_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/sim_test
+          TEST_REDIS_URL: redis://127.0.0.1:6379/15
+          TZ: America/Los_Angeles
+        run: |
+          set -Eeuo pipefail
+          case "$SUITE" in
+            pg-push) provision=push ;;
+            pg-migrate) provision=migrate ;;
+            *) exit 1 ;;
+          esac
+          (
+            cd packages/db
+            bun -e 'import postgres from "postgres"; const sql = postgres(process.env.DATABASE_URL); for (const extension of ["vector", "btree_gin", "pg_trgm"]) await sql`CREATE EXTENSION IF NOT EXISTS ${sql(extension)}`; await sql.end()'
+            bun run "db:$provision"
+          )
+          export INTEGRATION_REPORT_PATH="$RUNNER_TEMP/qualification-evidence/integration.json"
+          bun run --cwd apps/sim test --mode integration 'lib/flow/application/model-lab.integration.ts' 'lib/flow/application/read-workspace-summary.integration.ts'
+          python3 - "$INTEGRATION_REPORT_PATH" <<'PY'
+          import json, sys
+          from pathlib import Path
+          report = json.load(open(sys.argv[1], encoding='utf-8'))
+          expected = {
+              str(Path('apps/sim/lib/flow/application/model-lab.integration.ts').resolve()): 12,
+              str(Path('apps/sim/lib/flow/application/read-workspace-summary.integration.ts').resolve()): 130,
+          }
+          assert report.get('success') is True
+          seen = set()
+          for result in report['testResults']:
+              path = str(Path(result['name']).resolve())
+              assert path in expected and path not in seen, path
+              seen.add(path)
+              assertions = result['assertionResults']
+              assert result['status'] == 'passed', path
+              assert len(assertions) == expected[path], (path, len(assertions))
+              assert all(a['status'] == 'passed' for a in assertions), path
+              print(path, expected[path], 'passed, zero skipped')
+          assert seen == set(expected), sorted(set(expected) - seen)
+          assert report['numPassedTests'] == sum(expected.values())
+          PY
+
+      - name: Revalidate exact candidate identity
+        if: always() && steps.bind.outcome == 'success'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git fetch --no-tags https://github.com/coferlandia/sim.git \
+            +refs/heads/main:refs/validation/base \
+            +refs/heads/issue-307-native-model-lab-integration:refs/validation/target \
+            +refs/pull/42/head:refs/validation/product \
+            +refs/heads/ci/307-model-lab-qualification-once:refs/validation/control
+          test "$(git rev-parse refs/validation/base)" = "$BASE_SHA"
+          test "$(git rev-parse refs/validation/target)" = "$TARGET_SHA"
+          test "$(git rev-parse refs/validation/product)" = "$FROZEN_PRODUCT"
+          test "$(git rev-parse refs/validation/control)" = "$CONTROL_HEAD"
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$TARGET_TREE"
+          git diff --exit-code
+          git diff --cached --exit-code
+
+      - name: Retain actual evidence
+        if: always() && steps.bind.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: d1-model-lab-${{ matrix.suite }}
+          path: ${{ runner.temp }}/qualification-evidence/
+          if-no-files-found: error
+          retention-days: 14
