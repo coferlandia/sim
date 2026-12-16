@@ -4,6 +4,8 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   flowBlaPackagePreviewInputSchema,
   flowBlaPackagePreviewResponseSchema,
+  flowBlaWorkbenchInputSchema,
+  flowBlaWorkbenchResponseSchema,
   flowCanonicalUuidSchema,
   flowConversationDetailResponseSchema,
   flowConversationListResponseSchema,
@@ -55,6 +57,18 @@ export const previewFlowBlaPackageContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: flowBlaPackagePreviewResponseSchema,
+  },
+})
+
+export const runFlowBlaWorkbenchContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/flow/workspaces/[workspaceId]/bla-workbench-run',
+  params: z.strictObject({ workspaceId: flowOpaqueIdSchema }),
+  query: noInputSchema,
+  body: flowBlaWorkbenchInputSchema,
+  response: {
+    mode: 'json',
+    schema: flowBlaWorkbenchResponseSchema,
   },
 })
 

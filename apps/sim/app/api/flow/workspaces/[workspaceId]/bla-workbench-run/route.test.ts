@@ -27,6 +27,7 @@ vi.mock('@/lib/flow/studio-client.server', () => ({
 }))
 
 import { POST } from '@/app/api/flow/workspaces/[workspaceId]/bla-workbench-run/route'
+import { NoWorkspaceAccessError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 const workspaceId = 'workspace-1'
@@ -130,7 +131,7 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-workbench-run', () => {
   ])('rejects unadmitted body %j before private execution', async (body) => {
     const response = await request(body)
     expect(response.status).toBe(400)
-    await expect(response.json()).resolves.toEqual({ error: 'Invalid BLA Workbench request' })
+    await expect(response.json()).resolves.toMatchObject({ error: 'Invalid BLA Workbench request' })
     expect(requestFlowBlaWorkbench).not.toHaveBeenCalled()
   })
 
@@ -140,9 +141,11 @@ describe('POST /api/flow/workspaces/[workspaceId]/bla-workbench-run', () => {
     expect(requestFlowBlaWorkbench).not.toHaveBeenCalled()
   })
 
-  it('conceals authorization denial and never executes the fixture', async () => {
-    authorizeFlowWorkspace.mockRejectedValueOnce(new OrchestrationError('forbidden', 'Denied'))
+  it('conceals inaccessible workspaces without changing same-scope role denial', async () => {
+    authorizeFlowWorkspace.mockRejectedValueOnce(new NoWorkspaceAccessError())
     expect((await request()).status).toBe(404)
+    authorizeFlowWorkspace.mockRejectedValueOnce(new OrchestrationError('forbidden', 'Denied'))
+    expect((await request()).status).toBe(403)
     expect(requestFlowBlaWorkbench).not.toHaveBeenCalled()
   })
 
