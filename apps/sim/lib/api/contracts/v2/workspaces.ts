@@ -106,7 +106,7 @@ export const v2GetWorkspaceContract = defineRouteContract({
   response: { mode: 'json', schema: v2DataResponse(v2WorkspaceSchema) },
 })
 
-export const v2FlowWorkspaceSummarySchema = z
+const v2FlowWorkspaceSummarySchema = z
   .discriminatedUnion('status', [
     z
       .object({

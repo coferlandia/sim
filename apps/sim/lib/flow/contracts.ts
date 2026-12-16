@@ -77,7 +77,7 @@ function isValidUtcMicrosecondTimestamp(value: string): boolean {
 }
 
 export const flowCanonicalUuidSchema = z.string().regex(flowCanonicalUuidPattern)
-export const flowUtcMicrosecondSchema = z
+const flowUtcMicrosecondSchema = z
   .string()
   .length(27)
   .regex(flowUtcMicrosecondPattern)
@@ -132,7 +132,7 @@ const flowRevisionSchema = z
   .regex(flowRevisionPattern)
   .refine((value) => !flowRevisionPattern.test(value) || BigInt(value) <= FLOW_POSTGRES_BIGINT_MAX)
 
-export const flowDialogueEvidenceSchema = z
+const flowDialogueEvidenceSchema = z
   .strictObject({
     dialogueId: flowCanonicalUuidSchema,
     publicationId: flowCanonicalUuidSchema,
@@ -162,7 +162,7 @@ export const flowDialogueEvidenceSchema = z
     }
   })
 
-export const flowTurnEvidenceSchema = z
+const flowTurnEvidenceSchema = z
   .strictObject({
     turnId: flowCanonicalUuidSchema,
     dialogueId: flowCanonicalUuidSchema,

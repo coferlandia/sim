@@ -17,7 +17,7 @@ interface SnapshotIdentity extends Identity {
   capabilityDefinitionId: string | undefined
 }
 
-export const flowModelLabKeys = {
+const flowModelLabKeys = {
   all: ['flow', 'model-lab'] as const,
   capabilities: ({ userId, sessionId }: Identity) =>
     [...flowModelLabKeys.all, userId, sessionId, 'capabilities'] as const,

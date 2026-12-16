@@ -153,7 +153,7 @@ export function resolveFlowOperatorAdmissionConfig(
   return { enabled: true, mode: 'bootstrap', bootstrapEmail, googleClientId }
 }
 
-export function getFlowOperatorAdmissionConfig(): FlowOperatorAdmissionConfig {
+function getFlowOperatorAdmissionConfig(): FlowOperatorAdmissionConfig {
   const googleClientId = getEnv('GOOGLE_CLIENT_ID')
   const googleClientSecret = getEnv('GOOGLE_CLIENT_SECRET')
   return resolveFlowOperatorAdmissionConfig({
