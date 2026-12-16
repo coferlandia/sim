@@ -199,6 +199,18 @@
         "apps/sim/lib/oauth/credential-service.ts": 100
       }
     },
+    "app/workspace/[workspaceId]/flow/conversations/page.tsx": {
+      "modules": 28,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/flow/model-lab/page.tsx": {
+      "modules": 27,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/flow/page.tsx": {
+      "modules": 27,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/home/error.tsx": {
       "modules": 3,
       "gateways": {}
