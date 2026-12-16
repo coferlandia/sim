@@ -10,6 +10,13 @@ import {
   flowConversationPageLimitSchema,
   flowConversationTurnsResponseSchema,
   flowDialogueCursorSchema,
+  flowModelLabCapabilitiesSchema,
+  flowModelLabRollbackInputSchema,
+  flowModelLabRollbackVersionSchema,
+  flowModelLabSaveInputSchema,
+  flowModelLabSnapshotInputSchema,
+  flowModelLabSnapshotSchema,
+  flowModelLabVersionSchema,
   flowOpaqueIdSchema,
   flowTurnCursorSchema,
   flowWorkspaceSummarySchema,
@@ -104,4 +111,40 @@ export const readFlowConversationTurnsContract = defineRouteContract({
     mode: 'json',
     schema: flowConversationTurnsResponseSchema,
   },
+})
+
+export const readFlowModelLabCapabilitiesContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/flow/model-lab/capabilities',
+  params: noInputSchema,
+  query: noInputSchema,
+  body: noInputSchema,
+  response: { mode: 'json', schema: flowModelLabCapabilitiesSchema },
+})
+
+export const readFlowModelLabSnapshotContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/flow/model-lab/snapshot',
+  params: noInputSchema,
+  query: noInputSchema,
+  body: flowModelLabSnapshotInputSchema,
+  response: { mode: 'json', schema: flowModelLabSnapshotSchema },
+})
+
+export const saveFlowModelLabContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/flow/model-lab/save',
+  params: noInputSchema,
+  query: noInputSchema,
+  body: flowModelLabSaveInputSchema,
+  response: { mode: 'json', schema: flowModelLabVersionSchema },
+})
+
+export const rollbackFlowModelLabContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/flow/model-lab/rollback',
+  params: noInputSchema,
+  query: noInputSchema,
+  body: flowModelLabRollbackInputSchema,
+  response: { mode: 'json', schema: flowModelLabRollbackVersionSchema },
 })

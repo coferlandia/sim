@@ -146,17 +146,14 @@ export function resolveFlowOperatorAdmissionConfig(
   }
 
   const googleClientId = requireGoogleClientId(source.googleClientId)
-  return organizationId
-    ? { enabled: true, mode: 'organization', organizationId, googleClientId }
-    : {
-        enabled: true,
-        mode: 'bootstrap',
-        bootstrapEmail: bootstrapEmail!,
-        googleClientId,
-      }
+  if (organizationId) {
+    return { enabled: true, mode: 'organization', organizationId, googleClientId }
+  }
+  if (!bootstrapEmail) throw new FlowOperatorAdmissionUnavailableError()
+  return { enabled: true, mode: 'bootstrap', bootstrapEmail, googleClientId }
 }
 
-export function getFlowOperatorAdmissionConfig(): FlowOperatorAdmissionConfig {
+function getFlowOperatorAdmissionConfig(): FlowOperatorAdmissionConfig {
   const googleClientId = getEnv('GOOGLE_CLIENT_ID')
   const googleClientSecret = getEnv('GOOGLE_CLIENT_SECRET')
   return resolveFlowOperatorAdmissionConfig({

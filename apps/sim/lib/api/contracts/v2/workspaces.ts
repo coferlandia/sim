@@ -106,7 +106,7 @@ export const v2GetWorkspaceContract = defineRouteContract({
   response: { mode: 'json', schema: v2DataResponse(v2WorkspaceSchema) },
 })
 
-export const v2FlowWorkspaceSummarySchema = z
+const v2FlowWorkspaceSummarySchema = z
   .discriminatedUnion('status', [
     z
       .object({
@@ -126,7 +126,9 @@ export const v2FlowWorkspaceSummarySchema = z
           .string()
           .uuid()
           .describe('Persistent Flow tenant identifier bound to this Sim workspace.'),
-        status: z.literal('ready').describe('The workspace has a usable persistent Flow tenant binding.'),
+        status: z
+          .literal('ready')
+          .describe('The workspace has a usable persistent Flow tenant binding.'),
       })
       .strict(),
   ])

@@ -77,7 +77,7 @@ function isValidUtcMicrosecondTimestamp(value: string): boolean {
 }
 
 export const flowCanonicalUuidSchema = z.string().regex(flowCanonicalUuidPattern)
-export const flowUtcMicrosecondSchema = z
+const flowUtcMicrosecondSchema = z
   .string()
   .length(27)
   .regex(flowUtcMicrosecondPattern)
@@ -132,7 +132,7 @@ const flowRevisionSchema = z
   .regex(flowRevisionPattern)
   .refine((value) => !flowRevisionPattern.test(value) || BigInt(value) <= FLOW_POSTGRES_BIGINT_MAX)
 
-export const flowDialogueEvidenceSchema = z
+const flowDialogueEvidenceSchema = z
   .strictObject({
     dialogueId: flowCanonicalUuidSchema,
     publicationId: flowCanonicalUuidSchema,
@@ -162,7 +162,7 @@ export const flowDialogueEvidenceSchema = z
     }
   })
 
-export const flowTurnEvidenceSchema = z
+const flowTurnEvidenceSchema = z
   .strictObject({
     turnId: flowCanonicalUuidSchema,
     dialogueId: flowCanonicalUuidSchema,
@@ -253,3 +253,107 @@ export const flowBlaPackagePreviewResponseSchema = z.strictObject({
 export type FlowBlaPackagePreview = z.infer<typeof flowBlaPackagePreviewResponseSchema>
 export type FlowBlaPackagePreviewInput = z.infer<typeof flowBlaPackagePreviewInputSchema>
 export type FlowBlaPackagePreviewRequest = FlowWorkspaceSummaryRequest & FlowBlaPackagePreviewInput
+
+export const flowModelLabAssertionSchema = z.strictObject({
+  organizationId: flowOpaqueIdSchema,
+  actorUserId: flowOpaqueIdSchema,
+  requestId: flowOpaqueIdSchema,
+})
+
+export const flowModelLabSnapshotInputSchema = z.strictObject({
+  capabilityDefinitionId: flowCanonicalUuidSchema,
+})
+
+export const flowModelLabSaveInputSchema = flowModelLabSnapshotInputSchema.extend({
+  candidateProfileIds: z
+    .array(flowCanonicalUuidSchema)
+    .length(3)
+    .refine((ids) => new Set(ids).size === 3, 'Three distinct ordered candidates are required'),
+  enableSelectedForProduction: z.boolean(),
+})
+
+export const flowModelLabRollbackInputSchema = flowModelLabSnapshotInputSchema.extend({
+  sourceVersionId: flowCanonicalUuidSchema,
+})
+
+const flowModelLabAttemptPolicySchema = z
+  .strictObject({
+    max_total_attempts: flowDatabaseVersionSchema,
+    semantic_repair_limit: z.number().int().min(0).max(1),
+    timeout_seconds: flowDatabaseVersionSchema,
+    attempt_lease_seconds: flowDatabaseVersionSchema,
+  })
+  .refine((policy) => policy.attempt_lease_seconds <= policy.timeout_seconds)
+
+const flowModelLabCapabilitySchema = z.strictObject({
+  capability_definition_id: flowCanonicalUuidSchema,
+  key: z.string(),
+  name: z.string(),
+  version: flowDatabaseVersionSchema,
+  required_model_features: z.array(z.string()),
+  // Flow #379 is a separate delivery. An older integrated receiver omits this field.
+  attempt_policy: flowModelLabAttemptPolicySchema.optional(),
+})
+
+export const flowModelLabCapabilitiesSchema = z.array(
+  flowModelLabCapabilitySchema.extend({
+    description: z.string().nullable(),
+    owner: z.string(),
+  })
+)
+
+const flowModelLabProfileSchema = z.strictObject({
+  profile_id: flowCanonicalUuidSchema,
+  profile_key: z.string(),
+  profile_name: z.string(),
+  profile_version: flowDatabaseVersionSchema,
+  provider: z.string(),
+  model: z.string(),
+  display_name: z.string(),
+  production_eligible: z.boolean(),
+  compatible: z.boolean(),
+  evidence_badge: z.enum(['untested', 'known-failure', 'tested']),
+  provider_state: z.enum([
+    'unknown',
+    'unavailable',
+    'healthy',
+    'healthy/authenticated',
+    'healthy/unauthenticated',
+  ]),
+  billing_mode: z.string(),
+})
+
+const flowModelLabRouteSchema = z.strictObject({
+  route_id: flowCanonicalUuidSchema,
+  route_version_id: flowCanonicalUuidSchema,
+  version: flowDatabaseVersionSchema,
+  candidate_profile_ids: z.array(flowCanonicalUuidSchema),
+  contract_version: z.string().nullable(),
+})
+
+export const flowModelLabVersionSchema = flowModelLabRouteSchema.omit({ route_id: true }).extend({
+  published_at: z.string(),
+})
+
+export const flowModelLabRollbackVersionSchema = flowModelLabVersionSchema.extend({
+  source_version_id: flowCanonicalUuidSchema,
+})
+
+export const flowModelLabSnapshotSchema = z.strictObject({
+  capability: flowModelLabCapabilitySchema,
+  scope: z.strictObject({ type: z.literal('system'), tenant_id: z.null(), workflow_id: z.null() }),
+  profiles: z.array(flowModelLabProfileSchema),
+  explicit_route: flowModelLabRouteSchema.nullable(),
+  effective_route: flowModelLabRouteSchema
+    .extend({
+      source: z.enum(['system_capability', 'system_default']),
+    })
+    .nullable(),
+  history: z.array(flowModelLabVersionSchema),
+})
+
+export type FlowModelLabActor = Omit<z.infer<typeof flowModelLabAssertionSchema>, 'requestId'>
+export type FlowModelLabSnapshotInput = z.infer<typeof flowModelLabSnapshotInputSchema>
+export type FlowModelLabSaveInput = z.infer<typeof flowModelLabSaveInputSchema>
+export type FlowModelLabRollbackInput = z.infer<typeof flowModelLabRollbackInputSchema>
+export type FlowModelLabSnapshot = z.infer<typeof flowModelLabSnapshotSchema>

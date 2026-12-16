@@ -1,3 +1,4 @@
+import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { defineWorkspaceOperation } from '@/lib/core/application/workspace-operation'
 
 export const flowWorkspaceOperations = {
@@ -54,6 +55,41 @@ export const flowWorkspaceOperations = {
     minimumRole: 'admin',
     workspaceApiKey: 'deny',
     // principal-kind-parity-exempt: BLA preview is a native operator session action only.
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
+} as const
+
+export const flowModelLabOperations = {
+  // permission-group-exempt: operator-owned global Model Lab has no module capability.
+  capabilities: defineOrganizationOperation({
+    id: 'flow.model_lab.capabilities',
+    minimumRole: 'admin',
+    // principal-kind-parity-exempt: global operator administration is a native session action only.
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
+  // permission-group-exempt: operator-owned global Model Lab has no module capability.
+  snapshot: defineOrganizationOperation({
+    id: 'flow.model_lab.snapshot',
+    minimumRole: 'admin',
+    // principal-kind-parity-exempt: global operator administration is a native session action only.
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
+  // permission-group-exempt: operator-owned global Model Lab has no module capability.
+  save: defineOrganizationOperation({
+    id: 'flow.model_lab.save',
+    minimumRole: 'admin',
+    // principal-kind-parity-exempt: global operator administration is a native session action only.
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
+  // permission-group-exempt: operator-owned global Model Lab has no module capability.
+  rollback: defineOrganizationOperation({
+    id: 'flow.model_lab.rollback',
+    minimumRole: 'admin',
+    // principal-kind-parity-exempt: global operator administration is a native session action only.
     principalKinds: ['session'],
     capability: 'none',
   }),

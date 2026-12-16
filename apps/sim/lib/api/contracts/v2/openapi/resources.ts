@@ -786,7 +786,7 @@ const declaredRoutes = [
           {
             data: {
               workspaceId: 'a91c4b2e-6d3f-4e8a-b5c7-0d9e2f1a8c64',
-              flowTenantId: 'f9247846-98ad-42a8-a87f-cefa612f2d61',
+              flowTenantId: '01234567-89ab-4cde-8f01-23456789abcd',
               status: 'ready',
             },
           },

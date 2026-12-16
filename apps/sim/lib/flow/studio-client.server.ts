@@ -9,6 +9,10 @@ import {
   type FlowConversationList,
   type FlowConversationTurns,
   type FlowDialogueCursor,
+  type FlowModelLabActor,
+  type FlowModelLabRollbackInput,
+  type FlowModelLabSaveInput,
+  type FlowModelLabSnapshotInput,
   type FlowTurnCursor,
   type FlowWorkspaceReady,
   type FlowWorkspaceSummary,
@@ -20,6 +24,14 @@ import {
   flowConversationPageLimitSchema,
   flowConversationTurnsResponseSchema,
   flowDialogueCursorSchema,
+  flowModelLabAssertionSchema,
+  flowModelLabCapabilitiesSchema,
+  flowModelLabRollbackInputSchema,
+  flowModelLabRollbackVersionSchema,
+  flowModelLabSaveInputSchema,
+  flowModelLabSnapshotInputSchema,
+  flowModelLabSnapshotSchema,
+  flowModelLabVersionSchema,
   flowTurnCursorSchema,
   flowWorkspaceAssertionSchema,
   flowWorkspaceSummarySchema,
@@ -32,6 +44,8 @@ import {
   FlowStudioConversationNotFoundError,
   FlowStudioConversationRequestTooLargeError,
   FlowStudioInternalError,
+  FlowStudioModelLabRejectedError,
+  FlowStudioOrganizationNotFoundError,
   FlowStudioReconciliationConflictError,
   FlowStudioUnavailableError,
   FlowStudioWorkspaceNotFoundError,
@@ -492,16 +506,12 @@ function correlateConversationListPage(
     }
   }
 
+  const before = request.before
   if (
-    request.before &&
+    before &&
     page.items.some(
       (item) =>
-        compareWireKeys(
-          item.updatedAt,
-          item.dialogueId,
-          request.before!.updatedAt,
-          request.before!.dialogueId
-        ) >= 0
+        compareWireKeys(item.updatedAt, item.dialogueId, before.updatedAt, before.dialogueId) >= 0
     )
   ) {
     return false
@@ -548,16 +558,11 @@ function correlateConversationTurnsPage(
     }
   }
 
+  const after = request.after
   if (
-    request.after &&
+    after &&
     page.items.some(
-      (item) =>
-        compareWireKeys(
-          item.createdAt,
-          item.turnId,
-          request.after!.createdAt,
-          request.after!.turnId
-        ) <= 0
+      (item) => compareWireKeys(item.createdAt, item.turnId, after.createdAt, after.turnId) <= 0
     )
   ) {
     return false
@@ -744,4 +749,146 @@ export async function requestFlowConversationTurns(
     schema: flowConversationTurnsResponseSchema,
     correlate: (page) => correlateConversationTurnsPage(page, normalizedRequest),
   })
+}
+
+const FLOW_MODEL_LAB_PATHS = {
+  capabilities: '/internal/studio/model-lab/capabilities',
+  snapshot: '/internal/studio/model-lab/snapshot',
+  save: '/internal/studio/model-lab/save',
+  rollback: '/internal/studio/model-lab/rollback',
+} as const
+
+async function requestFlowModelLab<T>(
+  actor: FlowModelLabActor,
+  operation: keyof typeof FLOW_MODEL_LAB_PATHS,
+  payload: object,
+  schema: SafeParseSchema<T>,
+  correlate: (result: T) => boolean = () => true
+): Promise<T> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), FLOW_STUDIO_TIMEOUT_MS)
+  try {
+    const config = getFlowStudioEnabledConfig()
+    if (actor.organizationId !== config.organizationId) throw new FlowStudioUnavailableError()
+    const assertion = flowModelLabAssertionSchema.safeParse({
+      organizationId: actor.organizationId,
+      actorUserId: actor.actorUserId,
+      requestId: generateId(),
+    })
+    if (!assertion.success) throw new FlowStudioUnavailableError()
+    const body = JSON.stringify({ assertion: assertion.data, ...payload })
+    if (Buffer.byteLength(body, 'utf8') > FLOW_CONVERSATION_REQUEST_MAX_BYTES) {
+      throw new FlowStudioModelLabRejectedError()
+    }
+
+    let response: Response
+    try {
+      // egress-direct: Flow Studio is operator-owned Sim infrastructure, not tenant-routed egress.
+      response = await fetch(new URL(FLOW_MODEL_LAB_PATHS[operation], config.baseUrl).toString(), {
+        method: 'POST',
+        redirect: 'error',
+        signal: controller.signal,
+        headers: {
+          accept: 'application/json',
+          authorization: `Bearer ${config.adminToken}`,
+          'content-type': 'application/json',
+        },
+        body,
+      })
+    } catch {
+      throw new FlowStudioUnavailableError()
+    }
+
+    let responseBody: Buffer
+    try {
+      responseBody = await readResponseToBufferWithLimit(response, {
+        maxBytes:
+          operation === 'save' || operation === 'rollback'
+            ? FLOW_STUDIO_MAX_RESPONSE_BYTES
+            : FLOW_CONVERSATION_RESPONSE_MAX_BYTES,
+        label: 'Flow Studio Model Lab response',
+        signal: controller.signal,
+        requestMethod: 'POST',
+      })
+    } catch {
+      throw new FlowStudioUnavailableError()
+    }
+    if (!response.ok) {
+      const detail = readExactPreviewErrorDetail(responseBody)
+      if (
+        response.status === 422 &&
+        (detail === 'model_lab_rejected' || detail === 'model_lab_request_invalid')
+      ) {
+        throw new FlowStudioModelLabRejectedError()
+      }
+      if (response.status === 404 && detail === 'organization_not_found') {
+        throw new FlowStudioOrganizationNotFoundError()
+      }
+      throw new FlowStudioUnavailableError()
+    }
+    const parsed = schema.safeParse(decodeFlowStudioJson(responseBody))
+    if (!parsed.success || !correlate(parsed.data)) throw new FlowStudioUnavailableError()
+    return parsed.data
+  } catch (error) {
+    if (
+      error instanceof FlowStudioUnavailableError ||
+      error instanceof FlowStudioModelLabRejectedError ||
+      error instanceof FlowStudioOrganizationNotFoundError ||
+      error instanceof FlowStudioInternalError
+    )
+      throw error
+    throw new FlowStudioInternalError()
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+export async function requestFlowModelLabCapabilities(actor: FlowModelLabActor) {
+  return requestFlowModelLab(actor, 'capabilities', {}, flowModelLabCapabilitiesSchema)
+}
+
+export async function requestFlowModelLabSnapshot(
+  request: FlowModelLabActor & FlowModelLabSnapshotInput
+) {
+  const { organizationId, actorUserId, ...payload } = request
+  const parsed = flowModelLabSnapshotInputSchema.safeParse(payload)
+  if (!parsed.success) throw new FlowStudioModelLabRejectedError()
+  return requestFlowModelLab(
+    { organizationId, actorUserId },
+    'snapshot',
+    parsed.data,
+    flowModelLabSnapshotSchema,
+    (result) => result.capability.capability_definition_id === parsed.data.capabilityDefinitionId
+  )
+}
+
+export async function requestFlowModelLabSave(request: FlowModelLabActor & FlowModelLabSaveInput) {
+  const { organizationId, actorUserId, ...payload } = request
+  const parsed = flowModelLabSaveInputSchema.safeParse(payload)
+  if (!parsed.success) throw new FlowStudioModelLabRejectedError()
+  const ids = parsed.data.candidateProfileIds
+  return requestFlowModelLab(
+    { organizationId, actorUserId },
+    'save',
+    parsed.data,
+    flowModelLabVersionSchema,
+    (result) =>
+      result.candidate_profile_ids.length === ids.length &&
+      ids.every((id, index) => result.candidate_profile_ids[index] === id)
+  )
+}
+
+export async function requestFlowModelLabRollback(
+  request: FlowModelLabActor & FlowModelLabRollbackInput
+) {
+  const { organizationId, actorUserId, ...payload } = request
+  const parsed = flowModelLabRollbackInputSchema.safeParse(payload)
+  if (!parsed.success) throw new FlowStudioModelLabRejectedError()
+  return requestFlowModelLab(
+    { organizationId, actorUserId },
+    'rollback',
+    parsed.data,
+    flowModelLabRollbackVersionSchema,
+    (result) => result.source_version_id === parsed.data.sourceVersionId
+  )
 }
