@@ -1563,9 +1563,9 @@ describe('Flow Studio scripted Workbench transport', () => {
       },
     ],
   ])('refuses %s rather than exposing the result', async (_label, changes) => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ ...fixtureResponse(), ...changes }))
-    )
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ ...fixtureResponse(), ...changes })))
     vi.stubGlobal('fetch', fetchMock)
     await expect(run()).rejects.toMatchObject({ name: 'FlowStudioUnavailableError' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -1582,9 +1582,9 @@ describe('Flow Studio scripted Workbench transport', () => {
     [401, 'unauthorized', 'FlowStudioUnavailableError'],
     [409, 'private-unknown-error', 'FlowStudioUnavailableError'],
   ])('maps only admitted status/detail pairs (%s, %s)', async (status, detail, name) => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ detail }), { status })
-    )
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ detail }), { status }))
     vi.stubGlobal('fetch', fetchMock)
     await expect(run()).rejects.toMatchObject({ name })
     expect(fetchMock).toHaveBeenCalledTimes(1)
