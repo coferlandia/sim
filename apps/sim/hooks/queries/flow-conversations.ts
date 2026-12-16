@@ -7,10 +7,10 @@ import {
 } from '@/lib/api/contracts/flow'
 import type { FlowDialogueCursor, FlowTurnCursor } from '@/lib/flow/contracts'
 
-export const FLOW_CONVERSATION_STALE_TIME = 0
-export const FLOW_CONVERSATION_PAGE_SIZE = 50
+const FLOW_CONVERSATION_STALE_TIME = 0
+const FLOW_CONVERSATION_PAGE_SIZE = 50
 
-export const flowConversationKeys = {
+const flowConversationKeys = {
   all: ['flow', 'conversations'] as const,
   lists: () => [...flowConversationKeys.all, 'list'] as const,
   list: (

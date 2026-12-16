@@ -637,11 +637,12 @@ describe.each([
         .where(runtime.eq(runtime.schema.member.userId, adminId))
         .limit(1)
       expect(membership).toBeDefined()
+      if (!membership) throw new Error('Missing membership fixture')
 
       const staleSessionId = generateId()
       const freshSessionId = generateId()
       const missingSessionId = generateId()
-      const membershipTime = membership!.createdAt.getTime()
+      const membershipTime = membership.createdAt.getTime()
       const staleCreatedAt = new Date(membershipTime - 1_000)
       const freshCreatedAt = new Date(membershipTime + 1_000)
       const expiresAt = new Date(Math.max(Date.now(), membershipTime) + 60_000)

@@ -473,7 +473,7 @@ function ScopedInspector({ workspaceId, userId }: ScopedInspectorProps) {
   )
 
   return (
-    <main className='mx-auto flex h-full w-full max-w-[1400px] flex-col overflow-y-auto p-4 sm:p-6 lg:overflow-hidden'>
+    <main className='mx-auto flex size-full max-w-[1400px] flex-col overflow-y-auto p-4 sm:p-6 lg:overflow-hidden'>
       <header className='shrink-0'>
         <h1 className='text-2xl text-[var(--text-body)]'>Conversation Inspector</h1>
         <p className='mt-1 text-[var(--text-muted)] text-sm'>

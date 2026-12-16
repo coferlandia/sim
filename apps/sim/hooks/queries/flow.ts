@@ -8,10 +8,11 @@ import {
 const FLOW_SUMMARY_STALE_TIME = 30_000
 
 const flowKeys = {
+  all: ['flow'] as const,
   initialize: (workspaceId: string, userId: string | undefined) =>
-    ['flow', 'workspace-initialize', workspaceId, userId ?? 'signed-out'] as const,
+    [...flowKeys.all, 'workspace-initialize', workspaceId, userId ?? 'signed-out'] as const,
   summary: (workspaceId: string, userId: string | undefined) =>
-    ['flow', 'workspace-summary', workspaceId, userId ?? 'signed-out'] as const,
+    [...flowKeys.all, 'workspace-summary', workspaceId, userId ?? 'signed-out'] as const,
 }
 
 export function useFlowWorkspaceSummary(workspaceId: string, userId: string | undefined) {

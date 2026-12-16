@@ -950,9 +950,6 @@
   "apps/sim/lib/auth/security-policy.test.ts": {
     "TS2345": 1
   },
-  "apps/sim/lib/auth/session-hooks.test.ts": {
-    "TS2345": 9
-  },
   "apps/sim/lib/auth/session-policy.test.ts": {
     "TS2345": 2
   },
