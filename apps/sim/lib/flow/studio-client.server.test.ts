@@ -1449,10 +1449,10 @@ describe('Flow Studio global Model Lab client', () => {
 describe('Flow Studio scripted Workbench transport', () => {
   const corpus = 'e7c60062513c60ba307543e2a920e37a5ac9f060a043890e791c03b249a097f6'
   const input = {
-    fixtureId: 'product-demo' as const,
+    fixtureId: 'product-demo',
     expectedCorpusSemanticHash: corpus,
-    mode: 'scripted' as const,
-  }
+    mode: 'scripted',
+  } as const
 
   function fixtureResponse() {
     return {
