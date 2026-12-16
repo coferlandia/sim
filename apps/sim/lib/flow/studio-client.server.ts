@@ -5,6 +5,9 @@ import { getFlowStudioEnabledConfig } from '@/lib/flow/config.server'
 import {
   type FlowBlaPackagePreview,
   type FlowBlaPackagePreviewRequest,
+  type FlowBlaWorkbench,
+  type FlowBlaWorkbenchInput,
+  type FlowBlaWorkbenchRequest,
   type FlowConversationDetail,
   type FlowConversationList,
   type FlowConversationTurns,
@@ -18,6 +21,8 @@ import {
   type FlowWorkspaceSummary,
   type FlowWorkspaceSummaryRequest,
   flowBlaPackagePreviewResponseSchema,
+  flowBlaWorkbenchInputSchema,
+  flowBlaWorkbenchResponseSchema,
   flowCanonicalUuidSchema,
   flowConversationDetailResponseSchema,
   flowConversationListResponseSchema,
@@ -40,6 +45,9 @@ import {
   FlowStudioBlaPackageInvalidError,
   FlowStudioBlaPackageTooLargeError,
   FlowStudioBlaPreviewResponseTooLargeError,
+  FlowStudioBlaWorkbenchFixtureMismatchError,
+  FlowStudioBlaWorkbenchInvalidRequestError,
+  FlowStudioBlaWorkbenchRequestTooLargeError,
   FlowStudioConversationInvalidRequestError,
   FlowStudioConversationNotFoundError,
   FlowStudioConversationRequestTooLargeError,
@@ -54,6 +62,7 @@ import {
 const FLOW_STUDIO_SUMMARY_PATH = '/internal/studio/workspace-summary'
 const FLOW_STUDIO_INITIALIZE_PATH = '/internal/studio/workspace-initialize'
 const FLOW_STUDIO_BLA_PREVIEW_PATH = '/internal/studio/bla-package-preview'
+const FLOW_STUDIO_BLA_WORKBENCH_PATH = '/internal/studio/bla-workbench-run'
 const FLOW_STUDIO_CONVERSATION_LIST_PATH = '/internal/studio/conversation-list'
 const FLOW_STUDIO_CONVERSATION_DETAIL_PATH = '/internal/studio/conversation-detail'
 const FLOW_STUDIO_CONVERSATION_TURNS_PATH = '/internal/studio/conversation-turns'
@@ -365,7 +374,8 @@ type FlowConversationTurnsRequest = FlowConversationDetailRequest & {
   after: FlowTurnCursor | null
 }
 
-type FlowConversationOperation =
+type FlowWorkspaceEvidenceOperation =
+  | { kind: 'workbench'; input: FlowBlaWorkbenchInput }
   | { kind: 'list'; limit: number; before: FlowDialogueCursor | null }
   | { kind: 'detail'; dialogueId: string }
   | { kind: 'turns'; dialogueId: string; limit: number; after: FlowTurnCursor | null }
@@ -374,16 +384,21 @@ interface SafeParseSchema<T> {
   safeParse(value: unknown): { success: true; data: T } | { success: false }
 }
 
-function conversationOperationWire(operation: FlowConversationOperation): {
+function workspaceEvidenceOperationWire(operation: FlowWorkspaceEvidenceOperation): {
   path:
+    | typeof FLOW_STUDIO_BLA_WORKBENCH_PATH
     | typeof FLOW_STUDIO_CONVERSATION_LIST_PATH
     | typeof FLOW_STUDIO_CONVERSATION_DETAIL_PATH
     | typeof FLOW_STUDIO_CONVERSATION_TURNS_PATH
   payload:
+    | FlowBlaWorkbenchInput
     | { limit: number; before: FlowDialogueCursor | null }
     | { dialogueId: string }
     | { dialogueId: string; limit: number; after: FlowTurnCursor | null }
 } {
+  if (operation.kind === 'workbench') {
+    return { path: FLOW_STUDIO_BLA_WORKBENCH_PATH, payload: operation.input }
+  }
   if (operation.kind === 'list') {
     return {
       path: FLOW_STUDIO_CONVERSATION_LIST_PATH,
@@ -467,6 +482,29 @@ function isSanitizedFlowConversationError(
     error instanceof FlowStudioUnavailableError ||
     error instanceof FlowStudioInternalError
   )
+}
+
+function workbenchStatusError(status: number, body: Buffer): Error {
+  const detail = readExactConversationErrorDetail(body)
+  if (status === 400 && detail === 'bla_workbench_request_invalid') {
+    return new FlowStudioBlaWorkbenchInvalidRequestError()
+  }
+  if (status === 413 && detail === 'bla_workbench_request_too_large') {
+    return new FlowStudioBlaWorkbenchRequestTooLargeError()
+  }
+  if (status === 404 && detail === 'workspace_not_found') {
+    return new FlowStudioWorkspaceNotFoundError()
+  }
+  if (status === 409 && detail === 'reconciliation_required') {
+    return new FlowStudioReconciliationConflictError()
+  }
+  if (status === 409 && detail === 'bla_workbench_fixture_mismatch') {
+    return new FlowStudioBlaWorkbenchFixtureMismatchError()
+  }
+  if (status === 500 && detail === 'bla_workbench_unavailable') {
+    return new FlowStudioInternalError()
+  }
+  return new FlowStudioUnavailableError()
 }
 
 function compareWireStrings(left: string, right: string): number {
@@ -586,14 +624,14 @@ function correlateConversationTurnsPage(
   )
 }
 
-async function requestFlowConversationEvidence<T>({
+async function requestFlowWorkspaceEvidence<T>({
   request,
   operation,
   schema,
   correlate,
 }: {
   request: FlowWorkspaceSummaryRequest
-  operation: FlowConversationOperation
+  operation: FlowWorkspaceEvidenceOperation
   schema: SafeParseSchema<T>
   correlate: (result: T) => boolean
 }): Promise<T> {
@@ -617,10 +655,13 @@ async function requestFlowConversationEvidence<T>({
     })
     if (!assertion.success) throw new FlowStudioUnavailableError()
 
-    const wire = conversationOperationWire(operation)
+    const workbench = operation.kind === 'workbench'
+    const wire = workspaceEvidenceOperationWire(operation)
     const body = JSON.stringify({ assertion: assertion.data, ...wire.payload })
     if (Buffer.byteLength(body, 'utf8') > FLOW_CONVERSATION_REQUEST_MAX_BYTES) {
-      throw new FlowStudioConversationRequestTooLargeError()
+      throw workbench
+        ? new FlowStudioBlaWorkbenchRequestTooLargeError()
+        : new FlowStudioConversationRequestTooLargeError()
     }
 
     const url = new URL(wire.path, config.baseUrl).toString()
@@ -645,8 +686,8 @@ async function requestFlowConversationEvidence<T>({
     let responseBody: Buffer
     try {
       responseBody = await readResponseToBufferWithLimit(response, {
-        maxBytes: FLOW_CONVERSATION_RESPONSE_MAX_BYTES,
-        label: 'Flow Studio conversation response',
+        maxBytes: workbench ? FLOW_STUDIO_MAX_RESPONSE_BYTES : FLOW_CONVERSATION_RESPONSE_MAX_BYTES,
+        label: workbench ? 'Flow Studio Workbench response' : 'Flow Studio conversation response',
         signal: controller.signal,
         requestMethod: 'POST',
       })
@@ -655,7 +696,9 @@ async function requestFlowConversationEvidence<T>({
     }
 
     if (!response.ok) {
-      throw conversationStatusError(response.status, responseBody)
+      throw workbench
+        ? workbenchStatusError(response.status, responseBody)
+        : conversationStatusError(response.status, responseBody)
     }
 
     const parsed = schema.safeParse(decodeFlowStudioJson(responseBody))
@@ -664,7 +707,14 @@ async function requestFlowConversationEvidence<T>({
     }
     return parsed.data
   } catch (error) {
-    if (isSanitizedFlowConversationError(error)) throw error
+    if (
+      isSanitizedFlowConversationError(error) ||
+      error instanceof FlowStudioBlaWorkbenchInvalidRequestError ||
+      error instanceof FlowStudioBlaWorkbenchRequestTooLargeError ||
+      error instanceof FlowStudioBlaWorkbenchFixtureMismatchError
+    ) {
+      throw error
+    }
     throw new FlowStudioInternalError()
   } finally {
     clearTimeout(timeout)
@@ -691,7 +741,7 @@ export async function requestFlowConversationList(
     limit: limit.data,
     before: before.data,
   }
-  return requestFlowConversationEvidence({
+  return requestFlowWorkspaceEvidence({
     request: normalizedRequest,
     operation: { kind: 'list', limit: limit.data, before: before.data },
     schema: flowConversationListResponseSchema,
@@ -705,7 +755,7 @@ export async function requestFlowConversationDetail(
   const dialogueId = flowCanonicalUuidSchema.safeParse(request.dialogueId)
   if (!dialogueId.success) throw new FlowStudioUnavailableError()
 
-  return requestFlowConversationEvidence({
+  return requestFlowWorkspaceEvidence({
     request,
     operation: { kind: 'detail', dialogueId: dialogueId.data },
     schema: flowConversationDetailResponseSchema,
@@ -738,7 +788,7 @@ export async function requestFlowConversationTurns(
     limit: limit.data,
     after: after.data,
   }
-  return requestFlowConversationEvidence({
+  return requestFlowWorkspaceEvidence({
     request: normalizedRequest,
     operation: {
       kind: 'turns',
@@ -748,6 +798,24 @@ export async function requestFlowConversationTurns(
     },
     schema: flowConversationTurnsResponseSchema,
     correlate: (page) => correlateConversationTurnsPage(page, normalizedRequest),
+  })
+}
+
+export async function requestFlowBlaWorkbench(
+  request: FlowBlaWorkbenchRequest
+): Promise<FlowBlaWorkbench> {
+  const input = flowBlaWorkbenchInputSchema.safeParse({
+    fixtureId: request.fixtureId,
+    expectedCorpusSemanticHash: request.expectedCorpusSemanticHash,
+    mode: request.mode,
+  })
+  if (!input.success) throw new FlowStudioBlaWorkbenchInvalidRequestError()
+
+  return requestFlowWorkspaceEvidence({
+    request,
+    operation: { kind: 'workbench', input: input.data },
+    schema: flowBlaWorkbenchResponseSchema,
+    correlate: (result) => result.workspaceId === request.workspaceId,
   })
 }
 

@@ -254,6 +254,51 @@ export type FlowBlaPackagePreview = z.infer<typeof flowBlaPackagePreviewResponse
 export type FlowBlaPackagePreviewInput = z.infer<typeof flowBlaPackagePreviewInputSchema>
 export type FlowBlaPackagePreviewRequest = FlowWorkspaceSummaryRequest & FlowBlaPackagePreviewInput
 
+const FLOW_WORKBENCH_CORPUS = 'e7c60062513c60ba307543e2a920e37a5ac9f060a043890e791c03b249a097f6'
+const FLOW_WORKBENCH_PACKAGE = '79a05edcd223971a56aad39fd9bc622384feb67e3890fbabfa6c2d3602a5be4f'
+const FLOW_WORKBENCH_SUITE = '79853c73a49d69790eab6de692d0f69c16118cbceb5c79f403a97fdee3e73a02'
+
+export const flowBlaWorkbenchInputSchema = z.strictObject({
+  fixtureId: z.literal('product-demo'),
+  expectedCorpusSemanticHash: z.literal(FLOW_WORKBENCH_CORPUS),
+  mode: z.literal('scripted'),
+})
+
+const flowWorkbenchSnapshotSchema = z.strictObject({
+  boundary: flowTurnBoundarySchema,
+  activeFlowId: flowConversationOpaque160Schema,
+  activeStepId: flowConversationOpaque160Schema,
+  activeStatus: flowConversationOpaque160Schema,
+})
+
+const flowWorkbenchActionSchema = z.strictObject({
+  semanticActionName: flowConversationOpaque160Schema,
+  semanticActionVersion: flowSafeIntegerSchema.min(1),
+  executionMode: z.enum(['fixture', 'virtualized']),
+  resultCode: flowConversationOpaque160Schema,
+})
+
+export const flowBlaWorkbenchResponseSchema = z
+  .strictObject({
+    workspaceId: flowOpaqueIdSchema,
+    fixtureId: z.literal('product-demo'),
+    mode: z.literal('scripted'),
+    corpusSemanticHash: z.literal(FLOW_WORKBENCH_CORPUS),
+    packageSha256: z.literal(FLOW_WORKBENCH_PACKAGE),
+    suiteSha256: z.literal(FLOW_WORKBENCH_SUITE),
+    noEffect: z.literal(true),
+    snapshots: z.array(flowWorkbenchSnapshotSchema).length(5),
+    actions: z.array(flowWorkbenchActionSchema).length(10),
+  })
+  .refine((result) => {
+    const last = result.snapshots.at(-1)
+    return last?.boundary === 'idle' && last.activeStatus === 'completed'
+  }, 'Workbench must complete at an idle boundary')
+
+export type FlowBlaWorkbench = z.infer<typeof flowBlaWorkbenchResponseSchema>
+export type FlowBlaWorkbenchInput = z.infer<typeof flowBlaWorkbenchInputSchema>
+export type FlowBlaWorkbenchRequest = FlowWorkspaceSummaryRequest & FlowBlaWorkbenchInput
+
 export const flowModelLabAssertionSchema = z.strictObject({
   organizationId: flowOpaqueIdSchema,
   actorUserId: flowOpaqueIdSchema,

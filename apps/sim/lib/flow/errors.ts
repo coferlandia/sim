@@ -72,6 +72,27 @@ export class FlowStudioBlaPackageTooLargeError extends OrchestrationError {
   }
 }
 
+export class FlowStudioBlaWorkbenchInvalidRequestError extends OrchestrationError {
+  constructor() {
+    super('validation', 'Invalid BLA Workbench request')
+    this.name = 'FlowStudioBlaWorkbenchInvalidRequestError'
+  }
+}
+
+export class FlowStudioBlaWorkbenchRequestTooLargeError extends OrchestrationError {
+  constructor() {
+    super('payload_too_large', 'BLA Workbench request is too large')
+    this.name = 'FlowStudioBlaWorkbenchRequestTooLargeError'
+  }
+}
+
+export class FlowStudioBlaWorkbenchFixtureMismatchError extends OrchestrationError {
+  constructor() {
+    super('conflict', 'BLA Workbench fixture does not match')
+    this.name = 'FlowStudioBlaWorkbenchFixtureMismatchError'
+  }
+}
+
 export class FlowStudioModelLabRejectedError extends OrchestrationError {
   constructor() {
     super('validation', 'Model Lab request rejected')
