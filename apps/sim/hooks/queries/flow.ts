@@ -1,9 +1,13 @@
+import { useCallback, useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   initializeFlowWorkspaceContract,
   readFlowWorkspaceSummaryContract,
+  readFlowUsageSummaryContract,
+  runFlowBlaWorkbenchContract,
 } from '@/lib/api/contracts/flow'
+import type { FlowBlaWorkbenchInput, FlowUsageSummaryInput } from '@/lib/flow/contracts'
 
 const FLOW_SUMMARY_STALE_TIME = 30_000
 
@@ -13,6 +17,49 @@ const flowKeys = {
     [...flowKeys.all, 'workspace-initialize', workspaceId, userId ?? 'signed-out'] as const,
   summary: (workspaceId: string, userId: string | undefined) =>
     [...flowKeys.all, 'workspace-summary', workspaceId, userId ?? 'signed-out'] as const,
+}
+
+const flowUsageKeys = {
+  all: ['flow', 'usage-summary'] as const,
+  summary: (
+    workspaceId: string,
+    userId: string | undefined,
+    input: FlowUsageSummaryInput
+  ) =>
+    [
+      ...flowUsageKeys.all,
+      workspaceId,
+      userId ?? 'signed-out',
+      input.fromAt,
+      input.toAt,
+      input.provider ?? '',
+      input.model ?? '',
+      input.workflowId ?? '',
+    ] as const,
+}
+
+export function useFlowUsageSummary(
+  workspaceId: string,
+  userId: string | undefined,
+  input: FlowUsageSummaryInput,
+  enabled = true
+) {
+  const queryEnabled = enabled && Boolean(workspaceId && userId)
+  return useQuery({
+    queryKey: flowUsageKeys.summary(workspaceId, userId, input),
+    queryFn: ({ signal }) =>
+      requestJson(readFlowUsageSummaryContract, {
+        params: { workspaceId },
+        query: {},
+        body: input,
+        signal,
+      }),
+    enabled: queryEnabled,
+    staleTime: 0,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+  })
 }
 
 export function useFlowWorkspaceSummary(workspaceId: string, userId: string | undefined) {
@@ -61,5 +108,43 @@ export function useInitializeFlowWorkspace(workspaceId: string, userId: string |
     isPending: isCurrent && mutation.isPending,
     error: isCurrent ? mutation.error : null,
     reset: mutation.reset,
+  }
+}
+
+const WORKBENCH_INPUT: FlowBlaWorkbenchInput = {
+  fixtureId: 'product-demo',
+  expectedCorpusSemanticHash: 'e7c60062513c60ba307543e2a920e37a5ac9f060a043890e791c03b249a097f6',
+  mode: 'scripted',
+}
+
+export function useFlowBlaWorkbench(workspaceId: string, userId: string | undefined) {
+  const queryClient = useQueryClient()
+  const mutationKey = useMemo(
+    () => ['flow', 'bla-workbench', workspaceId, userId ?? 'signed-out'] as const,
+    [workspaceId, userId]
+  )
+  const mutation = useMutation({
+    mutationKey,
+    retry: false,
+    mutationFn: () =>
+      requestJson(runFlowBlaWorkbenchContract, {
+        params: { workspaceId },
+        query: {},
+        body: WORKBENCH_INPUT,
+      }),
+  })
+
+  const run = useCallback(() => {
+    if (!workspaceId || !userId || queryClient.isMutating({ mutationKey, exact: true })) return
+    mutation.mutate()
+  }, [workspaceId, userId, queryClient, mutationKey, mutation.mutate])
+  const reset = useCallback(() => mutation.reset(), [mutation.reset])
+
+  return {
+    result: mutation.data,
+    error: mutation.error,
+    isPending: mutation.isPending,
+    run,
+    reset,
   }
 }

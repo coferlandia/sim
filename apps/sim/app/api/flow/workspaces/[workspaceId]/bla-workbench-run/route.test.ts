@@ -26,9 +26,9 @@ vi.mock('@/lib/flow/studio-client.server', () => ({
   requestFlowBlaWorkbench,
 }))
 
-import { POST } from '@/app/api/flow/workspaces/[workspaceId]/bla-workbench-run/route'
 import { NoWorkspaceAccessError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { POST } from '@/app/api/flow/workspaces/[workspaceId]/bla-workbench-run/route'
 
 const workspaceId = 'workspace-1'
 const input = {
