@@ -2,12 +2,20 @@ import { db } from '@sim/db'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import type { Session } from 'better-auth'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DbOrTx } from '@/lib/db/types'
 
-const { isBlocked } = vi.hoisted(() => ({ isBlocked: vi.fn() }))
+const { isBlocked, enforceFlowOperatorSessionAdmission } = vi.hoisted(() => ({
+  isBlocked: vi.fn(),
+  enforceFlowOperatorSessionAdmission: vi.fn(),
+}))
 
 vi.mock('@/lib/auth/access-control', () => ({
   getAccessControlConfig: async () => ({ blockedEmails: [], blockedSignupDomains: [] }),
   isEmailBlockedByAccessControl: isBlocked,
+}))
+
+vi.mock('@/lib/flow/operator-admission.server', () => ({
+  enforceFlowOperatorSessionAdmission,
 }))
 
 import { SSO_REQUIRED_MESSAGE } from '@/lib/auth/constants'
@@ -38,7 +46,7 @@ function transactionExecutor() {
           leftJoin: () => ({ where: () => ({ limit }) }),
         }),
       }),
-    },
+    } as unknown as DbOrTx,
   }
 }
 
@@ -47,6 +55,12 @@ describe('prepareSessionForCreation', () => {
     setEnvFlags({ isBillingEnabled: true, isHosted: true, isAccessControlEnabled: false })
     invalidateSessionPolicyCache('org-1')
     isBlocked.mockReturnValue(false)
+    enforceFlowOperatorSessionAdmission
+      .mockReset()
+      .mockImplementation(
+        async (input: { membership: { organizationId: string; role?: string } | null }) =>
+          input.membership
+      )
     vi.spyOn(db, 'select').mockImplementation(() => {
       throw new Error('Global database read inside the auth transaction')
     })
@@ -65,6 +79,33 @@ describe('prepareSessionForCreation', () => {
       runWithAuthDatabase(executor, () => prepareSessionForCreation(session))
     ).resolves.toEqual({ data: session })
     expect(db.select).not.toHaveBeenCalled()
+  })
+
+  it('routes a session through Flow operator admission before the no-membership return', async () => {
+    const { executor, limit } = transactionExecutor()
+    limit.mockResolvedValueOnce([{ email: 'operator@example.com', suspendedAt: null }])
+    limit.mockResolvedValueOnce([])
+    enforceFlowOperatorSessionAdmission.mockResolvedValueOnce({
+      organizationId: 'operator-org',
+      role: 'admin',
+    })
+    limit.mockResolvedValueOnce([{ settings: null }])
+
+    await expect(
+      runWithAuthDatabase(executor, () =>
+        prepareSessionForCreation(session, { path: '/callback/google' })
+      )
+    ).resolves.toMatchObject({ data: { activeOrganizationId: 'operator-org' } })
+
+    expect(enforceFlowOperatorSessionAdmission).toHaveBeenCalledWith(
+      {
+        userId: 'user-1',
+        userEmail: 'operator@example.com',
+        membership: null,
+        context: { path: '/callback/google' },
+      },
+      { executor }
+    )
   })
 
   it('clamps a member session using transaction-scoped policy, billing block, and plan reads', async () => {

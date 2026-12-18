@@ -6,29 +6,29 @@
   },
   "entries": {
     "app/api/v2/blocks/[blockId]/route.ts": {
-      "modules": 2035,
+      "modules": 2078,
       "gateways": {
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/lib/api/server/routes/index.ts": 432,
-        "apps/sim/blocks/registry.ts": 387,
-        "apps/sim/lib/api/server/routes/internal-json-route.ts": 380,
-        "apps/sim/lib/auth/index.ts": 368,
-        "apps/sim/lib/oauth/credential-service.ts": 103,
-        "apps/sim/lib/webhooks/providers/index.ts": 90
+        "apps/sim/lib/api/server/routes/index.ts": 446,
+        "apps/sim/lib/api/server/routes/internal-json-route.ts": 396,
+        "apps/sim/blocks/registry.ts": 391,
+        "apps/sim/lib/auth/index.ts": 384,
+        "apps/sim/lib/oauth/credential-service.ts": 107,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/api/v2/blocks/route.ts": {
-      "modules": 2032,
+      "modules": 2074,
       "gateways": {
-        "apps/sim/blocks/registry.ts": 948,
+        "apps/sim/blocks/registry.ts": 954,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/lib/api/server/routes/index.ts": 425,
-        "apps/sim/lib/api/server/routes/internal-json-route.ts": 381,
-        "apps/sim/lib/auth/index.ts": 369,
-        "apps/sim/lib/oauth/credential-service.ts": 103,
-        "apps/sim/lib/webhooks/providers/index.ts": 91
+        "apps/sim/lib/api/server/routes/index.ts": 437,
+        "apps/sim/lib/api/server/routes/internal-json-route.ts": 396,
+        "apps/sim/lib/auth/index.ts": 384,
+        "apps/sim/lib/oauth/credential-service.ts": 107,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/api/v2/connector-types/route.ts": {
@@ -45,29 +45,29 @@
       }
     },
     "app/api/v2/tools/[toolId]/route.ts": {
-      "modules": 2030,
+      "modules": 2072,
       "gateways": {
-        "apps/sim/blocks/registry.ts": 948,
+        "apps/sim/blocks/registry.ts": 954,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/lib/api/server/routes/index.ts": 433,
-        "apps/sim/lib/api/server/routes/internal-json-route.ts": 381,
-        "apps/sim/lib/auth/index.ts": 369,
-        "apps/sim/lib/oauth/credential-service.ts": 103,
-        "apps/sim/lib/webhooks/providers/index.ts": 91
+        "apps/sim/lib/api/server/routes/index.ts": 446,
+        "apps/sim/lib/api/server/routes/internal-json-route.ts": 396,
+        "apps/sim/lib/auth/index.ts": 384,
+        "apps/sim/lib/oauth/credential-service.ts": 107,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/api/v2/tools/route.ts": {
-      "modules": 2031,
+      "modules": 2073,
       "gateways": {
-        "apps/sim/blocks/registry.ts": 948,
+        "apps/sim/blocks/registry.ts": 954,
         "apps/sim/triggers/index.ts": 557,
         "apps/sim/triggers/registry.ts": 555,
-        "apps/sim/lib/api/server/routes/index.ts": 425,
-        "apps/sim/lib/api/server/routes/internal-json-route.ts": 381,
-        "apps/sim/lib/auth/index.ts": 369,
-        "apps/sim/lib/oauth/credential-service.ts": 103,
-        "apps/sim/lib/webhooks/providers/index.ts": 91
+        "apps/sim/lib/api/server/routes/index.ts": 437,
+        "apps/sim/lib/api/server/routes/internal-json-route.ts": 396,
+        "apps/sim/lib/auth/index.ts": 384,
+        "apps/sim/lib/oauth/credential-service.ts": 107,
+        "apps/sim/lib/webhooks/providers/index.ts": 94
       }
     },
     "app/workspace/[workspaceId]/access-requests/loading.tsx": {
@@ -198,6 +198,18 @@
         "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/rich-markdown-editor.tsx": 196,
         "apps/sim/lib/oauth/credential-service.ts": 100
       }
+    },
+    "app/workspace/[workspaceId]/flow/conversations/page.tsx": {
+      "modules": 28,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/flow/model-lab/page.tsx": {
+      "modules": 27,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/flow/page.tsx": {
+      "modules": 27,
+      "gateways": {}
     },
     "app/workspace/[workspaceId]/home/error.tsx": {
       "modules": 3,

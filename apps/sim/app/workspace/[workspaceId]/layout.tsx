@@ -9,6 +9,7 @@ import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { isChangelogEnabled } from '@/lib/changelog/feature-flag'
 import { isDashboardsEnabled } from '@/lib/dashboards/feature-flag'
 import { hasDesktopBackgroundExecutor } from '@/lib/desktop/executor/availability'
+import { isFlowWorkspaceNavigationEnabled } from '@/lib/flow/navigation.server'
 import { isMothershipModelSelectorEnabled, isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { resolveOrganizationEntryPath } from '@/lib/navigation/resolve-app-entry'
 import { isProjectsEnabled } from '@/lib/projects/rollout.server'
@@ -97,6 +98,7 @@ async function WorkspaceContent({
     userId: session.user.id,
     sessionId: session.session.id,
   } as const
+  const flowStudioEnabled = isFlowWorkspaceNavigationEnabled(hostContext)
   const [
     cookieStore,
     ,
@@ -171,6 +173,7 @@ async function WorkspaceContent({
                         <Sidebar
                           organizationHref={organizationHref}
                           desktopExecutorRegistered={desktopExecutorRegistered}
+                          flowStudioEnabled={flowStudioEnabled}
                         />
                       }
                       initialSidebarCollapsed={initialSidebarCollapsed}

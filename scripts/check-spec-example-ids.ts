@@ -36,6 +36,7 @@ const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
  * The nil and max UUIDs are covered by {@link SENTINELS} and are not listed here.
  */
 const APPROVED: Record<string, string> = {
+  '01234567-89ab-4cde-8f01-23456789abcd': 'Flow tenant id placeholder',
   '0f7c1a2e-9b3d-4c58-8a21-6d4e5f7a9b01': 'run id in the RUN_ID_CONFLICT error example',
   '3b1f7c92-8d4e-4a6b-9c0d-5e2f8a714b36': 'the shared workflow id placeholder',
   '4c1f9e77-2b3a-4f8d-9e10-6a2c8d4b1e05': 'KNOWLEDGE_CHUNK_ID',

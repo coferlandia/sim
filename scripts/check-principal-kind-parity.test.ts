@@ -32,6 +32,55 @@ describe('principal policy parsing', () => {
     expect(findings[0].message).toContain(`without '${missing}'`)
   })
 
+  it('allows an adjacent documented exemption for an OAuth-only policy', () => {
+    const { findings, pairs } = auditSource(
+      FILE,
+      `
+      const op = {
+        // principal-kind-parity-exempt: B1 requires scoped OAuth while personal API keys stay denied.
+        principalKinds: ['session', 'oauth_access_token'],
+      }
+    `
+    )
+
+    expect(findings).toEqual([])
+    expect(pairs).toBe(0)
+  })
+
+  it.each([
+    [
+      'blank rationale',
+      `
+      const op = {
+        // principal-kind-parity-exempt:
+        principalKinds: ['session', 'oauth_access_token'],
+      }
+    `,
+    ],
+    [
+      'non-adjacent rationale',
+      `
+      const op = {
+        // principal-kind-parity-exempt: OAuth-only is intentional.
+        minimumRole: 'admin',
+        principalKinds: ['session', 'oauth_access_token'],
+      }
+    `,
+    ],
+    [
+      'personal-key-only policy',
+      `
+      const op = {
+        // principal-kind-parity-exempt: This marker cannot exempt personal-only credentials.
+        principalKinds: ['session', 'personal_api_key'],
+      }
+    `,
+    ],
+  ])('rejects an invalid principal-kind parity exemption: %s', (_label, source) => {
+    const { findings } = auditSource(FILE, source)
+    expect(findings).toHaveLength(1)
+  })
+
   it.each(['EXTERNAL_KINDS', "['session', ...EXTERNAL_KINDS]"])(
     'fails closed for an unresolved policy %s',
     (kinds) => {

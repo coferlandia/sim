@@ -7922,6 +7922,29 @@ export type GetFileVersionResponse = {
   data: GetFileVersionResponseRef0
 }
 
+/** `GET /api/v2/workspaces/[workspaceId]/flow/summary` */
+export type GetFlowWorkspaceSummaryParams = {
+  workspaceId: string
+}
+
+export type GetFlowWorkspaceSummaryQuery = Record<string, never>
+
+type GetFlowWorkspaceSummaryResponseRef0 =
+  | {
+      workspaceId: string
+      flowTenantId: null
+      status: 'unconfigured'
+    }
+  | {
+      workspaceId: string
+      flowTenantId: string
+      status: 'ready'
+    }
+
+export type GetFlowWorkspaceSummaryResponse = {
+  data: GetFlowWorkspaceSummaryResponseRef0
+}
+
 /** `GET /api/v2/knowledge/[knowledgeBaseId]` */
 export type GetKnowledgeBaseParams = {
   knowledgeBaseId: string
@@ -23820,6 +23843,14 @@ export const V2_OPERATIONS = {
     query: {
       workspaceId: { kind: 'string', required: true, describe: 'Workspace that owns the file.' },
     },
+  },
+  getFlowWorkspaceSummary: {
+    method: 'GET',
+    path: '/api/v2/workspaces/[workspaceId]/flow/summary',
+    pathParams: ['workspaceId'] as const,
+    pathParamDocs: { workspaceId: 'Workspace to retrieve.' },
+    responseMode: 'json',
+    summary: 'Get Flow workspace summary',
   },
   getKnowledgeBase: {
     method: 'GET',
