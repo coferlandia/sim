@@ -6,6 +6,7 @@ import {
   user,
   workflow,
   workflowBlocks,
+  workflowDeploymentVersion,
   workflowEdges,
   workspace,
   workspaceOperationReceipt,
@@ -17,9 +18,18 @@ import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { importWorkflow } from '@/lib/workflows/application/import-export'
 import { previewWorkflowImport } from '@/lib/workflows/application/mapped-import'
+import {
+  buildWorkflowExportPayload,
+  workflowExportFingerprint,
+} from '@/lib/workflows/operations/export-workflow'
+import { verifyMappedWorkflowImportEvidence } from '@/lib/workflows/application/verify-mapped-import-evidence'
+import { loadWorkflowDeploymentSnapshot } from '@/lib/workflows/persistence/utils'
 import { buildWorkflowReferenceManifest } from '@/lib/workflows/references/manifest'
 import { sanitizeForExport } from '@/lib/workflows/sanitization/json-sanitizer'
-import type { WorkspaceOperationReport } from '@/lib/workspaces/operations/receipts'
+import {
+  workflowOperationFingerprint,
+  type WorkspaceOperationReport,
+} from '@/lib/workspaces/operations/receipts'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const userId = generateId()
@@ -138,9 +148,131 @@ describe('authorized mapped imports against PostgreSQL', () => {
     await db.$client.end()
   })
 
+  it('verifies an actual import receipt against one clean Library snapshot and its source export', async () => {
+    async function createDeployedLibraryWorkflow(label: string) {
+      const workflowInput = input(`library-${label}-${generateId()}`)
+      const exportedWorkflow = workflowInput.workflow as {
+        state: { blocks: Record<string, unknown> }
+      }
+      const sourceInput = {
+        ...workflowInput,
+        workflow: {
+          ...workflowInput.workflow,
+          state: {
+            ...exportedWorkflow.state,
+            blocks: {
+              fn: exportedWorkflow.state.blocks.fn,
+            },
+          },
+        },
+      }
+      const sourcePreview = await previewWorkflowImport.execute({ principal, input: sourceInput })
+      expect(sourcePreview.ready).toBe(true)
+      const created = await importWorkflow.execute({
+        principal,
+        input: {
+          ...sourceInput,
+          requestId: generateId(),
+          previewFingerprint: sourcePreview.previewFingerprint,
+        },
+      })
+      const state = await loadWorkflowDeploymentSnapshot(created.workflow.id)
+      if (!state) throw new Error('Library fixture did not load a deployment snapshot')
+      const deploymentVersionId = generateId()
+      await db.insert(workflowDeploymentVersion).values({
+        id: deploymentVersionId,
+        workflowId: created.workflow.id,
+        version: 1,
+        state,
+        isActive: true,
+      })
+      await db
+        .update(workflow)
+        .set({ isDeployed: true, deployedAt: new Date() })
+        .where(eq(workflow.id, created.workflow.id))
+      const [record] = await db.select().from(workflow).where(eq(workflow.id, created.workflow.id))
+      const payload = await buildWorkflowExportPayload(record, { includeReferences: true })
+      if (!payload) throw new Error('Library fixture export is unavailable')
+      return {
+        workflowId: created.workflow.id,
+        deploymentVersionId,
+        payload,
+      }
+    }
+
+    const source = await createDeployedLibraryWorkflow('verified')
+    const previewInput = {
+      workspaceId,
+      workflow: source.payload,
+      mappings: [{ kind: 'sandbox' as const, sourceId: sandboxId, targetId: sandboxId }],
+      bindings: [],
+      dependentValues: [],
+    }
+    const preview = await previewWorkflowImport.execute({ principal, input: previewInput })
+    expect(preview.ready).toBe(true)
+    const originalImport = {
+      ...previewInput,
+      requestId: generateId(),
+      previewFingerprint: preview.previewFingerprint,
+    }
+    const applied = await importWorkflow.execute({ principal, input: originalImport })
+    expect(applied.operation?.kind).toBe('workflow_import')
+
+    const verificationRequest = {
+      source: {
+        workspaceId,
+        workflowId: source.workflowId,
+        deploymentVersionId: source.deploymentVersionId,
+        version: 1,
+        exportSha256: workflowExportFingerprint(source.payload)!,
+      },
+      destination: { workspaceId, workflowId: applied.workflow.id },
+      import: originalImport,
+    }
+    await expect(
+      verifyMappedWorkflowImportEvidence(principal, verificationRequest)
+    ).resolves.toMatchObject({
+      verified: true,
+      sourceWorkflowId: source.workflowId,
+      destinationWorkflowId: applied.workflow.id,
+      requestId: originalImport.requestId,
+      operationId: applied.operation?.operationId,
+    })
+
+    const unrelatedSource = await createDeployedLibraryWorkflow('unrelated')
+    await expect(
+      verifyMappedWorkflowImportEvidence(principal, {
+        ...verificationRequest,
+        source: {
+          ...verificationRequest.source,
+          workflowId: unrelatedSource.workflowId,
+          deploymentVersionId: unrelatedSource.deploymentVersionId,
+          exportSha256: workflowExportFingerprint(unrelatedSource.payload)!,
+        },
+      })
+    ).rejects.toThrow('original import does not contain this Library export')
+
+    await db
+      .update(workflow)
+      .set({ name: 'Changed after import' })
+      .where(eq(workflow.id, applied.workflow.id))
+    await expect(
+      verifyMappedWorkflowImportEvidence(principal, verificationRequest)
+    ).rejects.toThrow('destination draft changed after import')
+  })
+
   it('commits one graph, inline tool, variables, receipt and outbox entry for concurrent retries', async () => {
     const name = `import-${generateId()}`
     const request = input(name)
+    const outboxBefore = await db
+      .select({ id: outboxEvent.id })
+      .from(outboxEvent)
+      .where(
+        and(
+          eq(outboxEvent.eventType, 'workspace.workflows.changed'),
+          sql`${outboxEvent.payload}->>'workspaceId' = ${workspaceId}`
+        )
+      )
     const preview = await previewWorkflowImport.execute({ principal, input: request })
     expect(preview.ready).toBe(true)
     const mutation = {
@@ -196,6 +328,25 @@ describe('authorized mapped imports against PostgreSQL', () => {
     expect(receipts).toHaveLength(1)
     const report = receipts[0].report as WorkspaceOperationReport
     expect(report.importedWorkflow?.blocks).toEqual(summary)
+    expect(result.operation).not.toHaveProperty('importEvidence')
+    expect(report.importEvidence).toEqual({
+      version: 1,
+      previewFingerprint: mutation.previewFingerprint,
+      mappingSha256: workflowOperationFingerprint(request.mappings),
+      destinationDraftSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+    })
+    expect(receipts[0].requestHash).toBe(
+      workflowOperationFingerprint({
+        workspaceId,
+        folderPath: '/',
+        name,
+        workflow: request.workflow,
+        mappings: request.mappings,
+        bindings: [],
+        dependentValues: [],
+        previewFingerprint: mutation.previewFingerprint,
+      })
+    )
     /** Replay describes the committed import, even after the current graph changes. */
     await db
       .update(workflowBlocks)
@@ -204,9 +355,11 @@ describe('authorized mapped imports against PostgreSQL', () => {
     const replay = await importWorkflow.execute({ principal, input: mutation })
     expect(replay.replayed).toBe(true)
     expect(replay.workflow.blocks).toEqual(summary)
+    expect(replay.operation).not.toHaveProperty('importEvidence')
     /** Legacy receipts remain replayable without inventing an empty/current summary. */
     const { blocks: _blocks, ...legacyWorkflow } = report.importedWorkflow!
     const legacyReport = { ...report, importedWorkflow: legacyWorkflow }
+    delete legacyReport.importEvidence
     await db
       .update(workspaceOperationReceipt)
       .set({ report: legacyReport })
@@ -215,18 +368,18 @@ describe('authorized mapped imports against PostgreSQL', () => {
     expect(legacyReplay.replayed).toBe(true)
     expect(legacyReplay.workflow).not.toHaveProperty('blocks')
     expect(legacyReplay.workflow.id).toBe(result.workflow.id)
+    expect(legacyReplay.operation).not.toHaveProperty('importEvidence')
     expect(await countImports(name)).toHaveLength(1)
-    expect(
-      await db
-        .select()
-        .from(outboxEvent)
-        .where(
-          and(
-            eq(outboxEvent.eventType, 'workspace.workflows.changed'),
-            sql`${outboxEvent.payload}->>'workspaceId' = ${workspaceId}`
-          )
+    const outboxAfter = await db
+      .select({ id: outboxEvent.id })
+      .from(outboxEvent)
+      .where(
+        and(
+          eq(outboxEvent.eventType, 'workspace.workflows.changed'),
+          sql`${outboxEvent.payload}->>'workspaceId' = ${workspaceId}`
         )
-    ).toHaveLength(1)
+      )
+    expect(outboxAfter).toHaveLength(outboxBefore.length + 1)
     await db
       .update(workspaceSandbox)
       .set({ specHash: 'changed-after-commit' })

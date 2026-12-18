@@ -1,11 +1,15 @@
 import type { Edge } from '@xyflow/react'
-import { loadWorkflowFromNormalizedTables } from '@/lib/workflows/persistence/utils'
+import {
+  loadWorkflowFromNormalizedTables,
+  type DbOrTx,
+} from '@/lib/workflows/persistence/utils'
 import {
   buildWorkflowReferenceManifest,
   readReferenceValue,
 } from '@/lib/workflows/references/manifest'
 import { ENV_REF_PATTERN } from '@/lib/workflows/references/remap-references'
 import type { WorkflowReferenceManifest } from '@/lib/workflows/references/types'
+import { workflowOperationFingerprint } from '@/lib/workspaces/operations/receipts'
 import {
   type ExportWorkflowState,
   sanitizeForExport,
@@ -44,6 +48,9 @@ export interface WorkflowExportEdge {
 
 export interface BuildWorkflowExportPayloadOptions {
   includeReferences?: boolean
+  /** Join a consistent caller-owned read transaction; omit migration persistence for verifiers. */
+  executor?: DbOrTx
+  persistMigrations?: boolean
   /**
    * Keep workspace-scoped resource bindings (table, knowledge base, document,
    * folder, channel, and every other selector) so the payload round-trips into
@@ -66,6 +73,53 @@ export interface WorkflowExportPayload {
     folderId: string | null
   }
   state: Omit<ExportWorkflowState['state'], 'edges'> & { edges: WorkflowExportEdge[] }
+}
+
+/** Hashes the content of a portable export, excluding only its generated timestamps. */
+export function workflowExportFingerprint(value: unknown): string | null {
+  let payload = value
+  if (typeof payload === 'string') {
+    try {
+      payload = JSON.parse(payload)
+    } catch {
+      return null
+    }
+  }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
+  const record = payload as Record<string, unknown>
+  const wrapped = record.data
+  if (wrapped && typeof wrapped === 'object' && !Array.isArray(wrapped)) payload = wrapped
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null
+  const exportPayload = payload as Record<string, unknown>
+  const sourceWorkflow = exportPayload.workflow
+  const state = exportPayload.state
+  if (
+    exportPayload.version !== '1.0' ||
+    !sourceWorkflow ||
+    typeof sourceWorkflow !== 'object' ||
+    Array.isArray(sourceWorkflow) ||
+    !state ||
+    typeof state !== 'object' ||
+    Array.isArray(state) ||
+    !('blocks' in state) ||
+    !('edges' in state)
+  ) return null
+  const { exportedAt: _exportedAt, ...content } = exportPayload
+  const sourceState = state as Record<string, unknown>
+  const metadata = sourceState.metadata
+  return workflowOperationFingerprint({
+    ...content,
+    state: {
+      ...sourceState,
+      ...(metadata && typeof metadata === 'object'
+        ? {
+            metadata: Object.fromEntries(
+              Object.entries(metadata).filter(([key]) => key !== 'exportedAt')
+            ),
+          }
+        : {}),
+    },
+  })
 }
 
 /**
@@ -166,7 +220,9 @@ export async function buildWorkflowExportPayload(
   workflowData: ExportableWorkflowRecord,
   options: BuildWorkflowExportPayloadOptions = {}
 ): Promise<WorkflowExportPayload | null> {
-  const normalizedData = await loadWorkflowFromNormalizedTables(workflowData.id)
+  const normalizedData = await loadWorkflowFromNormalizedTables(workflowData.id, options.executor, {
+    persistMigrations: options.persistMigrations,
+  })
   if (!normalizedData) return null
 
   const sanitized = sanitizeForExport(

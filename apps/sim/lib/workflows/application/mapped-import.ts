@@ -53,11 +53,13 @@ import {
   findWorkspaceOperationReceipt,
   insertWorkspaceOperationReceipt,
   lockWorkspaceOperationRequest,
+  presentWorkspaceOperationReport,
   type WorkspaceOperationReport,
   withWorkspaceOperationReplay,
   workflowOperationFingerprint,
 } from '@/lib/workspaces/operations/receipts'
 import { regenerateWorkflowIds } from '@/stores/workflows/utils'
+import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 function previewInput(input: ImportWorkflowInput) {
   let workflowInput: unknown = input.workflow
@@ -77,6 +79,29 @@ function previewInput(input: ImportWorkflowInput) {
     mappings: input.mappings ?? [],
     bindings: input.bindings ?? [],
     dependentValues: input.dependentValues ?? [],
+  }
+}
+
+/** The durable identity used by both mapped import admission and trusted receipt verification. */
+export function mappedWorkflowImportRequestHash(input: ImportWorkflowInput): string {
+  return workflowOperationFingerprint({
+    ...previewInput(input),
+    previewFingerprint: input.previewFingerprint,
+  })
+}
+
+/** Stable projection of the imported draft fields that survive persistence. */
+export function mappedImportDraftFingerprintInput(
+  state: WorkflowState,
+  workflow: { name: string; description: string | null }
+) {
+  return {
+    blocks: state.blocks,
+    edges: state.edges,
+    loops: state.loops,
+    parallels: state.parallels,
+    metadata: { name: workflow.name, description: workflow.description ?? undefined },
+    variables: state.variables ?? {},
   }
 }
 
@@ -162,7 +187,10 @@ function receiptResult(report: WorkspaceOperationReport, replayed: boolean): Imp
     createdAt: new Date(imported.createdAt),
     updatedAt: new Date(imported.updatedAt),
   }
-  const result = { folderPath: imported.folderPath, operation: report }
+  const result = {
+    folderPath: imported.folderPath,
+    operation: presentWorkspaceOperationReport(report),
+  }
   if (blocks === undefined) {
     if (!replayed)
       throw new OrchestrationError('internal', 'New import receipt is missing its block summary')
@@ -183,10 +211,7 @@ export async function applyMappedWorkflowImport(
       'Mapped imports require requestId and previewFingerprint'
     )
   const requestId = input.requestId
-  const requestHash = workflowOperationFingerprint({
-    ...previewInput(input),
-    previewFingerprint: input.previewFingerprint,
-  })
+  const requestHash = mappedWorkflowImportRequestHash(input)
   return withWorkspaceOperationReplay(
     { workspaceId: context.workspaceId, requestId, requestHash },
     (receipt) => receiptResult(receipt, true),
@@ -325,6 +350,14 @@ export async function applyMappedWorkflowImport(
           resourceIds: [created.id, ...inlineTools.map((tool) => tool.id)],
           issues: [],
           idMap: Object.fromEntries([...regenerated.idMap, ...edgeIdMap, ...variableIdMap]),
+          importEvidence: {
+            version: 1,
+            previewFingerprint: prepared.fingerprint,
+            mappingSha256: workflowOperationFingerprint(previewInput(input).mappings),
+            destinationDraftSha256: workflowOperationFingerprint(
+              mappedImportDraftFingerprintInput(admitted.state, created)
+            ),
+          },
           importedWorkflow: {
             id: created.id,
             name: created.name,

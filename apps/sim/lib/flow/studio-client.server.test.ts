@@ -23,6 +23,7 @@ import {
   requestFlowModelLabRollback,
   requestFlowModelLabSave,
   requestFlowModelLabSnapshot,
+  requestFlowUsageSummary,
   requestFlowWorkspaceInitialization,
   requestFlowWorkspaceSummary,
 } from '@/lib/flow/studio-client.server'
@@ -747,6 +748,81 @@ describe('Flow Studio conversation evidence client', () => {
       limit: 1,
       after: null,
     })
+  })
+
+  it('preserves exact persisted model evidence and rejects incomplete evidence', async () => {
+    const modelEvidence = {
+      executionId: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+      status: 'completed',
+      nativeExecutionIdAttested: 'native-execution-1',
+      attemptCount: 1,
+      attempts: [
+        {
+          attemptIndex: 1,
+          provider: 'fixture-provider',
+          model: 'fixture-model',
+          status: 'completed',
+          reportedCost: '0',
+          estimatedCost: null,
+          estimatedCostBasis: null,
+        },
+      ],
+    }
+    const page = { workspaceId, dialogueId, items: [{ ...turn, modelEvidence }], nextAfter: null }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(page))))
+
+    await expect(
+      requestFlowConversationTurns({ ...assertion, dialogueId, limit: 1, after: null })
+    ).resolves.toEqual(page)
+
+    const invalidPage = {
+      ...page,
+      items: [{ ...turn, modelEvidence: { ...modelEvidence, attemptCount: 2 } }],
+    }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(invalidPage))))
+    await expect(
+      requestFlowConversationTurns({ ...assertion, dialogueId, limit: 1, after: null })
+    ).rejects.toMatchObject({ name: 'FlowStudioUnavailableError' })
+  })
+
+  it('keeps Usage scope and known-unconfigured status in the typed response', async () => {
+    const input = {
+      fromAt: '2026-12-12T00:00:00.000000Z',
+      toAt: '2026-12-13T00:00:00.000000Z',
+    }
+    const result = {
+      workspaceId,
+      status: 'unconfigured',
+      scope: 'tenant',
+      workflowId: null,
+      summary: null,
+    }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(result)))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      requestFlowUsageSummary({ ...assertion, ...input })
+    ).resolves.toEqual(result)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://flow.internal/internal/studio/usage-summary')
+    expect(JSON.parse(String(init.body))).toEqual({
+      assertion: { ...assertion, requestId: expect.any(String) },
+      ...input,
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects an overlong Usage window before opening the transport', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(
+      requestFlowUsageSummary({
+        ...assertion,
+        fromAt: '2026-12-01T00:00:00.000000Z',
+        toAt: '2027-01-02T00:00:00.000000Z',
+      })
+    ).rejects.toMatchObject({ name: 'FlowStudioUnavailableError' })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it.each([

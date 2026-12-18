@@ -1,1 +1,996 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éí×O;í:-jZ.¶›­–)Þ³V–×÷'B²7&VFT†6‚Òg&öÒvæöFS¦7'—Fòp¦–×÷'BG—R²&–æ6—ÂÒg&öÒt6–ÒöWF‚÷&–æ6—Âp¦–×÷'B²VçdfÆw4Öö6²Â&W6WDVçdfÆw4Öö6²Â6WDVçdfÆw2Òg&öÒt6–Ò÷FW7F–æröÖö6·2öVçbÖfÆw2æÖö6²p¦–×÷'B²vVæW&FT–BÒg&öÒt6–Ò÷WF–Ç2ö–Bp¦–×÷'B²gFW$ÆÂÂgFW$V6‚Â&Vf÷&TÆÂÂ&Vf÷&TV6‚ÂFW67&–&RÂW‡V7BÂ—BÂf’Òg&öÒwf—FW7Bp §f’æÖö6²‚töÆ–"ö6÷&Rö6öæf–röVçbÖfÆw2rÂ‚’ÓâVçdfÆw4Öö6² ¦7–æ2gVæ7F–öâÆöE'VçF–ÖR‚’°¢6öç7B°¢²F"ÒÀ¢66†VÖÀ¢²WÂ–ä'&’ÒÀ¢v÷&·76Tf—‡GW&W2À¢fÆ÷tÆ–6F–öâÀ¢–æ—F–Æ—¦F–öâÀ¢&Wf–WrÀ¢6öçfW'6F–öç2À¢v÷&¶&Væ6‚À¢W6vRÀ¢ÒÒv—B&öÖ—6RæÆÂ…°¢–×÷'B‚t6–ÒöF"r’À¢–×÷'B‚t6–ÒöF"÷66†VÖr’À¢–×÷'B‚vG&—§¦ÆRÖ÷&Òr’À¢–×÷'B‚t6–ÒöF"÷FW7F–ær÷v÷&·76RÖf—‡GW&W2r’À¢–×÷'B‚töÆ–"öfÆ÷röÆ–6F–öâ÷&VB×v÷&·76R×7VÖÖ'’r’À¢–×÷'B‚töÆ–"öfÆ÷röÆ–6F–öâö–æ—F–Æ—¦R×v÷&·76Rr’À¢–×÷'B‚töÆ–"öfÆ÷röÆ–6F–öâ÷&Wf–WrÖ&Æ×6¶vRr’À¢–×÷'B‚töÆ–"öfÆ÷röÆ–6F–öâ÷&VBÖ6öçfW'6F–öç2r’À¢–×÷'B‚töÆ–"öfÆ÷röÆ–6F–öâ÷'VâÖ&Æ×v÷&¶&Væ6‚r’À¢–×÷'B‚töÆ–"öfÆ÷röÆ–6F–öâ÷&VB×W6vR×7VÖÖ'’r’À¢Ò ¢&WGW&â°¢F"À¢66†VÖÀ¢WÀ¢–ä'&’À¢ââçv÷&·76Tf—‡GW&W2À¢ââæfÆ÷tÆ–6F–öâÀ¢ââæ–æ—F–Æ—¦F–öâÀ¢ââç&Wf–WrÀ¢ââæ6öçfW'6F–öç2À¢ââçv÷&¶&Væ6‚À¢ââçW6vRÀ¢Ð§Ð ¦FW67&–&RæV6‚…°¢w7VÖÖ'’rÀ¢v–æ—F–Æ—¦RrÀ¢w&Wf–WrrÀ¢v6öçfW'6F–öäÆ—7BrÀ¢v6öçfW'6F–öäFWF–ÂrÀ¢v6öçfW'6F–öåGW&ç2rÀ¢wv÷&¶&Væ6‚rÀ¢wW6vRrÀ¥Ò26öç7B’‚tfÆ÷rW2WF†÷&—¦F–öârÂ†÷W&F–öâ’Óâ°¢ÆWB'VçF–ÖS¢v—FVCÅ&WGW&åG—SÇG—VöbÆöE'VçF–ÖSãà¢ÆWB÷W&F÷$÷&væ—¦F–öä–C¢7G&–æp¢ÆWBf÷&V–vä÷&væ—¦F–öä–C¢7G&–æp¢ÆWB÷væW$–C¢7G&–æp¢ÆWBFÖ–ä–C¢7G&–æp¢ÆWBÖVÖ&W$–C¢7G&–æp¢ÆWBv÷&·76TFÖ–ä–C¢7G&–æp¢ÆWBf÷&V–väFÖ–ä–C¢7G&–æp¢ÆWB÷W&F÷%v÷&·76T–C¢7G&–æp¢ÆWBf÷&V–våv÷&·76T–C¢7G&–æp¢ÆWBW'6öæÅv÷&·76T–C¢7G&–æp¢ÆWB&6†—fVEv÷&·76T–C¢7G&–æp¢ÆWBFVfVÇDw&÷W–C¢7G&–æp¢ÆWBfWF6„Öö6³¢&WGW&åG—SÇG—Vöbf’æfãà¢6öç7BöÆDVçbÒæWrÖÇ7G&–ærÂ7G&–ærÂVæFVf–æVCâ‚¢6öç7BF–ÆöwVT–BÒvÖÖÖÖp¢6öç7BV&Æ–6F–öä–BÒv&&&&&&&"Ö&&&"Ö&&&"Ö&&&"Ö&&&&&&&&&&&"p¢6öç7BGW&ä–BÒv66666662Ö6662Ö6662Ö6662Ö666666666662p¢6öç7B7&VFVDBÒs##bÓ"Ó%C#£3C£Sbã#3CSe¢p¢6öç7BWFFVDBÒs##bÓ"Ó%C#£3C£Sbã#3CSu¢p¢6öç7BF–ÆöwVU&ö¦V7F–öâÒ°¢F–ÆöwVT–BÀ¢V&Æ–6F–öä–BÀ¢v÷&¶fÆ÷t–C¢wv÷&¶fÆ÷rÖ–çFVw&F–öârÀ¢V&Æ–6F–öåfW'6–öã¢À¢V&Æ–6F–öå7FGW3¢w&WF—&VBr26öç7BÀ¢Æ–6F–öä–C¢w6V7&WF&–rÀ¢6¶vUfW'6–öã¢v6ÆÖ×÷'F&–Æ—G’×crÀ¢Æ–6F–öä6öçG&7D†6ƒ¢vrç&WVBƒcB’À¢6÷'W56VÖçF–4†6ƒ¢v"rç&WVBƒcB’À¢ÖöFVÅ&÷WFUfW'6–öä–C¢vFFFFFFFBÖFFFBÖFFFBÖFFFBÖFFFFFFFFFFFBrÀ¢ÖöFVÄ6&–Æ—G•fW'6–öã¢26öç7BÀ¢'VçF–ÖUfW'6–öã¢v&Æ×crÀ¢66†VÖfW'6–öã¢BÀ¢&÷VæF'“¢wv—E÷W6W"r26öç7BÀ¢7FFU&Wf—6–öã¢s“s““#SCsC““2rÀ¢7&VFVDBÀ¢WFFVDBÀ¢Ð¢6öç7BGW&å&ö¦V7F–öâÒ°¢GW&ä–BÀ¢F–ÆöwVT–BÀ¢V&Æ–6F–öä–BÀ¢G&6T–C¢vVVVVVVVRÖVVVRÖVVVRÖVVVRÖVVVVVVVVVVVRrÀ¢&÷VæF'“¢wv—E÷W6W"r26öç7BÀ¢7FFU&Wf—6–öä&Vf÷&S¢s“s““#SCsC““"rÀ¢7FFU&Wf—6–öägFW#¢s“s““#SCsC““2rÀ¢7&VFVDC¢WFFVDBÀ¢Ð ¢gVæ7F–öâ6W76–öâ‡W6W$–C¢7G&–ær’°¢&WGW&â²¶–æC¢w6W76–öâr26öç7BÂW6W$–BÂ6W76–öä–C¢vVæW&FT–B‚’Ð¢Ð ¢gVæ7F–öâöWF‚‡W6W$–C¢7G&–ærÂ66÷W3¢7G&–æuµÒÒ²v“§&VBuÒ’°¢&WGW&â°¢¶–æC¢vöWF…ö66W75÷Fö¶Vâr26öç7BÀ¢W6W$–BÀ¢6Æ–VçD–C¢vVæW&FT–B‚’À¢Fö¶Vä–C¢vVæW&FT–B‚’À¢66÷W2À¢W‡—&W4C¢æWrFFR„FFRææ÷r‚’²có’À¢Ð¢Ð ¢&Vf÷&TÆÂ†7–æ2‚’Óâ°¢6WDVçdfÆw2‡²—4†÷7FVC¢G'VRÂ—4&–ÆÆ–ætVæ&ÆVC¢G'VRÂ—4WF„F—6&ÆVC¢fÇ6RÒ¢'VçF–ÖRÒv—BÆöE'VçF–ÖR‚¢÷W&F÷$÷&væ—¦F–öä–BÒvVæW&FT–B‚¢f÷&V–vä÷&væ—¦F–öä–BÒvVæW&FT–B‚¢÷væW$–BÒvVæW&FT–B‚¢FÖ–ä–BÒvVæW&FT–B‚¢ÖVÖ&W$–BÒvVæW&FT–B‚¢v÷&·76TFÖ–ä–BÒvVæW&FT–B‚¢f÷&V–väFÖ–ä–BÒvVæW&FT–B‚¢÷W&F÷%v÷&·76T–BÒvVæW&FT–B‚¢f÷&V–våv÷&·76T–BÒvVæW&FT–B‚¢W'6öæÅv÷&·76T–BÒvVæW&FT–B‚¢&6†—fVEv÷&·76T–BÒvVæW&FT–B‚¢FVfVÇDw&÷W–BÒvVæW&FT–B‚ ¢6öç7Bæ÷rÒæWrFFR‚¢v—B'VçF–ÖRæF"æ–ç6W'B‡'VçF–ÖRç66†VÖçW6W"’çfÇVW2€¢¶÷væW$–BÂFÖ–ä–BÂÖVÖ&W$–BÂv÷&·76TFÖ–ä–BÂf÷&V–väFÖ–ä–EÒæÖ‚†–B’Óâ‡°¢–BÀ¢æÖS¢fÆ÷r#G¶–GÖÀ¢VÖ–Ã¢G¶–GÔW†×ÆRæ6öÖÀ¢VÖ–ÅfW&–f–VC¢G'VRÀ¢7&VFVDC¢æ÷rÀ¢WFFVDC¢æ÷rÀ¢Ò’¢¢v—B'VçF–ÖRæF"æ–ç6W'B‡'VçF–ÖRç66†VÖæ÷&væ—¦F–öâ’çfÇVW2…°¢²–C¢÷W&F÷$÷&væ—¦F–öä–BÂæÖS¢tfÆ÷r÷W&F÷"rÂ6ÇVs¢÷W&F÷$÷&væ—¦F–öä–BÒÀ¢²–C¢f÷&V–vä÷&væ—¦F–öä–BÂæÖS¢tf÷&V–vâ÷&væ—¦F–öârÂ6ÇVs¢f÷&V–vä÷&væ—¦F–öä–BÒÀ¢Ò¢v—B'VçF–ÖRæF"æ–ç6W'B‡'VçF–ÖRç66†VÖæÖVÖ&W"’çfÇVW2…°¢°¢–C¢vVæW&FT–B‚’À¢W6W$–C¢÷væW$–BÀ¢÷&væ—¦F–öä–C¢÷W&F÷$÷&væ—¦F–öä–BÀ¢&öÆS¢v÷væW"rÀ¢ÒÀ¢°¢–C¢vVæW&FT–B‚’À¢W6W$–C¢FÖ–ä–BÀ¢÷&væ—¦F–öä–C¢÷W&F÷$÷&væ—¦F–öä–BÀ¢&öÆS¢vFÖ–ârÀ¢ÒÀ¢°¢–C¢vVæW&FT–B‚’À¢W6W$–C¢ÖVÖ&W$–BÀ¢÷&væ—¦F–öä–C¢÷W&F÷$÷&væ—¦F–öä–BÀ¢&öÆS¢vÖVÖ&W"rÀ¢ÒÀ¢°¢–C¢vVæW&FT–B‚’À¢W6W$–C¢v÷&·76TFÖ–ä–BÀ¢÷&væ—¦F–öä–C¢÷W&F÷$÷&væ—¦F–öä–BÀ¢&öÆS¢vÖVÖ&W"rÀ¢ÒÀ¢°¢–C¢vVæW&FT–B‚’À¢W6W$–C¢f÷&V–väFÖ–ä–BÀ¢÷&væ—¦F–öä–C¢f÷&V–vä÷&væ—¦F–öä–BÀ¢&öÆS¢vFÖ–ârÀ¢ÒÀ¢Ò¢v—B'VçF–ÖRæF"æ–ç6W'B‡'VçF–ÖRç66†VÖç7V'67&—F–öâ’çfÇVW2‡°¢–C¢vVæW&FT–B‚’À¢Æã¢vVçFW'&—6RrÀ¢&VfW&Væ6T–C¢÷W&F÷$÷&væ—¦F–öä–BÀ¢7FGW3¢v7F—fRrÀ¢6VG3¢RÀ¢W&–öE7F'C¢æ÷rÀ¢W&–öDVæC¢æWrFFR†æ÷rævWEF–ÖR‚’²ƒeóCó’À¢ÖWFFF¢°¢Æã¢vVçFW'&—6RrÀ¢&VfW&Væ6T–C¢÷W&F÷$÷&væ—¦F–öä–BÀ¢6VG3¢RÀ¢ÖöçF†Ç•&–6S¢À¢ÒÀ¢Ò¢v—B'VçF–ÖRæF"æ–ç6W'B‡'VçF–ÖRç66†VÖçW&Ö—76–öäw&÷W’çfÇVW2‡°¢–C¢FVfVÇDw&÷W–BÀ¢÷&væ—¦F–öä–C¢÷W&F÷$÷&væ—¦F–öä–BÀ¢7&VFVD'“¢÷væW$–BÀ¢æÖS¢tFVfVÇBrÀ¢—4FVfVÇC¢G'VRÀ¢6öæf–s¢·ÒÀ¢Ò ¢v—B'VçF–ÖRæ–ç6W'Ev÷&·76Tf—‡GW&R‡'VçF–ÖRæF"Â°¢°¢–C¢÷W&F÷%v÷&·76T–BÀ¢æÖS¢t÷W&F÷"v÷&·76RrÀ¢÷væW$–BÀ¢&–ÆÆVD66÷VçEW6W$–C¢÷væW$–BÀ¢÷&væ—¦F–öä–C¢÷W&F÷$÷&væ—¦F–öä–BÀ¢ÒÀ¢°¢–C¢f÷&V–våv÷&·76T–BÀ¢æÖS¢tf÷&V–vâv÷&·76RrÀ¢÷væW$–C¢f÷&V–väFÖ–ä–BÀ¢&–ÆÆVD66÷VçEW6W$–C¢f÷&V–väFÖ–ä–BÀ¢÷&væ—¦F–öä–C¢f÷&V–vä÷&væ—¦F–öä–BÀ¢ÒÀ¢°¢–C¢W'6öæÅv÷&·76T–BÀ¢æÖS¢uW'6öæÂv÷&·76RrÀ¢÷væW$–BÀ¢&–ÆÆVD66÷VçEW6W$–C¢÷væW$–BÀ¢÷&væ—¦F–öä–C¢çVÆÂÀ¢ÒÀ¢°¢–C¢&6†—fVEv÷&·76T–BÀ¢æÖS¢t&6†—fVB÷W&F÷"v÷&·76RrÀ¢÷væW$–BÀ¢&–ÆÆVD66÷VçEW6W$–C¢÷væW$–BÀ¢÷&væ—¦F–öä–C¢÷W&F÷$÷&væ—¦F–öä–BÀ¢&6†—fVDC¢æ÷rÀ¢ÒÀ¢Ò ¢v—B'VçF–ÖRæF"æ–ç6W'B‡'VçF–ÖRç66†VÖçW&Ö—76–öç2’çfÇVW2…°¢°¢–C¢vVæW&FT–B‚’À¢W6W$–C¢FÖ–ä–BÀ¢VçF—G•G—S¢wv÷&·76RrÀ¢VçF—G”–C¢÷W&F÷%v÷&·76T–BÀ¢W&Ö—76–öåG—S¢vFÖ–ârÀ¢ÒÀ¢°¢–C¢vVæW&FT–B‚’À¢W6W$–C¢ÖVÖ&W$–BÀ¢VçF—G•G—S¢wv÷&·76RrÀ¢VçF—G”–C¢÷W&F÷%v÷&·76T–BÀ¢W&Ö—76–öåG—S¢ww&—FRrÀ¢ÒÀ¢°¢–C¢vVæW&FT–B‚’Î|ï»h‘éì¶»§q«^u™…±Í”°(€€€€€€€¥Í½½±•ÕÑ¡¥Í…‰±•è™…±Í”°(€€€€€€€É•¥ÍÑÉ…Ñ¥½¹5½‘”è€¹¼µ•µ…¥°œ°(€€€€€ô¤(€€€€€ÁÉ½•ÍÌ¹•¹Ø¹1=]}=AIQ=I}5%MM%=9}9	1€ô€ÑÉÕ”œ(€€€€€ÁÉ½•ÍÌ¹•¹Ø¹==1}1%9Q}%€ô€™±½ÜµÁÉ•Ù¥•Üµ¥¹Ñ•É…Ñ¥½¸µ±¥•¹Ðœ(€€€€€ÁÉ½•ÍÌ¹•¹Ø¹==1}1%9Q}MIP€ô€™±½ÜµÁÉ•Ù¥•Üµ¥¹Ñ•É…Ñ¥½¸µÍ•É•Ðœ((€€€€€½¹ÍÐmµ•µ‰•ÉÍ¡¥Át€ô…Ý…¥ÐÉÕ¹Ñ¥µ”¹‘ˆ(€€€€€€€€¹Í•±•Ð¡ìÉ•…Ñ•‘ÐèÉÕ¹Ñ¥µ”¹Í¡•µ„¹µ•µ‰•È¹É•…Ñ•‘Ðô¤(€€€€€€€€¹™É½´¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹µ•µ‰•È¤(€€€€€€€€¹Ý¡•É”¡ÉÕ¹Ñ¥µ”¹•Ä¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹µ•µ‰•È¹ÕÍ•É%°…‘µ¥¹%¤¤(€€€€€€€€¹±¥µ¥Ð Ä¤(€€€€€•áÁ•Ð¡µ•µ‰•ÉÍ¡¥À¤¹Ñ½	••™¥¹• ¤(€€€€€¥˜€ …µ•µ‰•ÉÍ¡¥À¤Ñ¡É½Ü¹•ÜÉÉ½È 5¥ÍÍ¥¹œµ•µ‰•ÉÍ¡¥À™¥áÑÕÉ”œ¤((€€€€€½¹ÍÐÍÑ…±•M•ÍÍ¥½¹%€ô•¹•É…Ñ•% ¤(€€€€€½¹ÍÐ™É•Í¡M•ÍÍ¥½¹%€ô•¹•É…Ñ•% ¤(€€€€€½¹ÍÐµ¥ÍÍ¥¹M•ÍÍ¥½¹%€ô•¹•É…Ñ•% ¤(€€€€€½¹ÍÐµ•µ‰•ÉÍ¡¥ÁQ¥µ”€ôµ•µ‰•ÉÍ¡¥À¹É•…Ñ•‘Ð¹•ÑQ¥µ” ¤(€€€€€½¹ÍÐÍÑ…±•É•…Ñ•‘Ð€ô¹•Ü…Ñ”¡µ•µ‰•ÉÍ¡¥ÁQ¥µ”€´€Å|ÀÀÀ¤(€€€€€½¹ÍÐ™É•Í¡É•…Ñ•‘Ð€ô¹•Ü…Ñ”¡µ•µ‰•ÉÍ¡¥ÁQ¥µ”€¬€Å|ÀÀÀ¤(€€€€€½¹ÍÐ•áÁ¥É•ÍÐ€ô¹•Ü…Ñ”¡5…Ñ ¹µ…à¡…Ñ”¹¹½Ü ¤°µ•µ‰•ÉÍ¡¥ÁQ¥µ”¤€¬€ØÁ|ÀÀÀ¤((€€€€€…Ý…¥ÐÉÕ¹Ñ¥µ”¹‘ˆ¹¥¹Í•ÉÐ¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹Í•ÍÍ¥½¸¤¹Ù…±Õ•Ì¡l(€€€€€€€ì(€€€€€€€€€¥èÍÑ…±•M•ÍÍ¥½¹%°(€€€€€€€€€Ñ½­•¸è•¹•É…Ñ•% ¤°(€€€€€€€€€ÕÍ•É%è…‘µ¥¹%°(€€€€€€€€€É•…Ñ•‘ÐèÍÑ…±•É•…Ñ•‘Ð°(€€€€€€€€€ÕÁ‘…Ñ•‘ÐèÍÑ…±•É•…Ñ•‘Ð°(€€€€€€€€€•áÁ¥É•ÍÐ°(€€€€€€€ô°(€€€€€€€ì(€€€€€€€€€¥è™É•Í¡M•ÍÍ¥½¹%°(€€€€€€€€€Ñ½­•¸è•¹•É…Ñ•% ¤°(€€€€€€€€€ÕÍ•É%è…‘µ¥¹%°(€€€€€€€€€É•…Ñ•‘Ðè™É•Í¡É•…Ñ•‘Ð°(€€€€€€€€€ÕÁ‘…Ñ•‘Ðè™É•Í¡É•…Ñ•‘Ð°(€€€€€€€€€•áÁ¥É•ÍÐ°(€€€€€€€ô°(€€€€€t¤((€€€€€ÑÉäì(€€€€€€€…Ý…¥Ð•áÁ•Ñ•¹¥•‘]¥Ñ¡½ÕÑ±½Ü (€€€€€€€€€ì­¥¹è€Í•ÍÍ¥½¸œ°ÕÍ•É%è…‘µ¥¹%°Í•ÍÍ¥½¹%èÍÑ…±•M•ÍÍ¥½¹%ô°(€€€€€€€€€½Á•É…Ñ½É]½É­ÍÁ…•%°(€€€€€€€€€€™½É‰¥‘‘•¸œ(€€€€€€€€¤(€€€€€€€…Ý…¥Ð•áÁ•Ñ•¹¥•‘]¥Ñ¡½ÕÑ±½Ü (€€€€€€€€€ì­¥¹è€Í•ÍÍ¥½¸œ°ÕÍ•É%è…‘µ¥¹%°Í•ÍÍ¥½¹%èµ¥ÍÍ¥¹M•ÍÍ¥½¹%ô°(€€€€€€€€€½Á•É…Ñ½É]½É­ÍÁ…•%°(€€€€€€€€€€™½É‰¥‘‘•¸œ(€€€€€€€€¤((€€€€€€€™•Ñ¡5½¬¹µ½­±•…È ¤(€€€€€€€…Ý…¥Ð•áÁ•Ð (€€€€€€€€€•á•ÕÑ•=Á•É…Ñ¥½¸ (€€€€€€€€€€€ì­¥¹è€Í•ÍÍ¥½¸œ°ÕÍ•É%è…‘µ¥¹%°Í•ÍÍ¥½¹%è™É•Í¡M•ÍÍ¥½¹%ô°(€€€€€€€€€€€½Á•É…Ñ½É]½É­ÍÁ…•%(€€€€€€€€€€¤(€€€€€€€€¤¹É•Í½±Ù•Ì¹Ñ½5…Ñ¡=‰©•Ð¡ìÝ½É­ÍÁ…•%è½Á•É…Ñ½É]½É­ÍÁ…•%ô¤(€€€€€€€•áÁ•Ð¡™•Ñ¡5½¬¤¹Ñ½!…Ù•	••¹…±±•‘Q¥µ•Ì Ä¤(€€€€€ô™¥¹…±±äì(€€€€€€€…Ý…¥ÐÉÕ¹Ñ¥µ”¹‘ˆ(€€€€€€€€€€¹‘•±•Ñ”¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹Í•ÍÍ¥½¸¤(€€€€€€€€€€¹Ý¡•É”¡ÉÕ¹Ñ¥µ”¹¥¹ÉÉ…ä¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹Í•ÍÍ¥½¸¹¥°mÍÑ…±•M•ÍÍ¥½¹%°™É•Í¡M•ÍÍ¥½¹%‘t¤¤(€€€€€€€ÁÉ½•ÍÌ¹•¹Ø¹1=]}=AIQ=I}5%MM%=9}9	1€ô€™…±Í”œ(€€€€€ô(€€€ô¤(€ô((€¥˜€¡½Á•É…Ñ¥½¸€ôôô€½¹Ù•ÉÍ…Ñ¥½¹1¥ÍÐœ¤ì(€€€¥Ð É•©•ÑÌ„µ¥Íµ…Ñ¡•±¥ÍÐÕÉÍ½È…™Ñ•È…ÕÑ¡½É¥é…Ñ¥½¸…¹‰•™½É”±½Ü™•Ñ œ°…Íå¹Œ€ ¤€ôøì(€€€€€™•Ñ¡5½¬¹µ½­±•…È ¤(€€€€€…Ý…¥Ð•áÁ•Ð (€€€€€€€ÉÕ¹Ñ¥µ”¹É•…‘±½Ý½¹Ù•ÉÍ…Ñ¥½¹1¥ÍÑUÍ•…Í”¹•á•ÕÑ”¡ì(€€€€€€€€€ÁÉ¥¹¥Á…°èÍ•ÍÍ¥½¸¡…‘µ¥¹%¤°(€€€€€€€€€¥¹ÁÕÐèì(€€€€€€€€€€€Ý½É­ÍÁ…•%è½Á•É…Ñ½É]½É­ÍÁ…•%°(€€€€€€€€€€€±¥µ¥Ðè€Ä°(€€€€€€€€€€€‰•™½É”èì(€€€€€€€€€€€€€½É…¹¥é…Ñ¥½¹%è™½É•¥¹=É…¹¥é…Ñ¥½¹%°(€€€€€€€€€€€€€Ý½É­ÍÁ…•%è½Á•É…Ñ½É]½É­ÍÁ…•%°(€€€€€€€€€€€€€ÕÁ‘…Ñ•‘Ð°(€€€€€€€€€€€€€‘¥…±½Õ•%°(€€€€€€€€€€€ô°(€€€€€€€€€ô°(€€€€€€€ô¤(€€€€€€¤¹É•©•ÑÌ¹Ñ½5…Ñ¡=‰©•Ð¡ì½‘”è€Ù…±¥‘…Ñ¥½¸œô¤(€€€€€•áÁ•Ð¡™•Ñ¡5½¬¤¹¹½Ð¹Ñ½!…Ù•	••¹…±±• ¤(€€€ô¤(€ô((€¥˜€¡½Á•É…Ñ¥½¸€ôôô€½¹Ù•ÉÍ…Ñ¥½¹QÕÉ¹Ìœ¤ì(€€€¥Ð É•©•ÑÌ„µ¥Íµ…Ñ¡•ÑÕÉ¸ÕÉÍ½È…™Ñ•È…ÕÑ¡½É¥é…Ñ¥½¸…¹‰•™½É”±½Ü™•Ñ œ°…Íå¹Œ€ ¤€ôøì(€€€€€™•Ñ¡5½¬¹µ½­±•…È ¤(€€€€€…Ý…¥Ð•áÁ•Ð (€€€€€€€ÉÕ¹Ñ¥µ”¹É•…‘±½Ý½¹Ù•ÉÍ…Ñ¥½¹QÕÉ¹ÍUÍ•…Í”¹•á•ÕÑ”¡ì(€€€€€€€€€ÁÉ¥¹¥Á…°èÍ•ÍÍ¥½¸¡…‘µ¥¹%¤°(€€€€€€€€€¥¹ÁÕÐèì(€€€€€€€€€€€Ý½É­ÍÁ…•%è½Á•É…Ñ½É]½É­ÍÁ…•%°(€€€€€€€€€€€‘¥…±½Õ•%°(€€€€€€€€€€€±¥µ¥Ðè€Ä°(€€€€€€€€€€€…™Ñ•Èèì(€€€€€€€€€€€€€½É…¹¥é…Ñ¥½¹%è½Á•É…Ñ½É=É…¹¥é…Ñ¥½¹%°(€€€€€€€€€€€€€Ý½É­ÍÁ…•%è½Á•É…Ñ½É]½É­ÍÁ…•%°(€€€€€€€€€€€€€‘¥…±½Õ•%èÁÕ‰±¥…Ñ¥½¹%°(€€€€€€€€€€€€€É•…Ñ•‘ÐèÕÁ‘…Ñ•‘Ð°(€€€€€€€€€€€€€ÑÕÉ¹%°(€€€€€€€€€€€ô°(€€€€€€€€€ô°(€€€€€€€ô¤(€€€€€€¤¹É•©•ÑÌ¹Ñ½5…Ñ¡=‰©•Ð¡ì½‘”è€Ù…±¥‘…Ñ¥½¸œô¤(€€€€€•áÁ•Ð¡™•Ñ¡5½¬¤¹¹½Ð¹Ñ½!…Ù•	••¹…±±• ¤(€€€ô¤(€ô((€¥Ð É•¡•­Ì½É…¹¥é…Ñ¥½¸µ•µ‰•ÉÍ¡¥À•Ù•¸Ý¡•¸•áÁ±¥¥ÐÝ½É­ÍÁ…”…‘µ¥¸É•µ…¥¹Ìœ°…Íå¹Œ€ ¤€ôøì(€€€…Ý…¥Ð•áÁ•Ð¡…ÕÑ¡½É¥é•=Á•É…Ñ¥½¸¡Í•ÍÍ¥½¸¡…‘µ¥¹%¤°½Á•É…Ñ½É]½É­ÍÁ…•%¤¤¹É•Í½±Ù•Ì¹Ñ½	•U¹‘•™¥¹• ¤((€€€…Ý…¥ÐÉÕ¹Ñ¥µ”¹‘ˆ(€€€€€€¹‘•±•Ñ”¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹µ•µ‰•È¤(€€€€€€¹Ý¡•É”¡ÉÕ¹Ñ¥µ”¹•Ä¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹µ•µ‰•È¹ÕÍ•É%°…‘µ¥¹%¤¤((€€€½¹ÍÐm•áÁ±¥¥Ñ]½É­ÍÁ…•‘µ¥¹t€ô…Ý…¥ÐÉÕ¹Ñ¥µ”¹‘ˆ(€€€€€€¹Í•±•Ð¡ìÁ•Éµ¥ÍÍ¥½¹QåÁ”èÉÕ¹Ñ¥µ”¹Í¡•µ„¹Á•Éµ¥ÍÍ¥½¹Ì¹Á•Éµ¥ÍÍ¥½¹QåÁ”ô¤(€€€€€€¹™É½´¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹Á•Éµ¥ÍÍ¥½¹Ì¤(€€€€€€¹Ý¡•É”¡ÉÕ¹Ñ¥µ”¹•Ä¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹Á•Éµ¥ÍÍ¥½¹Ì¹ÕÍ•É%°…‘µ¥¹%¤¤(€€€€€€¹±¥µ¥Ð Ä¤(€€€•áÁ•Ð¡•áÁ±¥¥Ñ]½É­ÍÁ…•‘µ¥¸ü¹Á•Éµ¥ÍÍ¥½¹QåÁ”¤¹Ñ½	” …‘µ¥¸œ¤((€€€…Ý…¥Ð•áÁ•Ñ•¹¥•‘]¥Ñ¡½ÕÑ±½Ü¡Í•ÍÍ¥½¸¡…‘µ¥¹%¤°½Á•É…Ñ½É]½É­ÍÁ…•%°€¹½Ñ}™½Õ¹œ¤(€ô¤((€¥Ð É•©•ÑÌ„‘½Ý¹É…‘•½É…¹¥é…Ñ¥½¸…‘µ¥¹¥ÍÑÉ…Ñ½È‘•ÍÁ¥Ñ”•áÁ±¥¥ÐÝ½É­ÍÁ…”…‘µ¥¸œ°…Íå¹Œ€ ¤€ôøì(€€€…Ý…¥ÐÉÕ¹Ñ¥µ”¹‘ˆ(€€€€€€¹ÕÁ‘…Ñ”¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹µ•µ‰•È¤(€€€€€€¹Í•Ð¡ìÉ½±”è€µ•µ‰•Èœô¤(€€€€€€¹Ý¡•É”¡ÉÕ¹Ñ¥µ”¹•Ä¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹µ•µ‰•È¹ÕÍ•É%°…‘µ¥¹%¤¤(€€€ÑÉäì(€€€€€…Ý…¥Ð•áÁ•Ñ•¹¥•‘]¥Ñ¡½ÕÑ±½Ü¡Í•ÍÍ¥½¸¡…‘µ¥¹%¤°½Á•É…Ñ½É]½É­ÍÁ…•%°€™½É‰¥‘‘•¸œ¤(€€€ô™¥¹…±±äì(€€€€€…Ý…¥ÐÉÕ¹Ñ¥µ”¹‘ˆ(€€€€€€€€¹ÕÁ‘…Ñ”¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹µ•µ‰•È¤(€€€€€€€€¹Í•Ð¡ìÉ½±”è€…‘µ¥¸œô¤(€€€€€€€€¹Ý¡•É”¡ÉÕ¹Ñ¥µ”¹•Ä¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹µ•µ‰•È¹ÕÍ•É%°…‘µ¥¹%¤¤(€€€ô(€ô¤((€¥Ð¹•… ¡l(€€€l(€€€€€€Á•ÉÍ½¹…°A$­•äœ°(€€€€€€ ¤€ôø€¡ì(€€€€€€€­¥¹è€Á•ÉÍ½¹…±}…Á¥}­•äœ…Ì½¹ÍÐ°(€€€€€€€ÕÍ•É%è½Ý¹•É%°(€€€€€€€­•å%è•¹•É…Ñ•% ¤°(€€€€€€€…•ÍÌè€ÝÉ¥Ñ”œ…Ì½¹ÍÐ°(€€€€€ô¤°(€€€t°(€€€l(€€€€€€Ý½É­ÍÁ…”A$­•äœ°(€€€€€€ ¤€ôø€¡ì(€€€€€€€­¥¹è€Ý½É­ÍÁ…•}…Á¥}­•äœ…Ì½¹ÍÐ°(€€€€€€€Ý½É­ÍÁ…•%è½Á•É…Ñ½É]½É­ÍÁ…•%°(€€€€€€€­•å%è•¹•É…Ñ•% ¤°(€€€€€€€…•ÍÌè€ÝÉ¥Ñ”œ…Ì½¹ÍÐ°(€€€€€ô¤°(€€€t°(€€€l(€€€€€€‘•±•…Ñ•ÁÉ¥¹¥Á…°œ°(€€€€€€ ¤€ôø€¡ì(€€€€€€€­¥¹è€‘•±•…Ñ•œ…Ì½¹ÍÐ°(€€€€€€€Í•ÉÙ¥•%è€½Á¥±½Ðœ…Ì½¹ÍÐ°(€€€€€€€Ý½É­ÍÁ…•%è½Á•É…Ñ½É]½É­ÍÁ…•%°(€€€€€€€‘•±•…Ñ¥½¹%è•¹•É…Ñ•% ¤°(€€€€€€€…Õ‘¥•¹”è€™±½ÜµˆÄµÑ•ÍÐœ°(€€€€€€€¥ÍÍÕ•‘Ðè¹•Ü…Ñ” ¤°(€€€€€€€•áÁ¥É•ÍÐè¹•Ü…Ñ”¡…Ñ”¹¹½Ü ¤€¬€ØÁ|ÀÀÀ¤°(€€€€€€€ÍÕ‰©•ÑUÍ•É%è½Ý¹•É%°(€€€€€ô¤°(€€€t°(€€€l(€€€€€€…ÕÑ µ‘¥Í…‰±•Íå¹Ñ¡•Ñ¥ŒÁÉ¥¹¥Á…°œ°(€€€€€€ ¤€ôø€¡ì(€€€€€€€­¥¹è€Á•ÉÍ½¹…±}…Á¥}­•äœ…Ì½¹ÍÐ°(€€€€€€€ÕÍ•É%è€…¹½¹åµ½ÕÌœ°(€€€€€€€­•å%è€…ÕÑ µ‘¥Í…‰±•œ°(€€€€€€€…•ÍÌè€ÝÉ¥Ñ”œ…Ì½¹ÍÐ°(€€€€€ô¤°(€€€t°(€t¤ É•©•ÑÌ€•Ì…ÐÑ¡”ÁÉ¥¹¥Á…°…Ñ”…¹¹•Ù•È½¹Ñ…ÑÌ±½Üœ°…Íå¹Œ€¡}…Í”°µ…­”¤€ôøì(€€€…Ý…¥Ð•áÁ•Ñ•¹¥•‘]¥Ñ¡½ÕÑ±½Ü¡µ…­” ¤°½Á•É…Ñ½É]½É­ÍÁ…•%°€™½É‰¥‘‘•¸œ¤(€ô¤((€¥Ð ™…¥±Ì±½Í•Õ¹‘•È…ÕÑ µ‘¥Í…‰±•µ½‘”™½È…¸½Ñ¡•ÉÝ¥Í”…ÕÑ¡½É¥é•Í•ÍÍ¥½¸œ°…Íå¹Œ€ ¤€ôøì(€€€Í•Ñ¹Ù±…Ì¡ì¥ÍÕÑ¡¥Í…‰±•èÑÉÕ”ô¤(€€€…Ý…¥Ð•áÁ•Ñ•¹¥•‘]¥Ñ¡½ÕÑ±½Ü¡Í•ÍÍ¥½¸¡½Ý¹•É%¤°½Á•É…Ñ½É]½É­ÍÁ…•%°€Õ¹…Ù…¥±…‰±”œ¤(€ô¤((€¥Ð¹•… ¡l(€€€lµ¥ÍÍ¥¹œÍ½Á”œ°mut°(€€€lÝÉ½¹œÍ½Á”œ°lÍ•…É éÉ•…ut°(€t¤ É•©•ÑÌ=ÕÑ Ý¥Ñ €•Ì‰•™½É”ÁÉ½Ñ•Ñ••á•ÕÑ¥½¸œ°…Íå¹Œ€¡}…Í”°Í½Á•Ì¤€ôøì(€€€…Ý…¥Ð•áÁ•Ñ•¹¥•‘]¥Ñ¡½ÕÑ±½Ü¡½…ÕÑ ¡…‘µ¥¹%°Í½Á•Ì¤°½Á•É…Ñ½É]½É­ÍÁ…•%°€™½É‰¥‘‘•¸œ¤(€ô¤((€¥Ð É•¡•­Ì=ÕÑ Á•Éµ¥ÍÍ¥½¸µÉ½ÕÀÁ½±¥ä…¹±•…Ù•ÌÍ•ÍÍ¥½¸…‘µ¥¹ÌÕ¹…™™•Ñ•œ°…Íå¹Œ€ ¤€ôøì(€€€…Ý…¥ÐÉÕ¹Ñ¥µ”¹‘ˆ(€€€€€€¹ÕÁ‘…Ñ”¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹Á•Éµ¥ÍÍ¥½¹É½ÕÀ¤(€€€€€€¹Í•Ð¡ì½¹™¥œèì‘¥Í…‰±•=ÕÑ¡ÁÁ•ÍÌèÑÉÕ”ôô¤(€€€€€€¹Ý¡•É”¡ÉÕ¹Ñ¥µ”¹•Ä¡ÉÕ¹Ñ¥µ”¹Í¡•µ„¹Á•Éµ¥ÍÍ¥½¹É½ÕÀ¹¥°‘•™…Õ±ÑÉ½ÕÁ%¤¤((€€€…Ý…¥Ð•áÁ•Ñ•¹¥•‘]¥Ñ¡½ÕÑ±½Ü¡½…ÕÑ ¡…‘µ¥¹%¤°½Á•É…Ñ½É]½É­ÍÁ…•%°€™½É‰¥‘‘•¸œ¤((€€€™•Ñ¡5½¬¹µ½­±•…È ¤(€€€½¹ÍÐÉ•ÍÕ±Ð€ô…Ý…¥Ð•á•ÕÑ•=Á•É…Ñ¥½¸¡Í•ÍÍ¥½¸¡…‘µ¥¹%¤°½Á•É…Ñ½É]½É­ÍÁ…•%¤(€€€•áÁ•Ð¡É•ÍÕ±Ð¤¹Ñ½5…Ñ¡=‰©•Ð¡ìÝ½É­ÍÁ…•%è½Á•É…Ñ½É]½É­ÍÁ…•%ô¤(€€€•áÁ•Ð¡™•Ñ¡5½¬¤¹Ñ½!…Ù•	••¹…±±•‘Q¥µ•Ì Ä¤(€ô¤)ô¤(
+import { createHash } from 'node:crypto'
+import type { Principal } from '@sim/auth/principal'
+import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { generateId } from '@sim/utils/id'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
+
+async function loadRuntime() {
+  const [
+    { db },
+    schema,
+    { eq, inArray },
+    workspaceFixtures,
+    flowApplication,
+    initialization,
+    preview,
+    conversations,
+    workbench,
+    usage,
+  ] = await Promise.all([
+    import('@sim/db'),
+    import('@sim/db/schema'),
+    import('drizzle-orm'),
+    import('@sim/db/testing/workspace-fixtures'),
+    import('@/lib/flow/application/read-workspace-summary'),
+    import('@/lib/flow/application/initialize-workspace'),
+    import('@/lib/flow/application/preview-bla-package'),
+    import('@/lib/flow/application/read-conversations'),
+    import('@/lib/flow/application/run-bla-workbench'),
+    import('@/lib/flow/application/read-usage-summary'),
+  ])
+
+  return {
+    db,
+    schema,
+    eq,
+    inArray,
+    ...workspaceFixtures,
+    ...flowApplication,
+    ...initialization,
+    ...preview,
+    ...conversations,
+    ...workbench,
+    ...usage,
+  }
+}
+
+describe.each([
+  'summary',
+  'initialize',
+  'preview',
+  'conversationList',
+  'conversationDetail',
+  'conversationTurns',
+  'workbench',
+  'usage',
+] as const)('Flow %s authorization', (operation) => {
+  let runtime: Awaited<ReturnType<typeof loadRuntime>>
+  let operatorOrganizationId: string
+  let foreignOrganizationId: string
+  let ownerId: string
+  let adminId: string
+  let memberId: string
+  let workspaceAdminId: string
+  let foreignAdminId: string
+  let operatorWorkspaceId: string
+  let foreignWorkspaceId: string
+  let personalWorkspaceId: string
+  let archivedWorkspaceId: string
+  let defaultGroupId: string
+  let fetchMock: ReturnType<typeof vi.fn>
+  const oldEnv = new Map<string, string | undefined>()
+  const dialogueId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+  const publicationId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+  const turnId = 'cccccccc-cccc-cccc-cccc-cccccccccccc'
+  const createdAt = '2026-12-12T12:34:56.123456Z'
+  const updatedAt = '2026-12-12T12:34:56.123457Z'
+  const dialogueProjection = {
+    dialogueId,
+    publicationId,
+    workflowId: 'workflow-integration',
+    publicationVersion: 1,
+    publicationStatus: 'retired' as const,
+    applicationId: 'secretaria',
+    packageVersion: 'calma-portability-v1',
+    applicationContractHash: 'a'.repeat(64),
+    corpusSemanticHash: 'b'.repeat(64),
+    modelRouteVersionId: 'dddddddd-dddd-dddd-dddd-dddddddddddd',
+    modelCapabilityVersion: 1 as const,
+    runtimeVersion: 'bla-v1',
+    schemaVersion: 4,
+    boundary: 'wait_user' as const,
+    stateRevision: '9007199254740993',
+    createdAt,
+    updatedAt,
+  }
+  const turnProjection = {
+    turnId,
+    dialogueId,
+    publicationId,
+    traceId: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
+    boundary: 'wait_user' as const,
+    stateRevisionBefore: '9007199254740992',
+    stateRevisionAfter: '9007199254740993',
+    createdAt: updatedAt,
+  }
+
+  function session(userId: string) {
+    return { kind: 'session' as const, userId, sessionId: generateId() }
+  }
+
+  function oauth(userId: string, scopes: string[] = ['api:read']) {
+    return {
+      kind: 'oauth_access_token' as const,
+      userId,
+      clientId: generateId(),
+      tokenId: generateId(),
+      scopes,
+      expiresAt: new Date(Date.now() + 60_000),
+    }
+  }
+
+  beforeAll(async () => {
+    setEnvFlags({ isHosted: true, isBillingEnabled: true, isAuthDisabled: false })
+    runtime = await loadRuntime()
+    operatorOrganizationId = generateId()
+    foreignOrganizationId = generateId()
+    ownerId = generateId()
+    adminId = generateId()
+    memberId = generateId()
+    workspaceAdminId = generateId()
+    foreignAdminId = generateId()
+    operatorWorkspaceId = generateId()
+    foreignWorkspaceId = generateId()
+    personalWorkspaceId = generateId()
+    archivedWorkspaceId = generateId()
+    defaultGroupId = generateId()
+
+    const now = new Date()
+    await runtime.db.insert(runtime.schema.user).values(
+      [ownerId, adminId, memberId, workspaceAdminId, foreignAdminId].map((id) => ({
+        id,
+        name: `Flow B1 ${id}`,
+        email: `${id}@example.com`,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+    await runtime.db.insert(runtime.schema.organization).values([
+      { id: operatorOrganizationId, name: 'Flow operator', slug: operatorOrganizationId },
+      { id: foreignOrganizationId, name: 'Foreign organization', slug: foreignOrganizationId },
+    ])
+    await runtime.db.insert(runtime.schema.member).values([
+      {
+        id: generateId(),
+        userId: ownerId,
+        organizationId: operatorOrganizationId,
+        role: 'owner',
+      },
+      {
+        id: generateId(),
+        userId: adminId,
+        organizationId: operatorOrganizationId,
+        role: 'admin',
+      },
+      {
+        id: generateId(),
+        userId: memberId,
+        organizationId: operatorOrganizationId,
+        role: 'member',
+      },
+      {
+        id: generateId(),
+        userId: workspaceAdminId,
+        organizationId: operatorOrganizationId,
+        role: 'member',
+      },
+      {
+        id: generateId(),
+        userId: foreignAdminId,
+        organizationId: foreignOrganizationId,
+        role: 'admin',
+      },
+    ])
+    await runtime.db.insert(runtime.schema.subscription).values({
+      id: generateId(),
+      plan: 'enterprise',
+      referenceId: operatorOrganizationId,
+      status: 'active',
+      seats: 5,
+      periodStart: now,
+      periodEnd: new Date(now.getTime() + 86_400_000),
+      metadata: {
+        plan: 'enterprise',
+        referenceId: operatorOrganizationId,
+        seats: 5,
+        monthlyPrice: 100,
+      },
+    })
+    await runtime.db.insert(runtime.schema.permissionGroup).values({
+      id: defaultGroupId,
+      organizationId: operatorOrganizationId,
+      createdBy: ownerId,
+      name: 'Default',
+      isDefault: true,
+      config: {},
+    })
+
+    await runtime.insertWorkspaceFixture(runtime.db, [
+      {
+        id: operatorWorkspaceId,
+        name: 'Operator workspace',
+        ownerId,
+        billedAccountUserId: ownerId,
+        organizationId: operatorOrganizationId,
+      },
+      {
+        id: foreignWorkspaceId,
+        name: 'Foreign workspace',
+        ownerId: foreignAdminId,
+        billedAccountUserId: foreignAdminId,
+        organizationId: foreignOrganizationId,
+      },
+      {
+        id: personalWorkspaceId,
+        name: 'Personal workspace',
+        ownerId,
+        billedAccountUserId: ownerId,
+        organizationId: null,
+      },
+      {
+        id: archivedWorkspaceId,
+        name: 'Archived operator workspace',
+        ownerId,
+        billedAccountUserId: ownerId,
+        organizationId: operatorOrganizationId,
+        archivedAt: now,
+      },
+    ])
+
+    await runtime.db.insert(runtime.schema.permissions).values([
+      {
+        id: generateId(),
+        userId: adminId,
+        entityType: 'workspace',
+        entityId: operatorWorkspaceId,
+        permissionType: 'admin',
+      },
+      {
+        id: generateId(),
+        userId: memberId,
+        entityType: 'workspace',
+        entityId: operatorWorkspaceId,
+        permissionType: 'write',
+      },
+      {
+        id: generateId(),
+        userId: workspaceAdminId,
+        entityType: 'workspace',
+        entityId: operatorWorkspaceId,
+        permissionType: 'admin',
+      },
+      {
+        id: generateId(),
+        userId: ownerId,
+        entityType: 'workspace',
+        entityId: personalWorkspaceId,
+        permissionType: 'admin',
+      },
+    ])
+
+    for (const key of [
+      'FLOW_STUDIO_ENABLED',
+      'FLOW_OPERATOR_ORG_ID',
+      'FLOW_STUDIO_ADMIN_TOKEN',
+      'FLOW_STUDIO_BASE_URL',
+      'FLOW_OPERATOR_ADMISSION_ENABLED',
+      'FLOW_OPERATOR_BOOTSTRAP_EMAIL',
+      'GOOGLE_CLIENT_ID',
+      'GOOGLE_CLIENT_SECRET',
+      'INSTANCE_ORG_NAME',
+    ]) {
+      oldEnv.set(key, process.env[key])
+    }
+    process.env.FLOW_STUDIO_ENABLED = 'true'
+    process.env.FLOW_OPERATOR_ORG_ID = operatorOrganizationId
+    process.env.FLOW_STUDIO_ADMIN_TOKEN = 'integration-only-admin-token'
+    process.env.FLOW_STUDIO_BASE_URL = 'https://flow.integration.test/'
+    process.env.FLOW_OPERATOR_ADMISSION_ENABLED = 'false'
+    for (const key of ['FLOW_OPERATOR_BOOTSTRAP_EMAIL', 'INSTANCE_ORG_NAME']) {
+      delete process.env[key]
+    }
+  }, 30_000)
+
+  beforeEach(() => {
+    setEnvFlags({ isHosted: true, isBillingEnabled: true, isAuthDisabled: false })
+    process.env.FLOW_OPERATOR_ADMISSION_ENABLED = 'false'
+    fetchMock = vi.fn().mockImplementation(async (url, init: RequestInit) => {
+      const requestBody = JSON.parse(String(init.body))
+      if (String(url).endsWith('/conversation-list')) {
+        return new Response(
+          JSON.stringify({
+            workspaceId: requestBody.assertion.workspaceId,
+            status: 'ready',
+            items: [dialogueProjection],
+            nextBefore: null,
+          }),
+          { status: 200 }
+        )
+      }
+      if (String(url).endsWith('/conversation-detail')) {
+        return new Response(
+          JSON.stringify({
+            workspaceId: requestBody.assertion.workspaceId,
+            dialogue: dialogueProjection,
+          }),
+          { status: 200 }
+        )
+      }
+      if (String(url).endsWith('/conversation-turns')) {
+        return new Response(
+          JSON.stringify({
+            workspaceId: requestBody.assertion.workspaceId,
+            dialogueId: requestBody.dialogueId,
+            items: [turnProjection],
+            nextAfter: null,
+          }),
+          { status: 200 }
+        )
+      }
+      if (String(url).endsWith('/bla-package-preview')) {
+        const payload = String(requestBody.payload)
+        return new Response(
+          JSON.stringify({
+            workspaceId: requestBody.assertion.workspaceId,
+            payloadSha256: createHash('sha256').update(Buffer.from(payload, 'utf8')).digest('hex'),
+            applicationId: 'demo',
+            packageVersion: '1.0.0',
+            applicationContractHash: 'a'.repeat(64),
+            corpusSemanticHash: 'b'.repeat(64),
+            flows: [],
+            declaredActions: [],
+            slotCount: 0,
+          }),
+          { status: 200 }
+        )
+      }
+      if (String(url).endsWith('/bla-workbench-run')) {
+        return new Response(
+          JSON.stringify({
+            workspaceId: requestBody.assertion.workspaceId,
+            fixtureId: 'product-demo',
+            mode: 'scripted',
+            corpusSemanticHash: 'e7c60062513c60ba307543e2a920e37a5ac9f060a043890e791c03b249a097f6',
+            packageSha256: '79a05edcd223971a56aad39fd9bc622384feb67e3890fbabfa6c2d3602a5be4f',
+            suiteSha256: '79853c73a49d69790eab6de692d0f69c16118cbceb5c79f403a97fdee3e73a02',
+            noEffect: true,
+            snapshots: Array.from({ length: 5 }, (_, index) => ({
+              boundary: index === 4 ? 'idle' : 'wait_user',
+              activeFlowId: 'product_demo',
+              activeStepId: 'fixture-step',
+              activeStatus: index === 4 ? 'completed' : 'active',
+            })),
+            actions: Array.from({ length: 10 }, () => ({
+              semanticActionName: 'fixture-action',
+              semanticActionVersion: 1,
+              executionMode: 'fixture',
+              resultCode: 'ok',
+            })),
+          }),
+          { status: 200 }
+        )
+      }
+      if (String(url).endsWith('/usage-summary')) {
+        const workflowId = requestBody.workflowId ?? null
+        const total = {
+          attemptCount: 2,
+          executionCount: 1,
+          completedCount: 1,
+          ongoingCount: 0,
+          knownCostCount: 1,
+          unknownCostCount: 1,
+          reportedCostSum: '0',
+          estimatedCostSum: null,
+          knownEffectiveCostSum: '0',
+          reportedCostCount: 1,
+          estimatedCostCount: 0,
+          estimatedCatalogCount: 0,
+          estimatedCatalogSum: null,
+          estimatedPaidEquivalentCount: 0,
+          estimatedPaidEquivalentSum: null,
+          estimatedUnclassifiedCount: 0,
+          estimatedUnclassifiedSum: null,
+          unknownEstimatedCostCount: 1,
+          matchingAttemptCount: 1,
+          otherKnownAttemptCount: 0,
+          unassignedAttemptCount: 1,
+          matchingExecutionCount: 1,
+          otherKnownExecutionCount: 0,
+          unassignedExecutionCount: 0,
+        }
+        return new Response(
+          JSON.stringify({
+            workspaceId: requestBody.assertion.workspaceId,
+            status: 'ready',
+            scope: workflowId ? 'workflow' : 'tenant',
+            workflowId,
+            summary: { total, groups: [] },
+          }),
+          { status: 200 }
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          workspaceId: requestBody.workspaceId,
+          flowTenantId: 'f9247846-98ad-42a8-a87f-cefa612f2d61',
+          status: 'ready',
+        }),
+        { status: 200 }
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(async () => {
+    vi.unstubAllGlobals()
+    resetEnvFlagsMock()
+    await runtime.db
+      .update(runtime.schema.permissionGroup)
+      .set({ config: {} })
+      .where(runtime.eq(runtime.schema.permissionGroup.id, defaultGroupId))
+
+    const [adminMembership] = await runtime.db
+      .select({ id: runtime.schema.member.id })
+      .from(runtime.schema.member)
+      .where(runtime.eq(runtime.schema.member.userId, adminId))
+      .limit(1)
+    if (!adminMembership) {
+      await runtime.db.insert(runtime.schema.member).values({
+        id: generateId(),
+        userId: adminId,
+        organizationId: operatorOrganizationId,
+        role: 'admin',
+      })
+    }
+  })
+
+  afterAll(async () => {
+    resetEnvFlagsMock()
+    for (const [key, value] of oldEnv) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+
+    const workspaceIds = [
+      operatorWorkspaceId,
+      foreignWorkspaceId,
+      personalWorkspaceId,
+      archivedWorkspaceId,
+    ]
+    if (runtime && workspaceIds.every(Boolean)) {
+      await runtime.deleteWorkspaceFixture(
+        runtime.db,
+        runtime.inArray(runtime.schema.workspace.id, workspaceIds)
+      )
+      await runtime.db
+        .delete(runtime.schema.subscription)
+        .where(runtime.eq(runtime.schema.subscription.referenceId, operatorOrganizationId))
+      await runtime.db
+        .delete(runtime.schema.organization)
+        .where(
+          runtime.inArray(runtime.schema.organization.id, [
+            operatorOrganizationId,
+            foreignOrganizationId,
+          ])
+        )
+      await runtime.db
+        .delete(runtime.schema.user)
+        .where(
+          runtime.inArray(runtime.schema.user.id, [
+            ownerId,
+            adminId,
+            memberId,
+            workspaceAdminId,
+            foreignAdminId,
+          ])
+        )
+    }
+  }, 30_000)
+
+  const previewPayload = '{\n  "applicationId": "demo"\n}\n'
+
+  function executeOperation(principal: Principal, workspaceId: string) {
+    if (operation === 'summary') {
+      return runtime.readFlowWorkspaceSummaryUseCase.execute({
+        principal,
+        input: { workspaceId },
+      })
+    }
+    if (operation === 'initialize') {
+      return runtime.initializeFlowWorkspaceUseCase.execute({
+        principal,
+        input: { workspaceId },
+      })
+    }
+    if (operation === 'conversationList') {
+      return runtime.readFlowConversationListUseCase.execute({
+        principal,
+        input: { workspaceId, limit: 1, before: null },
+      })
+    }
+    if (operation === 'conversationDetail') {
+      return runtime.readFlowConversationDetailUseCase.execute({
+        principal,
+        input: { workspaceId, dialogueId },
+      })
+    }
+    if (operation === 'conversationTurns') {
+      return runtime.readFlowConversationTurnsUseCase.execute({
+        principal,
+        input: { workspaceId, dialogueId, limit: 1, after: null },
+      })
+    }
+    if (operation === 'workbench') {
+      return runtime.runFlowBlaWorkbenchUseCase.execute({
+        principal,
+        input: {
+          workspaceId,
+          fixtureId: 'product-demo',
+          expectedCorpusSemanticHash:
+            'e7c60062513c60ba307543e2a920e37a5ac9f060a043890e791c03b249a097f6',
+          mode: 'scripted',
+        },
+      })
+    }
+    if (operation === 'usage') {
+      return runtime.readFlowUsageSummaryUseCase.execute({
+        principal,
+        input: {
+          workspaceId,
+          fromAt: '2026-12-12T00:00:00.000000Z',
+          toAt: '2026-12-13T00:00:00.000000Z',
+          provider: 'fixture-provider',
+          workflowId: 'workflow-integration',
+        },
+      })
+    }
+    return runtime.previewFlowBlaPackageUseCase.execute({
+      principal,
+      input: { workspaceId, payload: previewPayload },
+    })
+  }
+
+  function authorizeOperation(principal: Principal, workspaceId: string) {
+    if (operation === 'summary') {
+      return runtime.readFlowWorkspaceSummaryUseCase.authorize({
+        principal,
+        input: { workspaceId },
+      })
+    }
+    if (operation === 'initialize') {
+      return runtime.initializeFlowWorkspaceUseCase.authorize({
+        principal,
+        input: { workspaceId },
+      })
+    }
+    if (operation === 'conversationList') {
+      return runtime.readFlowConversationListUseCase.authorize({
+        principal,
+        input: { workspaceId, limit: 1, before: null },
+      })
+    }
+    if (operation === 'conversationDetail') {
+      return runtime.readFlowConversationDetailUseCase.authorize({
+        principal,
+        input: { workspaceId, dialogueId },
+      })
+    }
+    if (operation === 'conversationTurns') {
+      return runtime.readFlowConversationTurnsUseCase.authorize({
+        principal,
+        input: { workspaceId, dialogueId, limit: 1, after: null },
+      })
+    }
+    if (operation === 'workbench') {
+      return runtime.runFlowBlaWorkbenchUseCase.authorize({
+        principal,
+        input: {
+          workspaceId,
+          fixtureId: 'product-demo',
+          expectedCorpusSemanticHash:
+            'e7c60062513c60ba307543e2a920e37a5ac9f060a043890e791c03b249a097f6',
+          mode: 'scripted',
+        },
+      })
+    }
+    if (operation === 'usage') {
+      return runtime.readFlowUsageSummaryUseCase.authorize({
+        principal,
+        input: {
+          workspaceId,
+          fromAt: '2026-12-12T00:00:00.000000Z',
+          toAt: '2026-12-13T00:00:00.000000Z',
+          provider: 'fixture-provider',
+          workflowId: 'workflow-integration',
+        },
+      })
+    }
+    return runtime.previewFlowBlaPackageUseCase.authorize({
+      principal,
+      input: { workspaceId, payload: previewPayload },
+    })
+  }
+
+  async function expectDeniedWithoutFlow(principal: Principal, workspaceId: string, code?: string) {
+    fetchMock.mockClear()
+    const pending = executeOperation(principal, workspaceId)
+    if (code) await expect(pending).rejects.toMatchObject({ code })
+    else await expect(pending).rejects.toBeDefined()
+    expect(fetchMock).not.toHaveBeenCalled()
+  }
+
+  it.each([
+    ['owner', () => session(ownerId)],
+    ['admin', () => session(adminId)],
+  ])('accepts the current organization %s and only execute contacts Flow', async (_role, make) => {
+    const principal = make()
+    await expect(authorizeOperation(principal, operatorWorkspaceId)).resolves.toBeUndefined()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    const result = await executeOperation(principal, operatorWorkspaceId)
+    if (operation === 'preview') {
+      expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, applicationId: 'demo' })
+    } else if (operation === 'conversationList') {
+      expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+    } else if (operation === 'conversationDetail') {
+      expect(result).toMatchObject({
+        workspaceId: operatorWorkspaceId,
+        dialogue: { dialogueId },
+      })
+    } else if (operation === 'conversationTurns') {
+      expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, dialogueId })
+    } else if (operation === 'workbench') {
+      expect(result).toMatchObject({
+        workspaceId: operatorWorkspaceId,
+        fixtureId: 'product-demo',
+        mode: 'scripted',
+        noEffect: true,
+      })
+    } else if (operation === 'usage') {
+      expect(result).toMatchObject({
+        workspaceId: operatorWorkspaceId,
+        status: 'ready',
+        scope: 'workflow',
+        workflowId: 'workflow-integration',
+        summary: { total: { attemptCount: 2 } },
+      })
+    } else {
+      expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    const [url, init] = fetchMock.mock.calls[0]
+    const expectedPath =
+      operation === 'preview'
+        ? 'bla-package-preview'
+        : operation === 'conversationList'
+          ? 'conversation-list'
+          : operation === 'conversationDetail'
+            ? 'conversation-detail'
+            : operation === 'conversationTurns'
+              ? 'conversation-turns'
+          : operation === 'workbench'
+            ? 'bla-workbench-run'
+            : operation === 'usage'
+              ? 'usage-summary'
+              : `workspace-${operation}`
+    expect(url).toBe(`https://flow.integration.test/internal/studio/${expectedPath}`)
+    expect(init.method).toBe('POST')
+    const requestBody = JSON.parse(String(init.body))
+    if (
+      operation === 'preview' ||
+      operation === 'conversationList' ||
+      operation === 'conversationDetail' ||
+      operation === 'conversationTurns'
+      || operation === 'workbench' || operation === 'usage'
+    ) {
+      expect(requestBody).toMatchObject({
+        assertion: {
+          organizationId: operatorOrganizationId,
+          workspaceId: operatorWorkspaceId,
+          actorUserId: principal.userId,
+        },
+      })
+      if (operation === 'preview') expect(requestBody.payload).toBe(previewPayload)
+      if (operation === 'conversationList') {
+        expect(requestBody).toMatchObject({ limit: 1, before: null })
+      }
+      if (operation === 'conversationDetail') {
+        expect(requestBody).toMatchObject({ dialogueId })
+      }
+      if (operation === 'conversationTurns') {
+        expect(requestBody).toMatchObject({ dialogueId, limit: 1, after: null })
+      }
+      if (operation === 'usage') {
+        expect(requestBody).toMatchObject({
+          fromAt: '2026-12-12T00:00:00.000000Z',
+          toAt: '2026-12-13T00:00:00.000000Z',
+          provider: 'fixture-provider',
+          workflowId: 'workflow-integration',
+        })
+        expect(requestBody).not.toHaveProperty('tenantId')
+      }
+    } else {
+      expect(requestBody).toMatchObject({
+        organizationId: operatorOrganizationId,
+        workspaceId: operatorWorkspaceId,
+        actorUserId: principal.userId,
+      })
+    }
+  })
+
+  if (operation === 'summary') {
+    it('accepts OAuth with api:read and current admin membership', async () => {
+      await expect(executeOperation(oauth(adminId), operatorWorkspaceId)).resolves.toMatchObject({
+        workspaceId: operatorWorkspaceId,
+        status: 'ready',
+      })
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+  } else {
+    it.each([
+      { scopes: ['api:read'] },
+      { scopes: ['api:write'] },
+      { scopes: ['api:read', 'api:write'] },
+    ])('rejects OAuth with scope %j even for an organization administrator', async ({ scopes }) => {
+      await expectDeniedWithoutFlow(oauth(adminId, scopes), operatorWorkspaceId, 'forbidden')
+    })
+  }
+
+  it.each([
+    ['ordinary member', () => session(memberId), () => operatorWorkspaceId, 'forbidden'],
+    [
+      'workspace-only admin',
+      () => session(workspaceAdminId),
+      () => operatorWorkspaceId,
+      'forbidden',
+    ],
+    [
+      'foreign organization admin',
+      () => session(foreignAdminId),
+      () => foreignWorkspaceId,
+      'not_found',
+    ],
+    ['personal workspace admin', () => session(ownerId), () => personalWorkspaceId, 'not_found'],
+    ['archived workspace', () => session(ownerId), () => archivedWorkspaceId, 'not_found'],
+    ['unknown workspace', () => session(ownerId), () => generateId(), 'not_found'],
+  ])('denies %s before contacting Flow', async (_case, make, getWorkspaceId, code) => {
+    await expectDeniedWithoutFlow(make(), getWorkspaceId(), code)
+  })
+
+  if (
+    operation === 'preview' ||
+    operation === 'conversationList' ||
+    operation === 'conversationDetail' ||
+    operation === 'conversationTurns'
+  ) {
+    it('rejects stale or missing operator sessions and accepts a post-membership session', async () => {
+      setEnvFlags({
+        isHosted: true,
+        isBillingEnabled: true,
+        isAuthDisabled: false,
+        isOrganizationsEnabled: true,
+        isInvitationsDisabled: false,
+        isGoogleAuthDisabled: false,
+        registrationMode: 'no-email',
+      })
+      process.env.FLOW_OPERATOR_ADMISSION_ENABLED = 'true'
+      process.env.GOOGLE_CLIENT_ID = 'flow-preview-integration-client'
+      process.env.GOOGLE_CLIENT_SECRET = 'flow-preview-integration-secret'
+
+      const [membership] = await runtime.db
+        .select({ createdAt: runtime.schema.member.createdAt })
+        .from(runtime.schema.member)
+        .where(runtime.eq(runtime.schema.member.userId, adminId))
+        .limit(1)
+      expect(membership).toBeDefined()
+      if (!membership) throw new Error('Missing membership fixture')
+
+      const staleSessionId = generateId()
+      const freshSessionId = generateId()
+      const missingSessionId = generateId()
+      const membershipTime = membership.createdAt.getTime()
+      const staleCreatedAt = new Date(membershipTime - 1_000)
+      const freshCreatedAt = new Date(membershipTime + 1_000)
+      const expiresAt = new Date(Math.max(Date.now(), membershipTime) + 60_000)
+
+      await runtime.db.insert(runtime.schema.session).values([
+        {
+          id: staleSessionId,
+          token: generateId(),
+          userId: adminId,
+          createdAt: staleCreatedAt,
+          updatedAt: staleCreatedAt,
+          expiresAt,
+        },
+        {
+          id: freshSessionId,
+          token: generateId(),
+          userId: adminId,
+          createdAt: freshCreatedAt,
+          updatedAt: freshCreatedAt,
+          expiresAt,
+        },
+      ])
+
+      try {
+        await expectDeniedWithoutFlow(
+          { kind: 'session', userId: adminId, sessionId: staleSessionId },
+          operatorWorkspaceId,
+          'forbidden'
+        )
+        await expectDeniedWithoutFlow(
+          { kind: 'session', userId: adminId, sessionId: missingSessionId },
+          operatorWorkspaceId,
+          'forbidden'
+        )
+
+        fetchMock.mockClear()
+        await expect(
+          executeOperation(
+            { kind: 'session', userId: adminId, sessionId: freshSessionId },
+            operatorWorkspaceId
+          )
+        ).resolves.toMatchObject({ workspaceId: operatorWorkspaceId })
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+      } finally {
+        await runtime.db
+          .delete(runtime.schema.session)
+          .where(runtime.inArray(runtime.schema.session.id, [staleSessionId, freshSessionId]))
+        process.env.FLOW_OPERATOR_ADMISSION_ENABLED = 'false'
+      }
+    })
+  }
+
+  if (operation === 'conversationList') {
+    it('rejects a mismatched list cursor after authorization and before Flow fetch', async () => {
+      fetchMock.mockClear()
+      await expect(
+        runtime.readFlowConversationListUseCase.execute({
+          principal: session(adminId),
+          input: {
+            workspaceId: operatorWorkspaceId,
+            limit: 1,
+            before: {
+              organizationId: foreignOrganizationId,
+              workspaceId: operatorWorkspaceId,
+              updatedAt,
+              dialogueId,
+            },
+          },
+        })
+      ).rejects.toMatchObject({ code: 'validation' })
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+  }
+
+  if (operation === 'conversationTurns') {
+    it('rejects a mismatched turn cursor after authorization and before Flow fetch', async () => {
+      fetchMock.mockClear()
+      await expect(
+        runtime.readFlowConversationTurnsUseCase.execute({
+          principal: session(adminId),
+          input: {
+            workspaceId: operatorWorkspaceId,
+            dialogueId,
+            limit: 1,
+            after: {
+              organizationId: operatorOrganizationId,
+              workspaceId: operatorWorkspaceId,
+              dialogueId: publicationId,
+              createdAt: updatedAt,
+              turnId,
+            },
+          },
+        })
+      ).rejects.toMatchObject({ code: 'validation' })
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+  }
+
+  it('rechecks organization membership even when explicit workspace admin remains', async () => {
+    await expect(authorizeOperation(session(adminId), operatorWorkspaceId)).resolves.toBeUndefined()
+
+    await runtime.db
+      .delete(runtime.schema.member)
+      .where(runtime.eq(runtime.schema.member.userId, adminId))
+
+    const [explicitWorkspaceAdmin] = await runtime.db
+      .select({ permissionType: runtime.schema.permissions.permissionType })
+      .from(runtime.schema.permissions)
+      .where(runtime.eq(runtime.schema.permissions.userId, adminId))
+      .limit(1)
+    expect(explicitWorkspaceAdmin?.permissionType).toBe('admin')
+
+    await expectDeniedWithoutFlow(session(adminId), operatorWorkspaceId, 'not_found')
+  })
+
+  it('rejects a downgraded organization administrator despite explicit workspace admin', async () => {
+    await runtime.db
+      .update(runtime.schema.member)
+      .set({ role: 'member' })
+      .where(runtime.eq(runtime.schema.member.userId, adminId))
+    try {
+      await expectDeniedWithoutFlow(session(adminId), operatorWorkspaceId, 'forbidden')
+    } finally {
+      await runtime.db
+        .update(runtime.schema.member)
+        .set({ role: 'admin' })
+        .where(runtime.eq(runtime.schema.member.userId, adminId))
+    }
+  })
+
+  it.each([
+    [
+      'personal API key',
+      () => ({
+        kind: 'personal_api_key' as const,
+        userId: ownerId,
+        keyId: generateId(),
+        access: 'write' as const,
+      }),
+    ],
+    [
+      'workspace API key',
+      () => ({
+        kind: 'workspace_api_key' as const,
+        workspaceId: operatorWorkspaceId,
+        keyId: generateId(),
+        access: 'write' as const,
+      }),
+    ],
+    [
+      'delegated principal',
+      () => ({
+        kind: 'delegated' as const,
+        serviceId: 'copilot' as const,
+        workspaceId: operatorWorkspaceId,
+        delegationId: generateId(),
+        audience: 'flow-b1-test',
+        issuedAt: new Date(),
+        expiresAt: new Date(Date.now() + 60_000),
+        subjectUserId: ownerId,
+      }),
+    ],
+    [
+      'auth-disabled synthetic principal',
+      () => ({
+        kind: 'personal_api_key' as const,
+        userId: 'anonymous',
+        keyId: 'auth-disabled',
+        access: 'write' as const,
+      }),
+    ],
+  ])('rejects %s at the principal gate and never contacts Flow', async (_case, make) => {
+    await expectDeniedWithoutFlow(make(), operatorWorkspaceId, 'forbidden')
+  })
+
+  it('fails closed under auth-disabled mode for an otherwise authorized session', async () => {
+    setEnvFlags({ isAuthDisabled: true })
+    await expectDeniedWithoutFlow(session(ownerId), operatorWorkspaceId, 'unavailable')
+  })
+
+  it.each([
+    ['missing scope', []],
+    ['wrong scope', ['search:read']],
+  ])('rejects OAuth with %s before protected execution', async (_case, scopes) => {
+    await expectDeniedWithoutFlow(oauth(adminId, scopes), operatorWorkspaceId, 'forbidden')
+  })
+
+  it('rechecks OAuth permission-group policy and leaves session admins unaffected', async () => {
+    await runtime.db
+      .update(runtime.schema.permissionGroup)
+      .set({ config: { disableOAuthAppAccess: true } })
+      .where(runtime.eq(runtime.schema.permissionGroup.id, defaultGroupId))
+
+    await expectDeniedWithoutFlow(oauth(adminId), operatorWorkspaceId, 'forbidden')
+
+    fetchMock.mockClear()
+    const result = await executeOperation(session(adminId), operatorWorkspaceId)
+    expect(result).toMatchObject({ workspaceId: operatorWorkspaceId })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})

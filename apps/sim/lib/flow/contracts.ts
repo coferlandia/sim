@@ -1,4 +1,320 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíën;N‹Z–‹­¦ëeŠw¬Õ¥µÁ½ÉÐìèô™É½´€é½œ((¼¨¨±½Ü€ÌÀØµ=Á…ÅÕ•%èÁÉ¥¹Ñ…‰±”¹½¸µÍÁ…”M%$°‰½Õ¹‘•™½ÈÑ¡”ÁÉ¥Ù…Ñ”…ÍÍ•ÉÑ¥½¸‰½Õ¹‘…Éä¸€¨¼)•áÁ½ÉÐ½¹ÍÐ™±½Ý=Á…ÅÕ•%‘M¡•µ„€ôè(€€¹ÍÑÉ¥¹œ ¤(€€¹µ¥¸ Ä¤(€€¹µ…à ÄØÀ¤(€€¹É••à ½yl„µùt¬¼¤()•áÁ½ÉÐ½¹ÍÐ™±½Ý]½É­ÍÁ…•ÍÍ•ÉÑ¥½¹M¡•µ„€ôè¹ÍÑÉ¥Ñ=‰©•Ð¡ì(€½É…¹¥é…Ñ¥½¹%è™±½Ý=Á…ÅÕ•%‘M¡•µ„°(€Ý½É­ÍÁ…•%è™±½Ý=Á…ÅÕ•%‘M¡•µ„°(€…Ñ½ÉUÍ•É%è™±½Ý=Á…ÅÕ•%‘M¡•µ„°(€É•ÅÕ•ÍÑ%è™±½Ý=Á…ÅÕ•%‘M¡•µ„°)ô¤()½¹ÍÐÕ¹½¹™¥ÕÉ•‘]½É­ÍÁ…•MÕµµ…ÉåM¡•µ„€ôè¹ÍÑÉ¥Ñ=‰©•Ð¡ì(€Ý½É­ÍÁ…•%è™±½Ý=Á…ÅÕ•%‘M¡•µ„°(€™±½ÝQ•¹…¹Ñ%èè¹¹Õ±° ¤°(€ÍÑ…ÑÕÌèè¹±¥Ñ•É…° Õ¹½¹™¥ÕÉ•œ¤°)ô¤()•áÁ½ÉÐ½¹ÍÐÉ•…‘å]½É­ÍÁ…•MÕµµ…ÉåM¡•µ„€ôè¹ÍÑÉ¥Ñ=‰©•Ð¡ì(€Ý½É­ÍÁ…•%è™±½Ý=Á…ÅÕ•%‘M¡•µ„°(€™±½ÝQ•¹…¹Ñ%èè¹ÍÑÉ¥¹œ ¤¹ÕÕ¥ ¤°(€ÍÑ…ÑÕÌèè¹±¥Ñ•É…° É•…‘äœ¤°)ô¤()•áÁ½ÉÐ½¹ÍÐ™±½Ý]½É­ÍÁ…•MÕµµ…ÉåM¡•µ„€ôè¹‘¥ÍÉ¥µ¥¹…Ñ•‘U¹¥½¸ ÍÑ…ÑÕÌœ°l(€Õ¹½¹™¥ÕÉ•‘]½É­ÍÁ…•MÕµµ…ÉåM¡•µ„°(€É•…‘å]½É­ÍÁ…•MÕµµ…ÉåM¡•µ„°)t¤()•áÁ½ÉÐÑåÁ”±½Ý]½É­ÍÁ…•I•…‘ä€ôè¹¥¹™•ÈñÑåÁ•½˜É•…‘å]½É­ÍÁ…•MÕµµ…ÉåM¡•µ„ø)•áÁ½ÉÐÑåÁ”±½Ý]½É­ÍÁ…•MÕµµ…Éä€ôè¹¥¹™•ÈñÑåÁ•½˜™±½Ý]½É­ÍÁ…•MÕµµ…ÉåM¡•µ„ø)•áÁ½ÉÐÑåÁ”±½Ý]½É­ÍÁ…•MÕµµ…ÉåI•ÅÕ•ÍÐ€ô=µ¥Ðð(€è¹¥¹™•ÈñÑåÁ•½˜™±½Ý]½É­ÍÁ…•ÍÍ•ÉÑ¥½¹M¡•µ„ø°(€€É•ÅÕ•ÍÑ%œ(ø()½¹ÍÐ™±½Ý¥•ÍÑM¡•µ„€ôè¹ÍÑÉ¥¹œ ¤¹É••à ½ylÀ´å„µ™uìØÑô¼¤)½¹ÍÐ™±½ÝM…™•%¹Ñ••ÉM¡•µ„€ôè(€€¹¹Õµ‰•È ¤(€€¹¥¹Ð ¤(€€¹µ¥¸¡9Õµ‰•È¹5%9}M}%9QH¤(€€¹µ…à¡9Õµ‰•È¹5a}M}%9QH¤()½¹ÍÐ™±½Ý…¹½¹¥…±UÕ¥‘A…ÑÑ•É¸€ô€½ylÀ´å„µ™uìáôµlÀ´å„µ™uìÑôµlÀ´å„µ™uìÑôµlÀ´å„µ™uìÑôµlÀ´å„µ™uìÄÉô¼)½¹ÍÐ™±½ÝUÑ5¥É½Í•½¹‘A…ÑÑ•É¸€ô€½x¡q‘ìÑô¤´¡q‘ìÉô¤´¡q‘ìÉô¥P¡q‘ìÉô¤è¡q‘ìÉô¤è¡q‘ìÉô¥p¸¡q‘ìÙô¥h¼)½¹ÍÐ™±½ÝI•Ù¥Í¥½¹A…ÑÑ•É¸€ô€½x ÁñlÄ´åuq¨¤¼()™Õ¹Ñ¥½¸¥ÍY…±¥‘UÑ5¥É½Í•½¹‘Q¥µ•ÍÑ…µÀ¡Ù…±Õ”èÍÑÉ¥¹œ¤è‰½½±•…¸ì(€½¹ÍÐµ…Ñ €ô™±½ÝUÑ5¥É½Í•½¹‘A…ÑÑ•É¸¹•á•Œ¡Ù…±Õ”¤(€¥˜€ …µ…Ñ ¤É•ÑÕÉ¸™…±Í”((€½¹ÍÐå•…È€ô9Õµ‰•È¡µ…Ñ¡lÅt¤(€½¹ÍÐµ½¹Ñ €ô9Õµ‰•È¡µ…Ñ¡lÉt¤(€½¹ÍÐ‘…ä€ô9Õµ‰•È¡µ…Ñ¡lÍt¤(€½¹ÍÐ¡½ÕÈ€ô9Õµ‰•È¡µ…Ñ¡lÑt¤(€½¹ÍÐµ¥¹ÕÑ”€ô9Õµ‰•È¡µ…Ñ¡lÕt¤(€½¹ÍÐÍ•½¹€ô9Õµ‰•È¡µ…Ñ¡lÙt¤(€¥˜€ (€€€å•…È€ð€Äñð(€€€å•…È€ø€ääääñð(€€€µ½¹Ñ €ð€Äñð(€€€µ½¹Ñ €ø€ÄÈñð(€€€¡½ÕÈ€ø€ÈÌñð(€€€µ¥¹ÕÑ”€ø€Ôäñð(€€€Í•½¹€ø€Ôä(€€¤ì(€€€É•ÑÕÉ¸™…±Í”(€ô((€½¹ÍÐ±•…À€ôå•…È€”€Ð€ôôô€À€˜˜€¡å•…È€”€ÄÀÀ€„ôô€Àñðå•…È€”€ÐÀÀ€ôôô€À¤(€½¹ÍÐ‘…åÍ%¹5½¹Ñ €ôlÌÄ°±•…À€ü€Èä€è€Èà°€ÌÄ°€ÌÀ°€ÌÄ°€ÌÀ°€ÌÄ°€ÌÄ°€ÌÀ°€ÌÄ°€ÌÀ°€ÌÅt(€É•ÑÕÉ¸‘…ä€øô€Ä€˜˜‘…ä€ðô‘…åÍ%¹5½¹Ñ¡mµ½¹Ñ €´€Åt)ô()•áÁ½ÉÐ½¹ÍÐ™±½Ý…¹½¹¥…±UÕ¥‘M¡•µ„€ôè¹ÍÑÉ¥¹œ ¤¹É••à¡™±½Ý…¹½¹¥…±UÕ¥‘A…ÑÑ•É¸¤)½¹ÍÐ™±½ÝUÑ5¥É½Í•½¹‘M¡•µ„€ôè(€€¹ÍÑÉ¥¹œ ¤(€€¹±•¹Ñ  ÈÜ¤(€€¹É••à¡™±½ÝUÑ5¥É½Í•½¹‘A…ÑÑ•É¸¤(€€¹É•™¥¹”¡¥ÍY…±¥‘UÑ5¥É½Í•½¹‘Q¥µ•ÍÑ…µÀ¤)•áÁ½ÉÐ½¹ÍÐ™±½Ý½¹Ù•ÉÍ…Ñ¥½¹A…•1¥µ¥ÑM¡•µ„€ôè¹¹Õµ‰•È ¤¹¥¹Ð ¤¹µ¥¸ Ä¤¹µ…à ÄÀÀ¤()•áÁ½ÉÐ½¹ÍÐ™±½Ý¥…±½Õ•ÕÉÍ½ÉM¡•µ„€ôè¹ÍÑÉ¥Ñ=‰©•Ð¡ì(€½É…¹¥é…Ñ¥½¹%è™±½Ý=Á…ÅÕ•%‘M¡•µ„°(€Ý½É­ÍÁ…•%è™±½Ý=Á…ÅÕ•%‘M¡•µ„°(€ÕÁ‘…Ñ•‘Ðè™±½ÝUÑ5¥É½Í•½¹‘M¡•µ„°(€‘¥…±½Õ•%è™±½Ý…¹½¹¥…±UÕ¥‘M¡•µ„°)ô¤()•áÁ½ÉÐ½¹ÍÐ™±½ÝQÕÉ¹ÕÉÍ½ÉM¡•µ„€ôè¹ÍÑÉ¥Ñ=‰©•Ð¡ì(€½É…¹¥é…Ñ¥½¹%è™±½Ý=Á…ÅÕ•%‘M¡•µ„°(€Ý½É­ÍÁ…•%è™±½Ý=Á…ÅÕ•%‘M¡•µ„°(€‘¥…±½Õ•%è™±½Ý…¹½¹¥…±UÕ¥‘M¡•µ„°(€É•…Ñ•‘Ðè™±½ÝUÑ5¥É½Í•½¹‘M¡•µ„°(€ÑÕÉ¹%è™±½Ý…¹½¹¥…±UÕ¥‘M¡•µ„°)ô¤()½¹ÍÐ1=]}A=MQIM}%9Q}5`€ô€É|ÄÐÝ|ÐàÍ|ØÐÜ)½¹ÍÐ1=]}A=MQIM}	%%9Q}5`€ô€å|ÈÈÍ|ÌÜÉ|ÀÌÙ|àÔÑ|ÜÜÕ|àÀÝ¸()™Õ¹Ñ¥½¸¡…Í1½¹•MÕÉÉ½…Ñ”¡Ù…±Õ”èÍÑÉ¥¹œ¤è‰½½±•…¸ì(€™½È€¡±•Ð¥¹‘•à€ô€Àì¥¹‘•à€ðÙ…±Õ”¹±•¹Ñ ì¥¹‘•à€¬ô€Ä¤ì(€€€½¹ÍÐ½‘”€ôÙ…±Õ”¹¡…É½‘•Ð¡¥¹‘•à¤(€€€¥˜€¡½‘”€øô€ÁáàÀÀ€˜˜½‘”€ðô€Áá‘‰™˜¤ì(€€€€€½¹ÍÐ¹•áÐ€ôÙ…±Õ”¹¡…É½‘•Ð¡¥¹‘•à€¬€Ä¤(€€€€€¥˜€ „¡¹•áÐ€øô€Áá‘ŒÀÀ€˜˜¹•áÐ€ðô€Áá‘™™˜¤¤É•ÑÕÉ¸ÑÉÕ”(€€€€€¥¹‘•à€¬ô€Ä(€€€ô•±Í”¥˜€¡½‘”€øô€Áá‘ŒÀÀ€˜˜½‘”€ðô€Áá‘™™˜¤ì(€€€€€É•ÑÕÉ¸ÑÉÕ”(€€€ô(€ô(€É•ÑÕÉ¸™…±Í”)ô()™Õ¹Ñ¥½¸™±½Ý½‘•A½¥¹ÑMÑÉ¥¹M¡•µ„¡µ…á½‘•A½¥¹ÑÌè¹Õµ‰•È¤ì(€É•ÑÕÉ¸è(€€€€¹ÍÑÉ¥¹œ ¤(€€€€¹µ¥¸ Ä¤(€€€€¹É•™¥¹” ¡Ù…±Õ”¤€ôø€…¡…Í1½¹•MÕÉÉ½…Ñ”¡Ù…±Õ”¤€˜˜ÉÉ…ä¹™É½´¡Ù…±Õ”¤¹±•¹Ñ €ðôµ…á½‘•A½¥¹ÑÌ¤)ô()½¹ÍÐ™±½Ý½¹Ù•ÉÍ…Ñ¥½¹=Á…ÅÕ”ÄØÁM¡•µ„€ô™±½Ý½‘•A½¥¹ÑMÑÉ¥¹M¡•µ„ ÄØÀ¤)½¹ÍÐ™±½ÝIÕ¹Ñ¥µ•Y•ÉÍ¥½¹M¡•µ„€ô™±½Ý½‘•A½¥¹ÑMÑÉ¥¹M¡•µ„ àÀ¤)½¹ÍÐ™±½Ý…Ñ…‰…Í•Y•ÉÍ¥½¹M¡•µ„€ôè¹¹Õµ‰•È ¤¹¥¹Ð ¤¹µ¥¸ Ä¤¹µ…à¡1=]}A=MQIM}%9Q}5`¤)½¹ÍÐ™±½ÝQÕÉ¹	½Õ¹‘…ÉåM¡•µ„€ôè¹•¹Õ´¡lÝ…¥Ñ}ÕÍ•Èœ°€¥‘±”œ°€•áÑ•É¹…±}Ý…¥Ðt¤)½¹ÍÐ™±½ÝI•Ù¥Í¥½¹M¡•µ„€ôè(€€¹ÍÑÉ¥¹œ ¤(€€¹É••à¡™±½ÝI•Ù¥Í¥½¹A…ÑÑ•É¸¤(€€¹É•™¥¹” ¡Ù…±Õ”¤€ôø€…™±½ÝI•Ù¥Í¥½¹A…ÑÑ•É¸¹Ñ•ÍÐ¡Ù…±Õ”¤ñð	¥%¹Ð¡Ù…±Õ”¤€ðô1=]}A=MQIM}	%%9Q}5`¤()½¹ÍÐ™±½Ý5½‘•±½ÍÑM¡•µ„€ôè¹ÍÑÉ¥¹œ ¤¹µ…à ÈÔØ¤¹É••à ½x´ü ÁñlÄ´åuq¨¤¡p¹q¬¤ü¼¤)½¹ÍÐ™±½ÝUÍ…•½Õ¹ÑM¡•µ„€ôè¹¹Õµ‰•È ¤¹¥¹Ð ¤¹µ¥¸ À¤¹µ…à¡9Õµ‰•È¹5a}M}%9QH¤)½¹ÍÐ™±½Ý5½‘•±ÑÑ•µÁÑÙ¥‘•¹•M¡•µ„€ôè¹ÍÑÉ¥Ñ=‰©•Ð¡ì(€…ÑÑ•µÁÑ%¹‘•àèè¹¹Õµ‰•È ¤¹¥¹Ð ¤¹µ¥¸ Ä¤¹µ…à¡1=]}A=MQIM}%9Q}5`¤°(€ÁÉ½Ù¥‘•Èè™±½Ý½‘•A½¥¹ÑMÑÉ¥¹M¡•µ„ àÀ¤°(€µ½‘•°è™±½Ý½‘•A½¥¹ÑMÑÉ¥¹M¡•µ„ ÈÐÀ¤°(€ÍÑ…ÑÕÌè™±½Ý½‘•A½¥¹ÑMÑÉ¥¹M¡•µ„ ÐÀ¤°(€É•Á½ÉÑ•‘½ÍÐè™±½Ý5½‘•±½ÍÑM¡•µ„¹¹Õ±±…‰±” ¤°(€•ÍÑ¥µ…Ñ•‘½ÍÐè™±½Ý5½‘•±½ÍÑM¡•µ„¹¹Õ±±…‰±” ¤°(€•ÍÑ¥µ…Ñ•‘½ÍÑ	…Í¥Ìèè¹•¹Õ´¡l…Ñ…±½}ÁÉ¥”œ°€Á…¥‘}•ÅÕ¥Ù…±•¹Ðœ°€Õ¹±…ÍÍ¥™¥•t¤¹¹Õ±±…‰±” ¤°)ô¤)½¹ÍÐ™±½ÝQÕÉ¹5½‘•±Ù¥‘•¹•M¡•µ„€ôè¹ÍÑÉ¥Ñ=‰©•Ð¡ì(€•á•ÕÑ¥½¹%è™±½Ý…¹½¹¥…±UÕ¥‘M¡•µ„°(€ÍÑ…ÑÕÌè™±½Ý½‘•A½¥¹ÑMÑÉ¥¹M¡•µ„ ÐÀ¤°(€¹…Ñ¥Ù•á•ÕÑ¥½¹%‘ÑÑ•ÍÑ•èè¹ÍÑÉ¥¹œ ¤¹µ…à ÈÀÀ¤¹¹Õ±±…‰±” ¤°(€…ÑÑ•µÁÑ½Õ¹Ðè™±½ÝUÍ…•½Õ¹ÑM¡•µ„°(€…ÑÑ•µÁÑÌèè¹…ÉÉ…ä¡™±½Ý5½‘•±ÑÑ•µÁÑÙ¥‘•¹•M¡•µ„¤¹µ…à Ä¤°)ô¤¹ÍÕÁ•ÉI•™¥¹” ¡•Ù¥‘•¹”°Ñà¤€ôøì(€¥˜€¡•Ù¥‘•¹”¹…ÑÑ•µÁÑ½Õ¹Ð€„ôô•Ù¥‘•¹”¹…ÑÑ•µÁÑÌ¹±•¹Ñ ¤ì(€€€Ñà¹…‘‘%ÍÍÕ”¡ì(€€€€€½‘”è€ÕÍÑ½´œ°(€€€€€Á…Ñ èl…ÑÑ•µÁÑ½Õ¹Ðt°(€€€€€µ•ÍÍ…”è€A•ÉÍ¥ÍÑ•…ÑÑ•µÁÐ½Õ¹Ð‘½•Ì¹½Ðµ…Ñ Ñ¡”½µÁ±•Ñ”…ÑÑ•µÁÐÁÉ½©•Ñ¥½¸œ°(€€€ô¤(€ô)ô¤()½¹ÍÐ™±½Ý¥…±½Õ•Ù¥‘•¹•M¡•µ„€ôè(€€¹ÍÑÉ¥Ñ=‰©•Ð¡ì(€€€‘¥…±½Õ•%è™±½Ý…¹½¹¥…±UÕ¥‘M¡•µ„°(€€€ÁÕ‰±¥…Ñ¥½¹%è™±½Ý…¹½¹¥…±UÕ¥‘M¡•µ„°(€€€Ý½É­™±½Ý%è™±½Ý½¹Ù•ÉÍ…Ñ¥½¹=Á…ÅÕ”ÄØÁM¡•µ„°(€€€ÁÕ‰±¥…Ñ¥½¹Y•ÉÍ¥½¸è™±½Ý…Ñ…‰…Í•Y•ÉÍ¥½¹M¡•µ„°(€€€ÁÕ‰±¥…Ñ¥½¹MÑ…ÑÕÌèè¹•¹Õ´¡l…Ñ¥Ù”œ°€É•Ñ¥É•t¤°(€€€…ÁÁ±¥…Ñ¥½¹%è™±½Ý½¹Ù•ÉÍ…Ñ¥½¹=Á…ÅÕ”ÄØÁM¡•µ„°(€€€Á…­…•Y•ÉÍ¥½¸è™±½Ý½¹Ù•ÉÍ…Ñ¥½¹=Á…ÅÕ”ÄØÁM¡•µ„°(€€€…ÁÁ±¥…Ñ¥½¹½¹ÑÉ…Ñ!…Í è™±½Ý¥•ÍÑM¡•µ„°(€€€½ÉÁÕÍM•µ…¹Ñ¥!…Í è™±½Ý¥•ÍÑM¡•µ„°(€€€µ½‘•±I½ÕÑ•Y•ÉÍ¥½¹%è™±½Ý…¹½¹¥…±UÕ¥‘M¡•µ„°(€€€µ½‘•±…Á…‰¥±¥ÑåY•ÉÍ¥½¸èè¹Õ¹¥½¸¡mè¹±¥Ñ•É…° Ä¤°è¹±¥Ñ•É…° È¤°è¹±¥Ñ•É…° Ì¥t¤°(€€€ÉÕ¹Ñ¥µ•Y•ÉÍ¥½¸è™±½ÝIÕ¹Ñ¥µ•Y•ÉÍ¥½¹M¡•µ„°(€€€Í¡•µ…Y•ÉÍ¥½¸è™±½Ý…Ñ…‰…Í•Y•ÉÍ¥½¹M¡•µ„°(€€€‰½Õ¹‘…Éäè™±½ÝQÕÉ¹	½Õ¹‘…ÉåM¡•µ„°(€€€ÍÑ…Ñ•I•Ù¥Í¥½¸è™±½ÝI•Ù¥Í¥½¹M¡•µ„°(€€€É•…Ñ•‘Ðè™±½ÝUÑ5¥É½Í•½¹‘M¡•µ„°(€€€ÕÁ‘…Ñ•‘Ðè™±½ÝUÑ5¥É½Í•½¹‘M¡•µ„°(€ô¤(€€¹ÍÕÁ•ÉI•™¥¹” ¡‘¥…±½Õ”°Ñà¤€ôøì(€€€¥˜€¡‘¥…±½Õ”¹ÕÁ‘…Ñ•‘Ð€ð‘¥…±½Õ”¹É•…Ñ•‘Ð¤ì(€€€€€Ñà¹…‘‘%ÍÍÕ”¡ì(€€€€€€€½‘”è€ÕÍÑ½´œ°(€€€€€€€Á…Ñ èlÕÁ‘…Ñ•‘Ðt°(€€€€€€€µ•ÍÍ…”è€¥…±½Õ”ÕÁ‘…Ñ”ÁÉ••‘•ÌÉ•…Ñ¥½¸œ°(€€€€€ô¤(€€€ô(€ô¤()½¹ÍÐ™±½ÝQÕÉ¹Ù¥‘•¹•M¡•µ„€ôè(€€¹ÍÑÉ¥Ñ=‰©•Ð¡ì(€€€ÑÕÉ¹%è™±½Ý…¹½¹¥…±UÕ¥‘M¡•µ„°(€€€‘¥…±½Õ•%è™±½Ý…¹½¹¥…±UÕ¥‘M¡•µ„°(€€€ÁÕ‰±¥…Ñ¥½¹%è™±½Ý…¹½¹¥…±UÕ¥‘M¡•µ„°(€€€ÑÉ…•%è™±½Ý…¹½¹¥…±UÕ¥‘M¡•µ„°(€€€‰½Õ¹‘…Éäè™±½ÝQÕÉ¹	½Õ¹‘…ÉåM¡•µ„°(€€€ÍÑ…Ñ•I•Ù¥Í¥½¹	•™½É”è™±½ÝI•Ù¥Í¥½¹M¡•µ„°(€€€ÍÑ…Ñ•I•Ù¥Í¥½¹™Ñ•Èè™±½ÝI•Ù¥Í¥½¹M¡•µ„°(€€€É•…Ñ•‘Ðè™±½ÝUÑ5¥É½Í•½¹‘M¡•µ„°(€€€µ½‘•±Ù¥‘•¹”è™±½ÝQÕÉ¹5½‘•±Ù¥‘•¹•M¡•µ„¹¹Õ±±…‰±” ¤¹½ÁÑ¥½¹…° ¤°(€ô¤(€€¹ÍÕÁ•ÉI•™¥¹” ¡ÑÕÉ¸°Ñà¤€ôøì(€€€¥˜€ (€€€€€™±½ÝI•Ù¥Í¥½¹A…ÑÑ•É¸¹Ñ•ÍÐ¡ÑÕÉ¸¹ÍÑ…Ñ•I•Ù¥Í¥½¹	•™½É”¤€˜˜(€€€€€™±½ÝI•Ù¥Í¥½¹A…ÑÑ•É¸¹Ñ•ÍÐ¡ÑÕÉ¸¹ÍÑ…Ñ•I•Ù¥Í¥½¹™Ñ•È¤€˜˜(€€€€€	¥%¹Ð¡ÑÕÉ¸¹ÍÑ…Ñ•I•Ù¥Í¥½¹™Ñ•È¤€ð	¥%¹Ð¡ÑÕÉ¸¹ÍÑ…Ñ•I•Ù¥Í¥½¹	•™½É”¤(€€€€¤ì(€€€€€Ñà¹…‘‘%ÍÍÕ”¡ì(€€€€€€€½‘”è€ÕÍÑ½´œ°(€€€€€€€Á…Ñ èlÍÑ…Ñ•I•Ù¥Í¥½¹™Ñ•Èt°(€€€€€€€µ•ÍÍ…”è€QÕÉ¸É•Ù¥Í¥½¸µ½Ù•Ì‰…­Ý…É‘Ìœ°(€€€€€ô¤(€€€ô(€ô¤()•áÁ½ÉÐ½¹ÍÐ™±½Ý½¹Ù•ÉÍ…Ñ¥½¹1¥ÍÑI•ÍÁ½¹Í•M¡•µ„€ôè(€€¹ÍÑÉ¥Ñ=‰©•Ð¡ì(€€€Ý½É­ÍÁ…•%è™±½Ý=Á…ÅÕ•%‘M¡•µ„°(€€€ÍÑ…ÑÕÌèè¹•¹Õ´¡lÉ•…‘äœ°ƒ]¸îÚ$z{-®éÜj×ary status mismatch' })
+import { z } from 'zod'
+
+/** Flow 306-A OpaqueId: printable non-space ASCII, bounded for the private assertion boundary. */
+export const flowOpaqueIdSchema = z
+  .string()
+  .min(1)
+  .max(160)
+  .regex(/^[!-~]+$/)
+
+export const flowWorkspaceAssertionSchema = z.strictObject({
+  organizationId: flowOpaqueIdSchema,
+  workspaceId: flowOpaqueIdSchema,
+  actorUserId: flowOpaqueIdSchema,
+  requestId: flowOpaqueIdSchema,
+})
+
+const unconfiguredWorkspaceSummarySchema = z.strictObject({
+  workspaceId: flowOpaqueIdSchema,
+  flowTenantId: z.null(),
+  status: z.literal('unconfigured'),
+})
+
+export const readyWorkspaceSummarySchema = z.strictObject({
+  workspaceId: flowOpaqueIdSchema,
+  flowTenantId: z.string().uuid(),
+  status: z.literal('ready'),
+})
+
+export const flowWorkspaceSummarySchema = z.discriminatedUnion('status', [
+  unconfiguredWorkspaceSummarySchema,
+  readyWorkspaceSummarySchema,
+])
+
+export type FlowWorkspaceReady = z.infer<typeof readyWorkspaceSummarySchema>
+export type FlowWorkspaceSummary = z.infer<typeof flowWorkspaceSummarySchema>
+export type FlowWorkspaceSummaryRequest = Omit<
+  z.infer<typeof flowWorkspaceAssertionSchema>,
+  'requestId'
+>
+
+const flowDigestSchema = z.string().regex(/^[0-9a-f]{64}$/)
+const flowSafeIntegerSchema = z
+  .number()
+  .int()
+  .min(Number.MIN_SAFE_INTEGER)
+  .max(Number.MAX_SAFE_INTEGER)
+
+const flowCanonicalUuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const flowUtcMicrosecondPattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})\.(\d{6})Z$/
+const flowRevisionPattern = /^(0|[1-9]\d*)$/
+
+function isValidUtcMicrosecondTimestamp(value: string): boolean {
+  const match = flowUtcMicrosecondPattern.exec(value)
+  if (!match) return false
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const hour = Number(match[4])
+  const minute = Number(match[5])
+  const second = Number(match[6])
+  if (
+    year < 1 ||
+    year > 9999 ||
+    month < 1 ||
+    month > 12 ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59
+  ) {
+    return false
+  }
+
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+  const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  return day >= 1 && day <= daysInMonth[month - 1]
+}
+
+export const flowCanonicalUuidSchema = z.string().regex(flowCanonicalUuidPattern)
+const flowUtcMicrosecondSchema = z
+  .string()
+  .length(27)
+  .regex(flowUtcMicrosecondPattern)
+  .refine(isValidUtcMicrosecondTimestamp)
+export const flowConversationPageLimitSchema = z.number().int().min(1).max(100)
+
+export const flowDialogueCursorSchema = z.strictObject({
+  organizationId: flowOpaqueIdSchema,
+  workspaceId: flowOpaqueIdSchema,
+  updatedAt: flowUtcMicrosecondSchema,
+  dialogueId: flowCanonicalUuidSchema,
+})
+
+export const flowTurnCursorSchema = z.strictObject({
+  organizationId: flowOpaqueIdSchema,
+  workspaceId: flowOpaqueIdSchema,
+  dialogueId: flowCanonicalUuidSchema,
+  createdAt: flowUtcMicrosecondSchema,
+  turnId: flowCanonicalUuidSchema,
+})
+
+const FLOW_POSTGRES_INT_MAX = 2_147_483_647
+const FLOW_POSTGRES_BIGINT_MAX = 9_223_372_036_854_775_807n
+
+function hasLoneSurrogate(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(index + 1)
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return true
+      index += 1
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return true
+    }
+  }
+  return false
+}
+
+function flowCodePointStringSchema(maxCodePoints: number) {
+  return z
+    .string()
+    .min(1)
+    .refine((value) => !hasLoneSurrogate(value) && Array.from(value).length <= maxCodePoints)
+}
+
+const flowConversationOpaque160Schema = flowCodePointStringSchema(160)
+const flowRuntimeVersionSchema = flowCodePointStringSchema(80)
+const flowDatabaseVersionSchema = z.number().int().min(1).max(FLOW_POSTGRES_INT_MAX)
+const flowTurnBoundarySchema = z.enum(['wait_user', 'idle', 'external_wait'])
+const flowRevisionSchema = z
+  .string()
+  .regex(flowRevisionPattern)
+  .refine((value) => !flowRevisionPattern.test(value) || BigInt(value) <= FLOW_POSTGRES_BIGINT_MAX)
+
+const flowModelCostSchema = z.string().max(256).regex(/^-?(0|[1-9]\d*)(\.\d+)?$/)
+const flowUsageCountSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)
+const flowModelAttemptEvidenceSchema = z.strictObject({
+  attemptIndex: z.number().int().min(1).max(FLOW_POSTGRES_INT_MAX),
+  provider: flowCodePointStringSchema(80),
+  model: flowCodePointStringSchema(240),
+  status: flowCodePointStringSchema(40),
+  reportedCost: flowModelCostSchema.nullable(),
+  estimatedCost: flowModelCostSchema.nullable(),
+  estimatedCostBasis: z.enum(['catalog_price', 'paid_equivalent', 'unclassified']).nullable(),
+})
+const flowTurnModelEvidenceSchema = z.strictObject({
+  executionId: flowCanonicalUuidSchema,
+  status: flowCodePointStringSchema(40),
+  nativeExecutionIdAttested: z.string().max(200).nullable(),
+  attemptCount: flowUsageCountSchema,
+  attempts: z.array(flowModelAttemptEvidenceSchema).max(1),
+}).superRefine((evidence, ctx) => {
+  if (evidence.attemptCount !== evidence.attempts.length) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['attemptCount'],
+      message: 'Persisted attempt count does not match the complete attempt projection',
+    })
+  }
+})
+
+const flowDialogueEvidenceSchema = z
+  .strictObject({
+    dialogueId: flowCanonicalUuidSchema,
+    publicationId: flowCanonicalUuidSchema,
+    workflowId: flowConversationOpaque160Schema,
+    publicationVersion: flowDatabaseVersionSchema,
+    publicationStatus: z.enum(['active', 'retired']),
+    applicationId: flowConversationOpaque160Schema,
+    packageVersion: flowConversationOpaque160Schema,
+    applicationContractHash: flowDigestSchema,
+    corpusSemanticHash: flowDigestSchema,
+    modelRouteVersionId: flowCanonicalUuidSchema,
+    modelCapabilityVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    runtimeVersion: flowRuntimeVersionSchema,
+    schemaVersion: flowDatabaseVersionSchema,
+    boundary: flowTurnBoundarySchema,
+    stateRevision: flowRevisionSchema,
+    createdAt: flowUtcMicrosecondSchema,
+    updatedAt: flowUtcMicrosecondSchema,
+  })
+  .superRefine((dialogue, ctx) => {
+    if (dialogue.updatedAt < dialogue.createdAt) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['updatedAt'],
+        message: 'Dialogue update precedes creation',
+      })
+    }
+  })
+
+const flowTurnEvidenceSchema = z
+  .strictObject({
+    turnId: flowCanonicalUuidSchema,
+    dialogueId: flowCanonicalUuidSchema,
+    publicationId: flowCanonicalUuidSchema,
+    traceId: flowCanonicalUuidSchema,
+    boundary: flowTurnBoundarySchema,
+    stateRevisionBefore: flowRevisionSchema,
+    stateRevisionAfter: flowRevisionSchema,
+    createdAt: flowUtcMicrosecondSchema,
+    modelEvidence: flowTurnModelEvidenceSchema.nullable().optional(),
+  })
+  .superRefine((turn, ctx) => {
+    if (
+      flowRevisionPattern.test(turn.stateRevisionBefore) &&
+      flowRevisionPattern.test(turn.stateRevisionAfter) &&
+      BigInt(turn.stateRevisionAfter) < BigInt(turn.stateRevisionBefore)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['stateRevisionAfter'],
+        message: 'Turn revision moves backwards',
+      })
+    }
+  })
+
+export const flowConversationListResponseSchema = z
+  .strictObject({
+    workspaceId: flowOpaqueIdSchema,
+    status: z.enum(['ready', 'unconfigured']),
+    items: z.array(flowDialogueEvidenceSchema).max(100),
+    nextBefore: flowDialogueCursorSchema.nullable(),
+  })
+  .superRefine((page, ctx) => {
+    if (page.status === 'unconfigured' && (page.items.length > 0 || page.nextBefore !== null)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Unconfigured conversation page must be empty',
+      })
+    }
+  })
+
+export const flowConversationDetailResponseSchema = z.strictObject({
+  workspaceId: flowOpaqueIdSchema,
+  dialogue: flowDialogueEvidenceSchema,
+})
+
+export const flowConversationTurnsResponseSchema = z.strictObject({
+  workspaceId: flowOpaqueIdSchema,
+  dialogueId: flowCanonicalUuidSchema,
+  items: z.array(flowTurnEvidenceSchema).max(100),
+  nextAfter: flowTurnCursorSchema.nullable(),
+})
+
+const flowUsageTotalsSchema = z.strictObject({
+  attemptCount: flowUsageCountSchema,
+  executionCount: flowUsageCountSchema,
+  completedCount: flowUsageCountSchema,
+  ongoingCount: flowUsageCountSchema,
+  knownCostCount: flowUsageCountSchema,
+  unknownCostCount: flowUsageCountSchema,
+  reportedCostSum: flowModelCostSchema.nullable(),
+  estimatedCostSum: flowModelCostSchema.nullable(),
+  knownEffectiveCostSum: flowModelCostSchema.nullable(),
+  reportedCostCount: flowUsageCountSchema,
+  estimatedCostCount: flowUsageCountSchema,
+  estimatedCatalogCount: flowUsageCountSchema,
+  estimatedCatalogSum: flowModelCostSchema.nullable(),
+  estimatedPaidEquivalentCount: flowUsageCountSchema,
+  estimatedPaidEquivalentSum: flowModelCostSchema.nullable(),
+  estimatedUnclassifiedCount: flowUsageCountSchema,
+  estimatedUnclassifiedSum: flowModelCostSchema.nullable(),
+  unknownEstimatedCostCount: flowUsageCountSchema,
+  matchingAttemptCount: flowUsageCountSchema,
+  otherKnownAttemptCount: flowUsageCountSchema,
+  unassignedAttemptCount: flowUsageCountSchema,
+  matchingExecutionCount: flowUsageCountSchema,
+  otherKnownExecutionCount: flowUsageCountSchema,
+  unassignedExecutionCount: flowUsageCountSchema,
+})
+
+const flowUsageGroupSchema = flowUsageTotalsSchema.extend({
+  provider: flowCodePointStringSchema(80),
+  model: flowCodePointStringSchema(240),
+})
+
+const flowUsageSummarySchema = z.strictObject({
+  total: flowUsageTotalsSchema,
+  groups: z.array(flowUsageGroupSchema).max(10_000),
+})
+
+function flowUsageFilterSchema(maxCodePoints: number) {
+  return flowCodePointStringSchema(maxCodePoints).refine(
+    (value) => value.trim().length > 0 && value === value.trim()
+  )
+}
+
+export const flowUsageSummaryInputSchema = z
+  .strictObject({
+    fromAt: flowUtcMicrosecondSchema,
+    toAt: flowUtcMicrosecondSchema,
+    provider: flowUsageFilterSchema(80).optional(),
+    model: flowUsageFilterSchema(240).optional(),
+    workflowId: flowOpaqueIdSchema.optional(),
+  })
+  .superRefine((input, ctx) => {
+    const fromAt = Date.parse(input.fromAt)
+    const toAt = Date.parse(input.toAt)
+    const micros = (value: string) => Number(value.slice(20, 26))
+    const durationMicros = (toAt - fromAt) * 1000 + micros(input.toAt) % 1000 - (micros(input.fromAt) % 1000)
+    if (durationMicros <= 0 || durationMicros > 31 * 24 * 60 * 60 * 1_000_000) {
+      ctx.addIssue({ code: 'custom', path: ['toAt'], message: 'Usage window must be at most 31 days' })
+    }
+  })
+
+export const flowUsageSummaryResponseSchema = z
+  .strictObject({
+    workspaceId: flowOpaqueIdSchema,
+    status: z.enum(['ready', 'unconfigured']),
+    scope: z.enum(['tenant', 'workflow']),
+    workflowId: flowConversationOpaque160Schema.nullable(),
+    summary: flowUsageSummarySchema.nullable(),
+  })
+  .superRefine((response, ctx) => {
+    if ((response.status === 'unconfigured') !== (response.summary === null)) {
+      ctx.addIssue({ code: 'custom', path: ['summary'], message: 'Usage summary status mismatch' })
     }
     if ((response.scope === 'workflow') !== (response.workflowId !== null)) {
       ctx.addIssue({ code: 'custom', path: ['workflowId'], message: 'Usage scope mismatch' })
