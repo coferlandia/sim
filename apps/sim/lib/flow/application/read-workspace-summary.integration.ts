@@ -292,10 +292,14 @@ describe.each([
     for (const key of ['FLOW_OPERATOR_BOOTSTRAP_EMAIL', 'INSTANCE_ORG_NAME']) {
       delete process.env[key]
     }
-  }, 30_000)
+  }, 90_000)
 
   beforeEach(() => {
     setEnvFlags({ isHosted: true, isBillingEnabled: true, isAuthDisabled: false })
+    process.env.FLOW_STUDIO_ENABLED = 'true'
+    process.env.FLOW_OPERATOR_ORG_ID = operatorOrganizationId
+    process.env.FLOW_STUDIO_ADMIN_TOKEN = 'integration-only-admin-token'
+    process.env.FLOW_STUDIO_BASE_URL = 'https://flow.integration.test/'
     process.env.FLOW_OPERATOR_ADMISSION_ENABLED = 'false'
     fetchMock = vi.fn().mockImplementation(async (url, init: RequestInit) => {
       const requestBody = JSON.parse(String(init.body))
@@ -672,11 +676,11 @@ describe.each([
             ? 'conversation-detail'
             : operation === 'conversationTurns'
               ? 'conversation-turns'
-          : operation === 'workbench'
-            ? 'bla-workbench-run'
-            : operation === 'usage'
-              ? 'usage-summary'
-              : `workspace-${operation}`
+              : operation === 'workbench'
+                ? 'bla-workbench-run'
+                : operation === 'usage'
+                  ? 'usage-summary'
+                  : `workspace-${operation}`
     expect(url).toBe(`https://flow.integration.test/internal/studio/${expectedPath}`)
     expect(init.method).toBe('POST')
     const requestBody = JSON.parse(String(init.body))
@@ -684,8 +688,9 @@ describe.each([
       operation === 'preview' ||
       operation === 'conversationList' ||
       operation === 'conversationDetail' ||
-      operation === 'conversationTurns'
-      || operation === 'workbench' || operation === 'usage'
+      operation === 'conversationTurns' ||
+      operation === 'workbench' ||
+      operation === 'usage'
     ) {
       expect(requestBody).toMatchObject({
         assertion: {

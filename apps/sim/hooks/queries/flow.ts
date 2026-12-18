@@ -3,8 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   initializeFlowWorkspaceContract,
-  readFlowWorkspaceSummaryContract,
   readFlowUsageSummaryContract,
+  readFlowWorkspaceSummaryContract,
   runFlowBlaWorkbenchContract,
 } from '@/lib/api/contracts/flow'
 import type { FlowBlaWorkbenchInput, FlowUsageSummaryInput } from '@/lib/flow/contracts'
@@ -21,11 +21,7 @@ const flowKeys = {
 
 const flowUsageKeys = {
   all: ['flow', 'usage-summary'] as const,
-  summary: (
-    workspaceId: string,
-    userId: string | undefined,
-    input: FlowUsageSummaryInput
-  ) =>
+  summary: (workspaceId: string, userId: string | undefined, input: FlowUsageSummaryInput) =>
     [
       ...flowUsageKeys.all,
       workspaceId,

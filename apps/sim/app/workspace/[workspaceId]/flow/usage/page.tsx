@@ -1,5 +1,5 @@
-import type { Metadata } from 'next'
 import { Suspense } from 'react'
+import type { Metadata } from 'next'
 import FlowUsageLoading from '@/app/workspace/[workspaceId]/flow/usage/loading'
 import { FlowUsage } from '@/app/workspace/[workspaceId]/flow/usage/usage'
 

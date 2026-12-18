@@ -1,15 +1,12 @@
+import { createHash } from 'node:crypto'
 import type { Edge } from '@xyflow/react'
-import {
-  loadWorkflowFromNormalizedTables,
-  type DbOrTx,
-} from '@/lib/workflows/persistence/utils'
+import { type DbOrTx, loadWorkflowFromNormalizedTables } from '@/lib/workflows/persistence/utils'
 import {
   buildWorkflowReferenceManifest,
   readReferenceValue,
 } from '@/lib/workflows/references/manifest'
 import { ENV_REF_PATTERN } from '@/lib/workflows/references/remap-references'
 import type { WorkflowReferenceManifest } from '@/lib/workflows/references/types'
-import { workflowOperationFingerprint } from '@/lib/workspaces/operations/receipts'
 import {
   type ExportWorkflowState,
   sanitizeForExport,
@@ -75,10 +72,113 @@ export interface WorkflowExportPayload {
   state: Omit<ExportWorkflowState['state'], 'edges'> & { edges: WorkflowExportEdge[] }
 }
 
-/** Hashes the content of a portable export, excluding only its generated timestamps. */
+function wellFormedUnicode(value: string): boolean {
+  for (let index = 0; index < value.length; index++) {
+    const codeUnit = value.charCodeAt(index)
+    if (codeUnit >= 0xd800 && codeUnit <= 0xdbff) {
+      const next = value.charCodeAt(index + 1)
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return false
+      index++
+    } else if (codeUnit >= 0xdc00 && codeUnit <= 0xdfff) {
+      return false
+    }
+  }
+  return true
+}
+
+function compareUnicodeCodePoints(left: string, right: string): number {
+  const leftCharacters = Array.from(left)
+  const rightCharacters = Array.from(right)
+  const length = Math.min(leftCharacters.length, rightCharacters.length)
+  for (let index = 0; index < length; index++) {
+    const leftCodePoint = leftCharacters[index]?.codePointAt(0)
+    const rightCodePoint = rightCharacters[index]?.codePointAt(0)
+    if (leftCodePoint === undefined || rightCodePoint === undefined) return 0
+    if (leftCodePoint !== rightCodePoint) return leftCodePoint - rightCodePoint
+  }
+  return leftCharacters.length - rightCharacters.length
+}
+
+function flowCanonicalJson(value: unknown, omitExportedAt: boolean): string | null {
+  if (value === null) return 'null'
+  if (typeof value === 'boolean') return value ? 'true' : 'false'
+  if (typeof value === 'string') {
+    return wellFormedUnicode(value) ? JSON.stringify(value) : null
+  }
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return null
+    const serialized = String(value)
+    if (serialized.includes('e') || serialized.includes('E')) return null
+    return Number.isSafeInteger(value) || !Number.isInteger(value) ? serialized : null
+  }
+  if (Array.isArray(value)) {
+    const serialized = value.map((item) => flowCanonicalJson(item, omitExportedAt))
+    return serialized.some((item) => item === null) ? null : `[${serialized.join(',')}]`
+  }
+  if (!value || typeof value !== 'object') return null
+  const prototype = Object.getPrototypeOf(value)
+  if (prototype !== Object.prototype && prototype !== null) return null
+  const keys = Object.keys(value)
+  if (keys.some((key) => !wellFormedUnicode(key))) return null
+  const entries = keys
+    .filter((key) => !omitExportedAt || key !== 'exportedAt')
+    .sort(compareUnicodeCodePoints)
+    .map((key) => {
+      const serializedKey = JSON.stringify(key)
+      const serializedValue = flowCanonicalJson(
+        (value as Record<string, unknown>)[key],
+        omitExportedAt
+      )
+      return serializedKey === undefined || serializedValue === null
+        ? null
+        : `${serializedKey}:${serializedValue}`
+    })
+  return entries.some((entry) => entry === null) ? null : `{${entries.join(',')}}`
+}
+
+function hasUnsupportedJsonNumberSpelling(json: string): boolean {
+  let inString = false
+  let escaped = false
+  for (let index = 0; index < json.length; index++) {
+    const character = json.charAt(index)
+    if (inString) {
+      if (escaped) escaped = false
+      else if (character === '\\') escaped = true
+      else if (character === '"') inString = false
+      continue
+    }
+    if (character === '"') {
+      inString = true
+      continue
+    }
+    if (character !== '-' && (character < '0' || character > '9')) continue
+    const match = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(json.slice(index))
+    const token = match?.[0]
+    if (!token) continue
+    if (/[eE]/.test(token) || (token.includes('.') && Number.isInteger(Number(token)))) return true
+    index += token.length - 1
+  }
+  return false
+}
+
+/**
+ * Computes the compact, UTF-8 SHA-256 representation used by Flow's canonical JSON digest.
+ * Unsupported JavaScript number spellings fail closed instead of producing a cross-runtime alias.
+ */
+export function flowCanonicalDigest(
+  value: unknown,
+  options?: { omitExportedAt?: boolean }
+): string | null {
+  const canonical = flowCanonicalJson(value, options?.omitExportedAt === true)
+  if (canonical === null) return null
+  return createHash('sha256').update(canonical, 'utf8').digest('hex')
+}
+
+/** Hashes the content of a portable export using Flow's canonical digest rules. */
 export function workflowExportFingerprint(value: unknown): string | null {
   let payload = value
   if (typeof payload === 'string') {
+    if (hasUnsupportedJsonNumberSpelling(payload)) return null
     try {
       payload = JSON.parse(payload)
     } catch {
@@ -103,23 +203,15 @@ export function workflowExportFingerprint(value: unknown): string | null {
     Array.isArray(state) ||
     !('blocks' in state) ||
     !('edges' in state)
-  ) return null
-  const { exportedAt: _exportedAt, ...content } = exportPayload
-  const sourceState = state as Record<string, unknown>
-  const metadata = sourceState.metadata
-  return workflowOperationFingerprint({
-    ...content,
-    state: {
-      ...sourceState,
-      ...(metadata && typeof metadata === 'object'
-        ? {
-            metadata: Object.fromEntries(
-              Object.entries(metadata).filter(([key]) => key !== 'exportedAt')
-            ),
-          }
-        : {}),
-    },
-  })
+  )
+    return null
+  try {
+    const serialized = JSON.stringify(exportPayload)
+    if (!serialized) return null
+    return flowCanonicalDigest(JSON.parse(serialized), { omitExportedAt: true })
+  } catch {
+    return null
+  }
 }
 
 /**

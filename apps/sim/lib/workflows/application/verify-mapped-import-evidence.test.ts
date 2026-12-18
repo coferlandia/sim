@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { workflowExportFingerprint } from '@/lib/workflows/operations/export-workflow'
+import {
+  flowCanonicalDigest,
+  workflowExportFingerprint,
+} from '@/lib/workflows/operations/export-workflow'
+import { workflowOperationFingerprint } from '@/lib/workspaces/operations/receipts'
 
 const exportPayload = {
   version: '1.0',
@@ -26,6 +30,7 @@ describe('workflowExportFingerprint', () => {
     expect(fingerprint).toMatch(/^[a-f0-9]{64}$/)
     expect(workflowExportFingerprint({ data: exportPayload })).toBe(fingerprint)
     expect(workflowExportFingerprint(JSON.stringify(exportPayload))).toBe(fingerprint)
+    expect(workflowExportFingerprint({ ...exportPayload, optional: undefined })).toBe(fingerprint)
   })
 
   it('excludes generated timestamps but includes source content', () => {
@@ -51,5 +56,42 @@ describe('workflowExportFingerprint', () => {
   it('rejects state-only and malformed imports as canonical source exports', () => {
     expect(workflowExportFingerprint({ state: { blocks: {}, edges: [] } })).toBeNull()
     expect(workflowExportFingerprint('{bad json')).toBeNull()
+  })
+
+  it('matches Flow ordering for numeric object keys without reusing the native request hash', () => {
+    const mapping = { mappings: [{ '2': 'two', '10': 'ten' }], dependentValues: [] }
+    expect(flowCanonicalDigest(mapping)).toBe(
+      'cfcb01e6c420fa980ed3c5dda0dd75d48152aa726798c1f2eecb0ee1419bc613'
+    )
+    expect(flowCanonicalDigest(mapping)).not.toBe(workflowOperationFingerprint(mapping))
+  })
+
+  it('fails closed on numeric spellings that differ across runtimes', () => {
+    const stringExport = (amount: string) =>
+      `{"version":"1.0","workflow":{},"state":{"blocks":{},"edges":[],"value":${amount}}}`
+    expect(workflowExportFingerprint(stringExport('1e-7'))).toBeNull()
+    expect(workflowExportFingerprint(stringExport('1.0'))).toBeNull()
+    expect(flowCanonicalDigest({ value: 1e-7 })).toBeNull()
+  })
+
+  it('excludes nested exportedAt fields from the Flow source digest', () => {
+    const baseline = flowCanonicalDigest(
+      { graph: { name: 'workflow', exportedAt: 'now' } },
+      { omitExportedAt: true }
+    )
+    expect(
+      flowCanonicalDigest(
+        { graph: { name: 'workflow', exportedAt: 'later' } },
+        { omitExportedAt: true }
+      )
+    ).toBe(baseline)
+    expect(
+      flowCanonicalDigest(
+        { graph: { name: 'workflow', exportedAt: 'now' } },
+        {
+          omitExportedAt: true,
+        }
+      )
+    ).toBe(flowCanonicalDigest({ graph: { name: 'workflow' } }))
   })
 })

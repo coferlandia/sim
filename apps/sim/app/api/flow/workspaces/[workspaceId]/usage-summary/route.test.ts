@@ -35,14 +35,11 @@ const unconfigured = {
 
 async function request(body: unknown = input, query = '', rawBody?: string) {
   const response = await POST(
-    new NextRequest(
-      `http://localhost/api/flow/workspaces/${workspaceId}/usage-summary${query}`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: rawBody ?? JSON.stringify(body),
-      }
-    ),
+    new NextRequest(`http://localhost/api/flow/workspaces/${workspaceId}/usage-summary${query}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: rawBody ?? JSON.stringify(body),
+    }),
     createRouteContext({ workspaceId })
   )
   expect(response.headers.get('cache-control')).toBe('private, no-store')
@@ -86,7 +83,7 @@ describe('POST /api/flow/workspaces/[workspaceId]/usage-summary', () => {
     [{ ...input, toAt: '2027-01-13T00:00:00.000000Z' }, 'overlong range'],
     [{ ...input, provider: 'x'.repeat(81) }, 'oversized provider filter'],
     [{ ...input, tenantId: 'forged' }, 'extra scope assertion'],
-  ])('rejects %s (%s)', async (body) => {
+  ])('rejects %s (%s)', async (body, _label) => {
     expect((await request(body)).status).toBe(400)
     expect(execute).not.toHaveBeenCalled()
   })

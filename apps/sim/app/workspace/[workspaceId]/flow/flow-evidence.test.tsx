@@ -19,9 +19,9 @@ vi.mock('@/hooks/queries/flow', () => ({
   useFlowBlaWorkbench: queryMocks.workbench,
 }))
 
+import type { FlowBlaWorkbench, FlowUsageSummary } from '@/lib/flow/contracts'
 import { FlowUsage } from '@/app/workspace/[workspaceId]/flow/usage/usage'
 import { Workbench } from '@/app/workspace/[workspaceId]/flow/workbench/workbench'
-import type { FlowBlaWorkbench, FlowUsageSummary } from '@/lib/flow/contracts'
 
 const WORKSPACE = 'flow-workspace'
 const USER = 'flow-user'
@@ -93,11 +93,7 @@ function mount(element: ReactNode, searchParams = '') {
   document.body.appendChild(container)
   const root: Root = createRoot(container)
   act(() => {
-    root.render(
-      <NuqsTestingAdapter searchParams={searchParams}>
-        {element}
-      </NuqsTestingAdapter>
-    )
+    root.render(<NuqsTestingAdapter searchParams={searchParams}>{element}</NuqsTestingAdapter>)
   })
   return {
     container,

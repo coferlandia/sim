@@ -17,18 +17,21 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { importWorkflow } from '@/lib/workflows/application/import-export'
-import { previewWorkflowImport } from '@/lib/workflows/application/mapped-import'
+import {
+  mappedImportMappingSha256,
+  previewWorkflowImport,
+} from '@/lib/workflows/application/mapped-import'
+import { verifyMappedWorkflowImportEvidence } from '@/lib/workflows/application/verify-mapped-import-evidence'
 import {
   buildWorkflowExportPayload,
   workflowExportFingerprint,
 } from '@/lib/workflows/operations/export-workflow'
-import { verifyMappedWorkflowImportEvidence } from '@/lib/workflows/application/verify-mapped-import-evidence'
 import { loadWorkflowDeploymentSnapshot } from '@/lib/workflows/persistence/utils'
 import { buildWorkflowReferenceManifest } from '@/lib/workflows/references/manifest'
 import { sanitizeForExport } from '@/lib/workflows/sanitization/json-sanitizer'
 import {
-  workflowOperationFingerprint,
   type WorkspaceOperationReport,
+  workflowOperationFingerprint,
 } from '@/lib/workspaces/operations/receipts'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
@@ -203,7 +206,7 @@ describe('authorized mapped imports against PostgreSQL', () => {
     const source = await createDeployedLibraryWorkflow('verified')
     const previewInput = {
       workspaceId,
-      workflow: source.payload,
+      workflow: JSON.stringify(source.payload),
       mappings: [{ kind: 'sandbox' as const, sourceId: sandboxId, targetId: sandboxId }],
       bindings: [],
       dependentValues: [],
@@ -217,6 +220,8 @@ describe('authorized mapped imports against PostgreSQL', () => {
     }
     const applied = await importWorkflow.execute({ principal, input: originalImport })
     expect(applied.operation?.kind).toBe('workflow_import')
+    const sourceExportSha256 = workflowExportFingerprint(source.payload)
+    if (!sourceExportSha256) throw new Error('Library fixture export is not canonical')
 
     const verificationRequest = {
       source: {
@@ -224,7 +229,7 @@ describe('authorized mapped imports against PostgreSQL', () => {
         workflowId: source.workflowId,
         deploymentVersionId: source.deploymentVersionId,
         version: 1,
-        exportSha256: workflowExportFingerprint(source.payload)!,
+        exportSha256: sourceExportSha256,
       },
       destination: { workspaceId, workflowId: applied.workflow.id },
       import: originalImport,
@@ -240,6 +245,8 @@ describe('authorized mapped imports against PostgreSQL', () => {
     })
 
     const unrelatedSource = await createDeployedLibraryWorkflow('unrelated')
+    const unrelatedSourceExportSha256 = workflowExportFingerprint(unrelatedSource.payload)
+    if (!unrelatedSourceExportSha256) throw new Error('Library fixture export is not canonical')
     await expect(
       verifyMappedWorkflowImportEvidence(principal, {
         ...verificationRequest,
@@ -247,10 +254,114 @@ describe('authorized mapped imports against PostgreSQL', () => {
           ...verificationRequest.source,
           workflowId: unrelatedSource.workflowId,
           deploymentVersionId: unrelatedSource.deploymentVersionId,
-          exportSha256: workflowExportFingerprint(unrelatedSource.payload)!,
+          exportSha256: unrelatedSourceExportSha256,
         },
       })
     ).rejects.toThrow('original import does not contain this Library export')
+
+    await expect(
+      verifyMappedWorkflowImportEvidence(principal, {
+        ...verificationRequest,
+        import: { ...originalImport, requestId: generateId() },
+      })
+    ).rejects.toThrow('receipt not found')
+
+    await expect(
+      verifyMappedWorkflowImportEvidence(principal, {
+        ...verificationRequest,
+        destination: { ...verificationRequest.destination, workflowId: source.workflowId },
+      })
+    ).rejects.toThrow('receipt is incomplete or names a different destination')
+
+    const otherWorkspaceId = generateId()
+    await expect(
+      verifyMappedWorkflowImportEvidence(principal, {
+        ...verificationRequest,
+        destination: { workspaceId: otherWorkspaceId, workflowId: applied.workflow.id },
+        import: { ...originalImport, workspaceId: otherWorkspaceId },
+      })
+    ).rejects.toMatchObject({ code: 'not_found' })
+
+    const [storedReceipt] = await db
+      .select()
+      .from(workspaceOperationReceipt)
+      .where(eq(workspaceOperationReceipt.requestId, originalImport.requestId))
+    if (!storedReceipt) throw new Error('Import receipt was not persisted')
+    const storedReport = storedReceipt.report as WorkspaceOperationReport
+    const storedEvidence = storedReport.importEvidence
+    if (!storedEvidence) throw new Error('Import receipt lacks persisted verification evidence')
+    const restoreReceiptReport = () =>
+      db
+        .update(workspaceOperationReceipt)
+        .set({ report: storedReport })
+        .where(eq(workspaceOperationReceipt.requestId, originalImport.requestId))
+
+    await db
+      .update(workspaceOperationReceipt)
+      .set({ requestHash: '0'.repeat(64) })
+      .where(eq(workspaceOperationReceipt.requestId, originalImport.requestId))
+    await expect(
+      verifyMappedWorkflowImportEvidence(principal, verificationRequest)
+    ).rejects.toThrow('requestId was already used with different inputs')
+    await db
+      .update(workspaceOperationReceipt)
+      .set({ requestHash: storedReceipt.requestHash })
+      .where(eq(workspaceOperationReceipt.requestId, originalImport.requestId))
+
+    const { importedWorkflow: _importedWorkflow, ...incompleteReport } = storedReport
+    await db
+      .update(workspaceOperationReceipt)
+      .set({ report: incompleteReport })
+      .where(eq(workspaceOperationReceipt.requestId, originalImport.requestId))
+    await expect(
+      verifyMappedWorkflowImportEvidence(principal, verificationRequest)
+    ).rejects.toThrow('receipt is incomplete or names a different destination')
+    await restoreReceiptReport()
+
+    const { importEvidence: _legacyEvidence, ...legacyReport } = storedReport
+    await db
+      .update(workspaceOperationReceipt)
+      .set({ report: legacyReport })
+      .where(eq(workspaceOperationReceipt.requestId, originalImport.requestId))
+    await expect(
+      verifyMappedWorkflowImportEvidence(principal, verificationRequest)
+    ).rejects.toThrow('receipt is legacy or incomplete')
+    await restoreReceiptReport()
+
+    await db
+      .update(workspaceOperationReceipt)
+      .set({
+        report: {
+          ...storedReport,
+          importEvidence: {
+            ...storedEvidence,
+            mappingSha256: '0'.repeat(64),
+          },
+        },
+      })
+      .where(eq(workspaceOperationReceipt.requestId, originalImport.requestId))
+    await expect(
+      verifyMappedWorkflowImportEvidence(principal, verificationRequest)
+    ).rejects.toThrow('receipt does not match the normalized request')
+    await restoreReceiptReport()
+
+    const [sourceBlock] = await db
+      .select()
+      .from(workflowBlocks)
+      .where(eq(workflowBlocks.workflowId, source.workflowId))
+      .limit(1)
+    if (!sourceBlock) throw new Error('Library fixture block was not persisted')
+    await db
+      .update(workflowBlocks)
+      .set({ name: `${sourceBlock.name}-changed` })
+      .where(eq(workflowBlocks.id, sourceBlock.id))
+    await expect(
+      verifyMappedWorkflowImportEvidence(principal, verificationRequest)
+    ).rejects.toThrow('Library source is not the expected clean active version')
+    await db
+      .update(workflowBlocks)
+      .set({ name: sourceBlock.name })
+      .where(eq(workflowBlocks.id, sourceBlock.id))
 
     await db
       .update(workflow)
@@ -330,9 +441,9 @@ describe('authorized mapped imports against PostgreSQL', () => {
     expect(report.importedWorkflow?.blocks).toEqual(summary)
     expect(result.operation).not.toHaveProperty('importEvidence')
     expect(report.importEvidence).toEqual({
-      version: 1,
+      version: 2,
       previewFingerprint: mutation.previewFingerprint,
-      mappingSha256: workflowOperationFingerprint(request.mappings),
+      mappingSha256: mappedImportMappingSha256(request),
       destinationDraftSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
     })
     expect(receipts[0].requestHash).toBe(
@@ -359,10 +470,11 @@ describe('authorized mapped imports against PostgreSQL', () => {
     /** Legacy receipts remain replayable without inventing an empty/current summary. */
     const { blocks: _blocks, ...legacyWorkflow } = report.importedWorkflow!
     const legacyReport = { ...report, importedWorkflow: legacyWorkflow }
-    delete legacyReport.importEvidence
+    const { importEvidence, ...legacyReportWithoutEvidence } = legacyReport
+    expect(importEvidence).toBeDefined()
     await db
       .update(workspaceOperationReceipt)
-      .set({ report: legacyReport })
+      .set({ report: legacyReportWithoutEvidence })
       .where(eq(workspaceOperationReceipt.requestId, mutation.requestId))
     const legacyReplay = await importWorkflow.execute({ principal, input: mutation })
     expect(legacyReplay.replayed).toBe(true)

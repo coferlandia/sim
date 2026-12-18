@@ -304,7 +304,7 @@ function TurnCard({ turn }: { turn: TurnEvidence }) {
         <EvidenceField label='Revision before' value={turn.stateRevisionBefore} mono />
         <EvidenceField label='Revision after' value={turn.stateRevisionAfter} mono />
       </dl>
-      <section className='mt-4 border-t border-[var(--border)] pt-3'>
+      <section className='mt-4 border-[var(--border)] border-t pt-3'>
         <h4 className='font-medium text-[var(--text-body)] text-small'>Model execution evidence</h4>
         {!turn.modelEvidence ? (
           <p className='mt-2 text-[var(--text-muted)] text-caption'>
@@ -320,7 +320,10 @@ function TurnCard({ turn }: { turn: TurnEvidence }) {
                 value={turn.modelEvidence.nativeExecutionIdAttested ?? 'Unavailable'}
                 mono
               />
-              <EvidenceField label='Persisted attempt count' value={turn.modelEvidence.attemptCount} />
+              <EvidenceField
+                label='Persisted attempt count'
+                value={turn.modelEvidence.attemptCount}
+              />
             </dl>
             {turn.modelEvidence.attempts.length === 0 ? (
               <p className='mt-3 text-[var(--text-muted)] text-caption'>
@@ -339,8 +342,14 @@ function TurnCard({ turn }: { turn: TurnEvidence }) {
                     <dl className='mt-2 grid gap-2'>
                       <EvidenceField label='Provider' value={attempt.provider} />
                       <EvidenceField label='Model' value={attempt.model} />
-                      <EvidenceField label='Reported cost' value={attempt.reportedCost ?? 'Unknown'} />
-                      <EvidenceField label='Estimated cost' value={attempt.estimatedCost ?? 'Unknown'} />
+                      <EvidenceField
+                        label='Reported cost'
+                        value={attempt.reportedCost ?? 'Unknown'}
+                      />
+                      <EvidenceField
+                        label='Estimated cost'
+                        value={attempt.estimatedCost ?? 'Unknown'}
+                      />
                       <EvidenceField
                         label='Estimate basis'
                         value={attempt.estimatedCostBasis ?? 'Unknown'}

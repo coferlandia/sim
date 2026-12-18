@@ -3,18 +3,19 @@ import { db } from '@sim/db'
 import { workflow } from '@sim/db/schema'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import type { ImportWorkflowInput } from '@/lib/workflows/application/import-export'
+import {
+  mappedImportDraftFingerprintInput,
+  mappedImportMappingSha256,
+  mappedWorkflowImportRequestHash,
+} from '@/lib/workflows/application/mapped-import'
+import { readWorkflowDefinition } from '@/lib/workflows/application/read-workflow-definition'
+import { readWorkflowVersion } from '@/lib/workflows/application/read-workflow-version'
 import { hasWorkflowChanged } from '@/lib/workflows/comparison'
 import {
   buildWorkflowExportPayload,
   workflowExportFingerprint,
 } from '@/lib/workflows/operations/export-workflow'
-import {
-  mappedImportDraftFingerprintInput,
-  mappedWorkflowImportRequestHash,
-  type ImportWorkflowInput,
-} from '@/lib/workflows/application/mapped-import'
-import { readWorkflowDefinition } from '@/lib/workflows/application/read-workflow-definition'
-import { readWorkflowVersion } from '@/lib/workflows/application/read-workflow-version'
 import {
   buildWorkflowDeploymentSnapshot,
   getWorkflowDeploymentVersion,
@@ -22,11 +23,10 @@ import {
   materializeDeploymentState,
 } from '@/lib/workflows/persistence/utils'
 import { parseWorkflowVariables } from '@/lib/workflows/variables/parse'
-import type { WorkflowState } from '@/stores/workflows/workflow/types'
 import {
   findWorkspaceOperationReceipt,
-  workflowOperationFingerprint,
   type ImportedWorkflowEvidence,
+  workflowOperationFingerprint,
 } from '@/lib/workspaces/operations/receipts'
 
 export interface NativeImportEvidenceRequest {
@@ -69,7 +69,7 @@ function receiptEvidence(report: unknown): ImportedWorkflowEvidence | undefined 
   if (!evidence || typeof evidence !== 'object') return undefined
   const value = evidence as Partial<ImportedWorkflowEvidence>
   if (
-    value.version !== 1 ||
+    value.version !== 2 ||
     typeof value.previewFingerprint !== 'string' ||
     typeof value.mappingSha256 !== 'string' ||
     typeof value.destinationDraftSha256 !== 'string'
@@ -95,6 +95,8 @@ function verifyMappedWorkflowImportSnapshot(
   snapshot: NativeImportEvidenceSnapshot
 ): VerifiedNativeImportEvidence {
   const { source, destination, import: originalImport } = request
+  const requestId = originalImport.requestId
+  if (!requestId) conflict('original request id is missing')
   if (
     snapshot.activeVersion.id !== source.deploymentVersionId ||
     snapshot.activeVersion.version !== source.version ||
@@ -132,8 +134,9 @@ function verifyMappedWorkflowImportSnapshot(
   if (!evidence) {
     conflict('receipt is legacy or incomplete')
   }
-  const mappingSha256 = workflowOperationFingerprint(originalImport.mappings ?? [])
+  const mappingSha256 = mappedImportMappingSha256(originalImport)
   if (
+    !mappingSha256 ||
     evidence.previewFingerprint !== originalImport.previewFingerprint ||
     evidence.mappingSha256 !== mappingSha256
   ) {
@@ -152,7 +155,7 @@ function verifyMappedWorkflowImportSnapshot(
     sourceExportSha256: snapshot.sourceExportSha256,
     destinationWorkspaceId: destination.workspaceId,
     destinationWorkflowId: destination.workflowId,
-    requestId: originalImport.requestId!,
+    requestId,
     requestHash,
     operationId: receipt.operationId,
     previewFingerprint: evidence.previewFingerprint,
@@ -171,8 +174,9 @@ export async function verifyMappedWorkflowImportEvidence(
   request: NativeImportEvidenceRequest
 ): Promise<VerifiedNativeImportEvidence> {
   const { source, destination, import: originalImport } = request
+  const requestId = originalImport.requestId
   if (
-    !originalImport.requestId ||
+    !requestId ||
     !originalImport.previewFingerprint ||
     originalImport.workspaceId !== destination.workspaceId ||
     !/^[a-f0-9]{64}$/.test(source.exportSha256)
@@ -251,6 +255,8 @@ export async function verifyMappedWorkflowImportEvidence(
       persistMigrations: false,
     })
     if (!sourceExportPayload) return null
+    const sourceExportSha256 = workflowExportFingerprint(sourceExportPayload)
+    if (!sourceExportSha256) return null
 
     const draftSha256 = workflowOperationFingerprint(
       mappedImportDraftFingerprintInput(
@@ -258,21 +264,26 @@ export async function verifyMappedWorkflowImportEvidence(
           ...destinationState,
           variables: parseWorkflowVariables(destinationRow.variables),
         },
-        destinationRow
+        {
+          id: destinationRow.id,
+          workspaceId: destination.workspaceId,
+          name: destinationRow.name,
+          description: destinationRow.description,
+        }
       )
     )
     const receipt = await findWorkspaceOperationReceipt(
       tx,
       destination.workspaceId,
-      originalImport.requestId!,
+      requestId,
       requestHash
     )
     return {
       activeVersion,
-      sourceExportSha256: workflowExportFingerprint(sourceExportPayload),
+      sourceExportSha256,
       sourceIsClean: !hasWorkflowChanged(
         buildWorkflowDeploymentSnapshot(sourceState, sourceRow.variables),
-        deployedState as unknown as WorkflowState
+        buildWorkflowDeploymentSnapshot(deployedState, deployedState.variables)
       ),
       destinationDraftSha256: draftSha256,
       receipt,
@@ -282,10 +293,5 @@ export async function verifyMappedWorkflowImportEvidence(
   if (!snapshot || !snapshot.sourceExportSha256) {
     conflict('source, destination or active deployment is unavailable')
   }
-  return verifyMappedWorkflowImportSnapshot(
-    request,
-    requestHash,
-    requestSourceSha256,
-    snapshot
-  )
+  return verifyMappedWorkflowImportSnapshot(request, requestHash, requestSourceSha256, snapshot)
 }

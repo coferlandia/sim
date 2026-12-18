@@ -800,9 +800,7 @@ describe('Flow Studio conversation evidence client', () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(result)))
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(
-      requestFlowUsageSummary({ ...assertion, ...input })
-    ).resolves.toEqual(result)
+    await expect(requestFlowUsageSummary({ ...assertion, ...input })).resolves.toEqual(result)
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('https://flow.internal/internal/studio/usage-summary')
     expect(JSON.parse(String(init.body))).toEqual({

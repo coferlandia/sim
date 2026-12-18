@@ -1,11 +1,14 @@
 'use client'
 
-import Link from 'next/link'
 import { useState } from 'react'
+import Link from 'next/link'
 import { useQueryStates } from 'nuqs'
-import { flowUsageParsers, flowUsageUrlKeys } from '@/app/workspace/[workspaceId]/flow/usage/search-params'
-import { useFlowUsageSummary } from '@/hooks/queries/flow'
 import { useSession } from '@/lib/auth/client'
+import {
+  flowUsageParsers,
+  flowUsageUrlKeys,
+} from '@/app/workspace/[workspaceId]/flow/usage/search-params'
+import { useFlowUsageSummary } from '@/hooks/queries/flow'
 
 const panel = 'rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-4 sm:p-6'
 const inputClass =
@@ -166,15 +169,18 @@ export function FlowUsage({
       : dateWindow(initialNow, filters.range)
   const duration = Date.parse(window.toAt) - Date.parse(window.fromAt)
   const canRead =
-    Boolean(window.fromAt && window.toAt) &&
-    duration > 0 &&
-    duration <= 31 * 24 * 60 * 60 * 1000
-  const query = useFlowUsageSummary(workspaceId, userId, {
-    ...window,
-    ...(filters.provider ? { provider: filters.provider } : {}),
-    ...(filters.model ? { model: filters.model } : {}),
-    ...(filters.workflowId ? { workflowId: filters.workflowId } : {}),
-  }, canRead)
+    Boolean(window.fromAt && window.toAt) && duration > 0 && duration <= 31 * 24 * 60 * 60 * 1000
+  const query = useFlowUsageSummary(
+    workspaceId,
+    userId,
+    {
+      ...window,
+      ...(filters.provider ? { provider: filters.provider } : {}),
+      ...(filters.model ? { model: filters.model } : {}),
+      ...(filters.workflowId ? { workflowId: filters.workflowId } : {}),
+    },
+    canRead
+  )
   const data = canRead ? query.data : undefined
   if (!userId) return null
 
@@ -201,7 +207,9 @@ export function FlowUsage({
           Choose a valid custom range of no more than 31 days.
         </section>
       ) : query.isPending || query.isFetching ? (
-        <section className={panel} role='status'>Loading usage evidence…</section>
+        <section className={panel} role='status'>
+          Loading usage evidence…
+        </section>
       ) : query.isError ? (
         <section className={panel} role='alert'>
           <p>Usage evidence is unavailable for this workspace.</p>
@@ -210,7 +218,9 @@ export function FlowUsage({
           </button>
         </section>
       ) : !data ? (
-        <section className={panel} role='status'>Usage evidence is unavailable.</section>
+        <section className={panel} role='status'>
+          Usage evidence is unavailable.
+        </section>
       ) : data.status === 'unconfigured' || !data.summary ? (
         <section className={panel} role='status'>
           Flow is not configured for this workspace. No usage totals are available.
@@ -233,8 +243,14 @@ export function FlowUsage({
               <Metric label='Ongoing executions' value={data.summary.total.ongoingCount} />
               <Metric label='Reported cost sum' value={data.summary.total.reportedCostSum} />
               <Metric label='Estimated cost sum' value={data.summary.total.estimatedCostSum} />
-              <Metric label='Known effective cost' value={data.summary.total.knownEffectiveCostSum} />
-              <Metric label='Unknown estimates' value={data.summary.total.unknownEstimatedCostCount} />
+              <Metric
+                label='Known effective cost'
+                value={data.summary.total.knownEffectiveCostSum}
+              />
+              <Metric
+                label='Unknown estimates'
+                value={data.summary.total.unknownEstimatedCostCount}
+              />
               <Metric label='Catalog estimate' value={data.summary.total.estimatedCatalogSum} />
               <Metric
                 label='Paid equivalent estimate'
@@ -257,7 +273,9 @@ export function FlowUsage({
           <section className={panel} aria-label='Usage groups'>
             <h2 className='font-medium text-[var(--text-primary)] text-lg'>Provider and model</h2>
             {data.summary.groups.length === 0 ? (
-              <p className='mt-3 text-[var(--text-muted)] text-sm'>No usage rows match these filters.</p>
+              <p className='mt-3 text-[var(--text-muted)] text-sm'>
+                No usage rows match these filters.
+              </p>
             ) : (
               <ul className='mt-3 grid gap-3 lg:grid-cols-2'>
                 {data.summary.groups.map((group) => (

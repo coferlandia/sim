@@ -32,7 +32,7 @@ export interface WorkspaceOperationIssue {
 }
 
 export interface ImportedWorkflowEvidence {
-  version: 1
+  version: 2
   previewFingerprint: string
   mappingSha256: string
   destinationDraftSha256: string

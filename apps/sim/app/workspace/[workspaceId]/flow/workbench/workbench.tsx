@@ -22,13 +22,7 @@ export function Workbench({ workspaceId }: { workspaceId: string }) {
   )
 }
 
-function WorkbenchSession({
-  workspaceId,
-  userId,
-}: {
-  workspaceId: string
-  userId: string
-}) {
+function WorkbenchSession({ workspaceId, userId }: { workspaceId: string; userId: string }) {
   const workbench = useFlowBlaWorkbench(workspaceId, userId)
 
   return (

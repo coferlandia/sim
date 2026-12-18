@@ -132,7 +132,10 @@ const flowRevisionSchema = z
   .regex(flowRevisionPattern)
   .refine((value) => !flowRevisionPattern.test(value) || BigInt(value) <= FLOW_POSTGRES_BIGINT_MAX)
 
-const flowModelCostSchema = z.string().max(256).regex(/^-?(0|[1-9]\d*)(\.\d+)?$/)
+const flowModelCostSchema = z
+  .string()
+  .max(256)
+  .regex(/^-?(0|[1-9]\d*)(\.\d+)?$/)
 const flowUsageCountSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)
 const flowModelAttemptEvidenceSchema = z.strictObject({
   attemptIndex: z.number().int().min(1).max(FLOW_POSTGRES_INT_MAX),
@@ -143,21 +146,23 @@ const flowModelAttemptEvidenceSchema = z.strictObject({
   estimatedCost: flowModelCostSchema.nullable(),
   estimatedCostBasis: z.enum(['catalog_price', 'paid_equivalent', 'unclassified']).nullable(),
 })
-const flowTurnModelEvidenceSchema = z.strictObject({
-  executionId: flowCanonicalUuidSchema,
-  status: flowCodePointStringSchema(40),
-  nativeExecutionIdAttested: z.string().max(200).nullable(),
-  attemptCount: flowUsageCountSchema,
-  attempts: z.array(flowModelAttemptEvidenceSchema).max(1),
-}).superRefine((evidence, ctx) => {
-  if (evidence.attemptCount !== evidence.attempts.length) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['attemptCount'],
-      message: 'Persisted attempt count does not match the complete attempt projection',
-    })
-  }
-})
+const flowTurnModelEvidenceSchema = z
+  .strictObject({
+    executionId: flowCanonicalUuidSchema,
+    status: flowCodePointStringSchema(40),
+    nativeExecutionIdAttested: z.string().max(200).nullable(),
+    attemptCount: flowUsageCountSchema,
+    attempts: z.array(flowModelAttemptEvidenceSchema).max(1),
+  })
+  .superRefine((evidence, ctx) => {
+    if (evidence.attemptCount !== evidence.attempts.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['attemptCount'],
+        message: 'Persisted attempt count does not match the complete attempt projection',
+      })
+    }
+  })
 
 const flowDialogueEvidenceSchema = z
   .strictObject({
@@ -298,9 +303,14 @@ export const flowUsageSummaryInputSchema = z
     const fromAt = Date.parse(input.fromAt)
     const toAt = Date.parse(input.toAt)
     const micros = (value: string) => Number(value.slice(20, 26))
-    const durationMicros = (toAt - fromAt) * 1000 + micros(input.toAt) % 1000 - (micros(input.fromAt) % 1000)
+    const durationMicros =
+      (toAt - fromAt) * 1000 + (micros(input.toAt) % 1000) - (micros(input.fromAt) % 1000)
     if (durationMicros <= 0 || durationMicros > 31 * 24 * 60 * 60 * 1_000_000) {
-      ctx.addIssue({ code: 'custom', path: ['toAt'], message: 'Usage window must be at most 31 days' })
+      ctx.addIssue({
+        code: 'custom',
+        path: ['toAt'],
+        message: 'Usage window must be at most 31 days',
+      })
     }
   })
 

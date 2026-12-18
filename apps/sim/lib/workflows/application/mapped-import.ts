@@ -21,6 +21,7 @@ import type {
   ImportWorkflowOutcome,
 } from '@/lib/workflows/application/import-export'
 import { workflowOperations } from '@/lib/workflows/application/operations'
+import { flowCanonicalDigest } from '@/lib/workflows/operations/export-workflow'
 import { resolveImportedMetadata } from '@/lib/workflows/operations/import-workflow'
 import { createWorkflowInTransaction } from '@/lib/workflows/orchestration/workflow-lifecycle'
 import { prepareWorkflowStateForPersistence } from '@/lib/workflows/persistence/prepare-state'
@@ -93,9 +94,12 @@ export function mappedWorkflowImportRequestHash(input: ImportWorkflowInput): str
 /** Stable projection of the imported draft fields that survive persistence. */
 export function mappedImportDraftFingerprintInput(
   state: WorkflowState,
-  workflow: { name: string; description: string | null }
+  workflow: { id: string; workspaceId: string; name: string; description: string | null }
 ) {
   return {
+    fingerprintVersion: 2,
+    workflowId: workflow.id,
+    workspaceId: workflow.workspaceId,
     blocks: state.blocks,
     edges: state.edges,
     loops: state.loops,
@@ -103,6 +107,15 @@ export function mappedImportDraftFingerprintInput(
     metadata: { name: workflow.name, description: workflow.description ?? undefined },
     variables: state.variables ?? {},
   }
+}
+
+/** Flow's mapping digest covers normalized mappings and dependent values together. */
+export function mappedImportMappingSha256(input: ImportWorkflowInput): string | null {
+  const normalized = previewInput(input)
+  return flowCanonicalDigest({
+    mappings: normalized.mappings,
+    dependentValues: normalized.dependentValues,
+  })
 }
 
 async function prepareMappedImport(principal: Principal, input: ImportWorkflowInput) {
@@ -340,6 +353,7 @@ export async function applyMappedWorkflowImport(
           .update(workflow)
           .set({ variables: admitted.state.variables ?? {} })
           .where(eq(workflow.id, created.id))
+        const mappingSha256 = mappedImportMappingSha256(input)
         const report: WorkspaceOperationReport = {
           operationId: generateId(),
           requestId,
@@ -350,14 +364,23 @@ export async function applyMappedWorkflowImport(
           resourceIds: [created.id, ...inlineTools.map((tool) => tool.id)],
           issues: [],
           idMap: Object.fromEntries([...regenerated.idMap, ...edgeIdMap, ...variableIdMap]),
-          importEvidence: {
-            version: 1,
-            previewFingerprint: prepared.fingerprint,
-            mappingSha256: workflowOperationFingerprint(previewInput(input).mappings),
-            destinationDraftSha256: workflowOperationFingerprint(
-              mappedImportDraftFingerprintInput(admitted.state, created)
-            ),
-          },
+          ...(mappingSha256
+            ? {
+                importEvidence: {
+                  version: 2,
+                  previewFingerprint: prepared.fingerprint,
+                  mappingSha256,
+                  destinationDraftSha256: workflowOperationFingerprint(
+                    mappedImportDraftFingerprintInput(admitted.state, {
+                      id: created.id,
+                      workspaceId: context.workspaceId,
+                      name: created.name,
+                      description: created.description,
+                    })
+                  ),
+                },
+              }
+            : {}),
           importedWorkflow: {
             id: created.id,
             name: created.name,
