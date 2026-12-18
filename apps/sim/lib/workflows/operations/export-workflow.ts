@@ -72,6 +72,12 @@ export interface WorkflowExportPayload {
   state: Omit<ExportWorkflowState['state'], 'edges'> & { edges: WorkflowExportEdge[] }
 }
 
+/** V2 uses the canonical folder path in its portable export metadata. */
+export function workflowExportWithFolderPath(payload: WorkflowExportPayload, folderPath: string) {
+  const { folderId: _folderId, ...workflow } = payload.workflow
+  return { ...payload, workflow: { ...workflow, folderPath } }
+}
+
 function wellFormedUnicode(value: string): boolean {
   for (let index = 0; index < value.length; index++) {
     const codeUnit = value.charCodeAt(index)
@@ -106,13 +112,17 @@ function flowCanonicalJson(value: unknown, omitExportedAt: boolean): string | nu
     return wellFormedUnicode(value) ? JSON.stringify(value) : null
   }
   if (typeof value === 'number') {
-    if (!Number.isFinite(value)) return null
+    if (!Number.isFinite(value) || Object.is(value, -0)) return null
+    if (Number.isInteger(value)) return Number.isSafeInteger(value) ? String(value) : null
+    // Python uses exponent notation below 1e-4. Admit short, fixed decimals only.
     const serialized = String(value)
-    if (serialized.includes('e') || serialized.includes('E')) return null
-    return Number.isSafeInteger(value) || !Number.isInteger(value) ? serialized : null
+    return Math.abs(value) >= 1e-4 &&
+      serialized.replace(/[-.]/g, '').replace(/^0+/, '').length <= 15
+      ? serialized
+      : null
   }
   if (Array.isArray(value)) {
-    const serialized = value.map((item) => flowCanonicalJson(item, omitExportedAt))
+    const serialized = Array.from(value, (item) => flowCanonicalJson(item, omitExportedAt))
     return serialized.some((item) => item === null) ? null : `[${serialized.join(',')}]`
   }
   if (!value || typeof value !== 'object') return null
@@ -121,7 +131,11 @@ function flowCanonicalJson(value: unknown, omitExportedAt: boolean): string | nu
   const keys = Object.keys(value)
   if (keys.some((key) => !wellFormedUnicode(key))) return null
   const entries = keys
-    .filter((key) => !omitExportedAt || key !== 'exportedAt')
+    .filter(
+      (key) =>
+        !omitExportedAt ||
+        (key !== 'exportedAt' && (value as Record<string, unknown>)[key] !== undefined)
+    )
     .sort(compareUnicodeCodePoints)
     .map((key) => {
       const serializedKey = JSON.stringify(key)
@@ -155,7 +169,7 @@ function hasUnsupportedJsonNumberSpelling(json: string): boolean {
     const match = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(json.slice(index))
     const token = match?.[0]
     if (!token) continue
-    if (/[eE]/.test(token) || (token.includes('.') && Number.isInteger(Number(token)))) return true
+    if (token !== String(Number(token))) return true
     index += token.length - 1
   }
   return false
@@ -205,13 +219,7 @@ export function workflowExportFingerprint(value: unknown): string | null {
     !('edges' in state)
   )
     return null
-  try {
-    const serialized = JSON.stringify(exportPayload)
-    if (!serialized) return null
-    return flowCanonicalDigest(JSON.parse(serialized), { omitExportedAt: true })
-  } catch {
-    return null
-  }
+  return flowCanonicalDigest(exportPayload, { omitExportedAt: true })
 }
 
 /**

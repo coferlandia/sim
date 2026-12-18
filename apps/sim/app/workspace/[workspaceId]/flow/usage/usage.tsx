@@ -239,25 +239,39 @@ export function FlowUsage({
             <dl className='mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4'>
               <Metric label='Attempts' value={data.summary.total.attemptCount} />
               <Metric label='Executions' value={data.summary.total.executionCount} />
-              <Metric label='Completed executions' value={data.summary.total.completedCount} />
-              <Metric label='Ongoing executions' value={data.summary.total.ongoingCount} />
-              <Metric label='Reported cost sum' value={data.summary.total.reportedCostSum} />
-              <Metric label='Estimated cost sum' value={data.summary.total.estimatedCostSum} />
+              <Metric label='Completed attempts' value={data.summary.total.completedCount} />
+              <Metric label='Ongoing attempts' value={data.summary.total.ongoingCount} />
+              <Metric label='Reported cost sum (USD)' value={data.summary.total.reportedCostSum} />
               <Metric
-                label='Known effective cost'
+                label='Estimated cost sum (USD)'
+                value={data.summary.total.estimatedCostSum}
+              />
+              <Metric
+                label='Known effective cost sum (USD)'
                 value={data.summary.total.knownEffectiveCostSum}
+              />
+              <Metric
+                label='Attempts with known effective cost'
+                value={data.summary.total.knownCostCount}
+              />
+              <Metric
+                label='Attempts with unknown effective cost'
+                value={data.summary.total.unknownCostCount}
               />
               <Metric
                 label='Unknown estimates'
                 value={data.summary.total.unknownEstimatedCostCount}
               />
-              <Metric label='Catalog estimate' value={data.summary.total.estimatedCatalogSum} />
               <Metric
-                label='Paid equivalent estimate'
+                label='Catalog estimate (USD)'
+                value={data.summary.total.estimatedCatalogSum}
+              />
+              <Metric
+                label='Paid equivalent estimate (USD)'
                 value={data.summary.total.estimatedPaidEquivalentSum}
               />
               <Metric
-                label='Unclassified estimate'
+                label='Unclassified estimate (USD)'
                 value={data.summary.total.estimatedUnclassifiedSum}
               />
               <Metric
@@ -289,9 +303,20 @@ export function FlowUsage({
                     <dl className='mt-3 grid gap-2 sm:grid-cols-2'>
                       <Metric label='Attempts' value={group.attemptCount} />
                       <Metric label='Executions' value={group.executionCount} />
-                      <Metric label='Reported cost' value={group.reportedCostSum} />
-                      <Metric label='Estimated cost' value={group.estimatedCostSum} />
-                      <Metric label='Known effective cost' value={group.knownEffectiveCostSum} />
+                      <Metric label='Reported cost sum (USD)' value={group.reportedCostSum} />
+                      <Metric label='Estimated cost sum (USD)' value={group.estimatedCostSum} />
+                      <Metric
+                        label='Known effective cost sum (USD)'
+                        value={group.knownEffectiveCostSum}
+                      />
+                      <Metric
+                        label='Attempts with known effective cost'
+                        value={group.knownCostCount}
+                      />
+                      <Metric
+                        label='Attempts with unknown effective cost'
+                        value={group.unknownCostCount}
+                      />
                     </dl>
                   </li>
                 ))}

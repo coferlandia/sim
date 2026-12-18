@@ -1,8 +1,14 @@
 import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { workflow } from '@sim/db/schema'
+import { isRecordLike } from '@sim/utils/object'
 import { and, eq, isNull, sql } from 'drizzle-orm'
+import type { z } from 'zod'
+import { v2WorkflowExportPayloadSchema } from '@/lib/api/contracts/v2/workflows'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
+import { loadActiveFolderPathIndex } from '@/lib/folders/queries'
+import { workflowFolderPathForId } from '@/lib/workflows/application/folders'
 import type { ImportWorkflowInput } from '@/lib/workflows/application/import-export'
 import {
   mappedImportDraftFingerprintInput,
@@ -14,7 +20,9 @@ import { readWorkflowVersion } from '@/lib/workflows/application/read-workflow-v
 import { hasWorkflowChanged } from '@/lib/workflows/comparison'
 import {
   buildWorkflowExportPayload,
+  type WorkflowExportPayload,
   workflowExportFingerprint,
+  workflowExportWithFolderPath,
 } from '@/lib/workflows/operations/export-workflow'
 import {
   buildWorkflowDeploymentSnapshot,
@@ -61,6 +69,48 @@ export interface VerifiedNativeImportEvidence {
 
 function conflict(reason: string): never {
   throw new OrchestrationError('conflict', `Native import evidence verification failed: ${reason}`)
+}
+
+const HTTP_HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+(?![\s\S])/
+// Python str whitespace, as used by the Flow installer's whole-reference expression.
+const WHOLE_ENV_REFERENCE =
+  /^\{\{[\t-\r\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*[A-Za-z_][A-Za-z0-9_]*[\t-\r\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*\}\}(?![\s\S])/
+
+/** Reproduce Flow's portable header projection for the verifier's digest. */
+function withPortableApiHeaderReferences(
+  payload: z.output<typeof v2WorkflowExportPayloadSchema>,
+  sourceBlocks: WorkflowExportPayload['state']['blocks']
+): unknown {
+  const blocks: Record<string, unknown> = { ...payload.state.blocks }
+  for (const [id, block] of Object.entries(payload.state.blocks)) {
+    const source = sourceBlocks[id]
+    if (block.type !== 'api' || source?.type !== 'api') continue
+    const sourceRows: unknown = source.subBlocks.headers?.value
+    if (!Array.isArray(sourceRows)) continue
+    const rows: { id: string; cells: { Key: string; Value: string } }[] = []
+    for (const row of sourceRows) {
+      if (!isRecordLike(row) || !isRecordLike(row.cells)) continue
+      const { Key, Value } = row.cells
+      if (
+        typeof Key !== 'string' ||
+        !HTTP_HEADER_NAME.test(Key) ||
+        typeof Value !== 'string' ||
+        !WHOLE_ENV_REFERENCE.test(Value)
+      )
+        continue
+      rows.push({ id: `portable-env-header-${rows.length + 1}`, cells: { Key, Value } })
+    }
+    if (!rows.length) continue
+    const header = block.subBlocks.headers
+    if (header?.type !== 'table' || header.value !== null) {
+      conflict('Library source API headers were not redacted as expected')
+    }
+    blocks[id] = {
+      ...block,
+      subBlocks: { ...block.subBlocks, headers: { ...header, value: rows } },
+    }
+  }
+  return { ...payload, state: { ...payload.state, blocks } }
 }
 
 function receiptEvidence(report: unknown): ImportedWorkflowEvidence | undefined {
@@ -211,7 +261,7 @@ export async function verifyMappedWorkflowImportEvidence(
   ])
 
   const snapshot = await db.transaction(async (tx) => {
-    await tx.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`)
+    await tx.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`)
     const [sourceRow] = await tx
       .select()
       .from(workflow)
@@ -255,7 +305,17 @@ export async function verifyMappedWorkflowImportEvidence(
       persistMigrations: false,
     })
     if (!sourceExportPayload) return null
-    const sourceExportSha256 = workflowExportFingerprint(sourceExportPayload)
+    const folderIndex = await loadActiveFolderPathIndex(source.workspaceId, 'workflow', tx, {
+      maxRows: MAX_FOLDERS_PER_WORKSPACE,
+    })
+    const folderPath = workflowFolderPathForId(folderIndex, sourceRow.folderId)
+    const wireExport = v2WorkflowExportPayloadSchema.safeParse(
+      workflowExportWithFolderPath(sourceExportPayload, folderPath)
+    )
+    if (!wireExport.success) return null
+    const sourceExportSha256 = workflowExportFingerprint(
+      withPortableApiHeaderReferences(wireExport.data, sourceState.blocks)
+    )
     if (!sourceExportSha256) return null
 
     const draftSha256 = workflowOperationFingerprint(

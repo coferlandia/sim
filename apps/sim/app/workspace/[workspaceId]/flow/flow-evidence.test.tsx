@@ -54,7 +54,7 @@ function usageTotal(overrides: Record<string, number | string | null> = {}) {
     attemptCount: 2,
     executionCount: 1,
     completedCount: 1,
-    ongoingCount: 0,
+    ongoingCount: 1,
     knownCostCount: 1,
     unknownCostCount: 1,
     reportedCostSum: '0',
@@ -68,7 +68,7 @@ function usageTotal(overrides: Record<string, number | string | null> = {}) {
     estimatedPaidEquivalentSum: null,
     estimatedUnclassifiedCount: 0,
     estimatedUnclassifiedSum: null,
-    unknownEstimatedCostCount: 1,
+    unknownEstimatedCostCount: 2,
     matchingAttemptCount: 0,
     otherKnownAttemptCount: 0,
     unassignedAttemptCount: 2,
@@ -163,9 +163,15 @@ describe('Flow evidence views', () => {
     })
 
     const page = mount(<FlowUsage workspaceId={WORKSPACE} initialNow={NOW} />)
-    expect(metricValue(page.container, 'Reported cost sum')).toBe('0')
-    expect(metricValue(page.container, 'Estimated cost sum')).toBe('Unknown')
-    expect(metricValue(page.container, 'Unknown estimates')).toBe('1')
+    expect(metricValue(page.container, 'Executions')).toBe('1')
+    expect(metricValue(page.container, 'Completed attempts')).toBe('1')
+    expect(metricValue(page.container, 'Ongoing attempts')).toBe('1')
+    expect(metricValue(page.container, 'Reported cost sum (USD)')).toBe('0')
+    expect(metricValue(page.container, 'Estimated cost sum (USD)')).toBe('Unknown')
+    expect(metricValue(page.container, 'Known effective cost sum (USD)')).toBe('0')
+    expect(metricValue(page.container, 'Attempts with known effective cost')).toBe('1')
+    expect(metricValue(page.container, 'Attempts with unknown effective cost')).toBe('1')
+    expect(metricValue(page.container, 'Unknown estimates')).toBe('2')
     expect(page.container.textContent).toContain('No usage rows match these filters.')
     page.unmount()
   })

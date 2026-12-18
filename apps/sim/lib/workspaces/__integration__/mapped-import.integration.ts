@@ -9,6 +9,7 @@ import {
   workflowDeploymentVersion,
   workflowEdges,
   workspace,
+  workspaceEnvironment,
   workspaceOperationReceipt,
   workspaceSandbox,
 } from '@sim/db/schema'
@@ -16,6 +17,7 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
 import { generateId } from '@sim/utils/id'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { v2WorkflowExportPayloadSchema } from '@/lib/api/contracts/v2/workflows'
 import { importWorkflow } from '@/lib/workflows/application/import-export'
 import {
   mappedImportMappingSha256,
@@ -37,6 +39,10 @@ import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const userId = generateId()
 const workspaceId = generateId()
+const libraryWorkspaceId = generateId()
+const libraryOwnerId = generateId()
+const libraryPermissionId = generateId()
+const librarySandboxId = generateId()
 const sandboxId = generateId()
 const permissionId = generateId()
 const principal = {
@@ -144,8 +150,45 @@ describe('authorized mapped imports against PostgreSQL', () => {
       specHash: 'fixture-v1',
       createdBy: userId,
     })
+    await db.insert(user).values({
+      id: libraryOwnerId,
+      name: 'Library fixture owner',
+      email: `${libraryOwnerId}@workflow.test`,
+      emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+    await insertWorkspaceFixture(db, {
+      id: libraryWorkspaceId,
+      name: 'Library fixture',
+      ownerId: libraryOwnerId,
+      billedAccountUserId: libraryOwnerId,
+      allowPersonalApiKeys: true,
+    })
+    await db.insert(permissions).values({
+      id: libraryPermissionId,
+      userId,
+      entityType: 'workspace',
+      entityId: libraryWorkspaceId,
+      permissionType: 'admin',
+    })
+    await db.insert(workspaceSandbox).values({
+      id: librarySandboxId,
+      workspaceId: libraryWorkspaceId,
+      name: 'Library fixture JS',
+      language: 'javascript',
+      specHash: 'fixture-v1',
+      createdBy: libraryOwnerId,
+    })
+    await db.insert(workspaceEnvironment).values({
+      id: generateId(),
+      workspaceId,
+      variables: { FLOW_API_TOKEN: 'unused-fixture-value' },
+    })
   })
   afterAll(async () => {
+    await deleteWorkspaceFixture(db, eq(workspace.id, libraryWorkspaceId))
+    await db.delete(user).where(eq(user.id, libraryOwnerId))
     await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
     await db.delete(user).where(eq(user.id, userId))
     await db.$client.end()
@@ -159,6 +202,11 @@ describe('authorized mapped imports against PostgreSQL', () => {
       }
       const sourceInput = {
         ...workflowInput,
+        workspaceId: libraryWorkspaceId,
+        mappings: workflowInput.mappings.map((mapping) => ({
+          ...mapping,
+          targetId: librarySandboxId,
+        })),
         workflow: {
           ...workflowInput.workflow,
           state: {
@@ -179,6 +227,30 @@ describe('authorized mapped imports against PostgreSQL', () => {
           previewFingerprint: sourcePreview.previewFingerprint,
         },
       })
+      const apiId = generateId()
+      const safeReference = '{{ FLOW_API_TOKEN }}'
+      await db.insert(workflowBlocks).values({
+        id: apiId,
+        workflowId: created.workflow.id,
+        type: 'api',
+        name: 'API',
+        positionX: '200',
+        positionY: '0',
+        subBlocks: {
+          url: { id: 'url', type: 'short-input', value: 'https://example.test/' },
+          method: { id: 'method', type: 'dropdown', value: 'GET' },
+          headers: {
+            id: 'headers',
+            type: 'table',
+            value: [
+              { id: 'literal', cells: { Key: 'Authorization', Value: 'literal-fixture-secret' } },
+              { id: 'invalid', cells: { Key: 'Invalid header', Value: safeReference } },
+              { id: 'partial', cells: { Key: 'X-Partial', Value: `Bearer ${safeReference}` } },
+              { id: 'symbolic', cells: { Key: 'X-Token', Value: safeReference } },
+            ],
+          },
+        },
+      })
       const state = await loadWorkflowDeploymentSnapshot(created.workflow.id)
       if (!state) throw new Error('Library fixture did not load a deployment snapshot')
       const deploymentVersionId = generateId()
@@ -196,10 +268,36 @@ describe('authorized mapped imports against PostgreSQL', () => {
       const [record] = await db.select().from(workflow).where(eq(workflow.id, created.workflow.id))
       const payload = await buildWorkflowExportPayload(record, { includeReferences: true })
       if (!payload) throw new Error('Library fixture export is unavailable')
+      const { folderId: _folderId, ...metadata } = payload.workflow
+      const wire = v2WorkflowExportPayloadSchema.parse({
+        ...payload,
+        workflow: { ...metadata, folderPath: '/' },
+      })
+      const api = wire.state.blocks[apiId]
+      const headers = api?.subBlocks.headers
+      if (!api || !headers) throw new Error('Library API headers are missing from public export')
+      expect(headers.value).toBeNull()
+      expect(JSON.stringify(payload)).not.toContain('literal-fixture-secret')
+      // The existing Flow installer restores only these fields after reading the native draft.
+      const portableApi = {
+        ...api,
+        subBlocks: {
+          ...api.subBlocks,
+          headers: {
+            ...headers,
+            value: [
+              { id: 'portable-env-header-1', cells: { Key: 'X-Token', Value: safeReference } },
+            ],
+          },
+        },
+      }
       return {
         workflowId: created.workflow.id,
         deploymentVersionId,
-        payload,
+        payload: {
+          ...wire,
+          state: { ...wire.state, blocks: { ...wire.state.blocks, [apiId]: portableApi } },
+        },
       }
     }
 
@@ -207,12 +305,18 @@ describe('authorized mapped imports against PostgreSQL', () => {
     const previewInput = {
       workspaceId,
       workflow: JSON.stringify(source.payload),
-      mappings: [{ kind: 'sandbox' as const, sourceId: sandboxId, targetId: sandboxId }],
+      mappings: [
+        { kind: 'sandbox' as const, sourceId: librarySandboxId, targetId: sandboxId },
+        { kind: 'env-var' as const, sourceId: 'FLOW_API_TOKEN', targetId: 'FLOW_API_TOKEN' },
+      ],
       bindings: [],
       dependentValues: [],
     }
     const preview = await previewWorkflowImport.execute({ principal, input: previewInput })
-    expect(preview.ready).toBe(true)
+    expect(
+      preview.ready,
+      JSON.stringify([preview.unresolvedBindings, preview.unresolvedConfiguration])
+    ).toBe(true)
     const originalImport = {
       ...previewInput,
       requestId: generateId(),
@@ -225,7 +329,7 @@ describe('authorized mapped imports against PostgreSQL', () => {
 
     const verificationRequest = {
       source: {
-        workspaceId,
+        workspaceId: libraryWorkspaceId,
         workflowId: source.workflowId,
         deploymentVersionId: source.deploymentVersionId,
         version: 1,
@@ -234,6 +338,16 @@ describe('authorized mapped imports against PostgreSQL', () => {
       destination: { workspaceId, workflowId: applied.workflow.id },
       import: originalImport,
     }
+    const snapshot = async () =>
+      Promise.all([
+        db.select().from(workflow).orderBy(workflow.id),
+        db.select().from(workflowBlocks).orderBy(workflowBlocks.id),
+        db.select().from(workflowEdges).orderBy(workflowEdges.id),
+        db.select().from(workflowDeploymentVersion).orderBy(workflowDeploymentVersion.id),
+        db.select().from(workspaceOperationReceipt).orderBy(workspaceOperationReceipt.id),
+        db.select().from(outboxEvent).orderBy(outboxEvent.id),
+      ])
+    const before = await snapshot()
     await expect(
       verifyMappedWorkflowImportEvidence(principal, verificationRequest)
     ).resolves.toMatchObject({
@@ -243,6 +357,21 @@ describe('authorized mapped imports against PostgreSQL', () => {
       requestId: originalImport.requestId,
       operationId: applied.operation?.operationId,
     })
+    expect(await snapshot()).toEqual(before)
+
+    const [libraryPermission] = await db
+      .delete(permissions)
+      .where(eq(permissions.id, libraryPermissionId))
+      .returning()
+    if (!libraryPermission) throw new Error('Library fixture permission was not persisted')
+    try {
+      await expect(
+        verifyMappedWorkflowImportEvidence(principal, verificationRequest)
+      ).rejects.toMatchObject({ code: 'forbidden' })
+      expect(await snapshot()).toEqual(before)
+    } finally {
+      await db.insert(permissions).values(libraryPermission)
+    }
 
     const unrelatedSource = await createDeployedLibraryWorkflow('unrelated')
     const unrelatedSourceExportSha256 = workflowExportFingerprint(unrelatedSource.payload)
@@ -271,7 +400,7 @@ describe('authorized mapped imports against PostgreSQL', () => {
         ...verificationRequest,
         destination: { ...verificationRequest.destination, workflowId: source.workflowId },
       })
-    ).rejects.toThrow('receipt is incomplete or names a different destination')
+    ).rejects.toMatchObject({ code: 'not_found' })
 
     const otherWorkspaceId = generateId()
     await expect(

@@ -72,6 +72,18 @@ describe('workflowExportFingerprint', () => {
     expect(workflowExportFingerprint(stringExport('1e-7'))).toBeNull()
     expect(workflowExportFingerprint(stringExport('1.0'))).toBeNull()
     expect(flowCanonicalDigest({ value: 1e-7 })).toBeNull()
+    expect(workflowExportFingerprint(stringExport('0.00001'))).toBeNull()
+    expect(workflowExportFingerprint(stringExport('-0'))).toBeNull()
+    expect(workflowExportFingerprint({ ...exportPayload, value: Number.NaN })).toBeNull()
+    expect(
+      workflowExportFingerprint({ ...exportPayload, value: Number.POSITIVE_INFINITY })
+    ).toBeNull()
+  })
+
+  it('matches the Python compact sorted JSON digest for admitted numbers', () => {
+    expect(
+      flowCanonicalDigest({ fraction: 0.0001, negative: -12.25, integer: 9007199254740991 })
+    ).toBe('8b8479cf373ded077fd09fc12abbc28677c46460af271b0b1c6f89c4044e02ae')
   })
 
   it('excludes nested exportedAt fields from the Flow source digest', () => {
