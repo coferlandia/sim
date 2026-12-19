@@ -9,6 +9,7 @@ import {
   user,
   workflow,
   workflowBlocks,
+  workflowEdges,
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
@@ -215,8 +216,25 @@ describe('createWorkflowWithState against PostgreSQL', () => {
             outputs: {},
             enabled: true,
           },
+          function: {
+            id: 'function',
+            type: 'function',
+            name: 'Imported function',
+            position: { x: 220, y: 0 },
+            subBlocks: {},
+            outputs: {},
+            enabled: true,
+          },
         },
-        edges: [],
+        edges: [
+          {
+            id: 'legacy-edge',
+            source: blockId,
+            target: 'function',
+            sourceHandle: null,
+            targetHandle: null,
+          },
+        ],
         loops: {},
         parallels: {},
         variables: {
@@ -238,12 +256,28 @@ describe('createWorkflowWithState against PostgreSQL', () => {
     expect(row?.variables).toMatchObject({
       import_control: { id: 'import_control', value: 'fixture' },
     })
-    expect(
-      await db
-        .select({ name: workflowBlocks.name })
-        .from(workflowBlocks)
-        .where(eq(workflowBlocks.workflowId, result.workflow.id))
-    ).toEqual([{ name: 'Imported start' }])
+    const blocks = await db
+      .select({ id: workflowBlocks.id, name: workflowBlocks.name })
+      .from(workflowBlocks)
+      .where(eq(workflowBlocks.workflowId, result.workflow.id))
+    expect(blocks.map(({ name }) => name).sort()).toEqual(['Imported function', 'Imported start'])
+    const edges = await db
+      .select({
+        sourceBlockId: workflowEdges.sourceBlockId,
+        targetBlockId: workflowEdges.targetBlockId,
+        sourceHandle: workflowEdges.sourceHandle,
+        targetHandle: workflowEdges.targetHandle,
+      })
+      .from(workflowEdges)
+      .where(eq(workflowEdges.workflowId, result.workflow.id))
+    expect(edges).toHaveLength(1)
+    expect(edges[0]).toMatchObject({
+      sourceBlockId: blocks.find(({ name }) => name === 'Imported start')?.id,
+      targetBlockId: blocks.find(({ name }) => name === 'Imported function')?.id,
+      sourceHandle: null,
+      targetHandle: null,
+    })
+    expect(edges[0]?.sourceBlockId).not.toBe('legacy-edge')
   })
 
   for (const failure of ['graph', 'variables'] as const) {
