@@ -6,8 +6,6 @@ import { createLogger } from '@sim/logger'
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'next/navigation'
 import { usePostHog } from 'posthog-js/react'
-import { requestJson } from '@/lib/api/client/request'
-import { createWorkflowContract } from '@/lib/api/contracts'
 import {
   LandingPromptStorage,
   type LandingWorkflowSeed,
@@ -101,26 +99,9 @@ function HomeContent({ chatId, userName, userId }: HomeProps) {
           workspaceId,
           nameOverride: seed.workflowName,
           descriptionOverride: seed.workflowDescription || undefined,
-          createWorkflow: async ({ name, description, workspaceId }) => {
-            return requestJson(createWorkflowContract, {
-              body: {
-                name,
-                description,
-                workspaceId,
-                deduplicate: true,
-              },
-            })
-          },
         })
 
-        if (result?.workflowId) {
-          window.location.href = `/workspace/${workspaceId}/w/${result.workflowId}`
-          return
-        }
-
-        logger.warn('Landing workflow seed did not produce a workflow', {
-          templateId: seed.templateId,
-        })
+        window.location.href = `/workspace/${workspaceId}/w/${result.workflowId}`
       } catch (error) {
         logger.error('Error creating workflow from landing workflow seed:', error)
       }
