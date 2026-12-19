@@ -67,7 +67,7 @@ const referenceWorkflow = {
         url: {
           id: 'url',
           type: 'short-input',
-          value: '{{COFERLANDIA_FLOW_BASE_URL}}/semantic/v1/sim-chat/turn',
+          value: 'https://example.com/write',
         },
         method: { id: 'method', type: 'dropdown', value: 'POST' },
         params: { id: 'params', type: 'table', value: [] },
@@ -272,7 +272,7 @@ describe('Flow BLA demo publication integration', () => {
     await db.delete(user).where(eq(user.id, userId))
   }, 30_000)
 
-  it('reuses the committed A import after a Flow outage without creating a second draft', async () => {
+  it('publishes the selected Library workflow and reuses the committed import after a Flow outage', async () => {
     let flowCalls = 0
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
       flowCalls += 1

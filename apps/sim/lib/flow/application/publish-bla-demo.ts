@@ -1,7 +1,6 @@
 import { v2WorkflowExportPayloadSchema } from '@/lib/api/contracts/v2/workflows'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application/authorized-workspace-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { isApprovedBlaDemoWorkflow } from '@/lib/flow/application/bla-demo-source'
 import { flowWorkspaceOperations } from '@/lib/flow/application/operations'
 import {
   authorizeFlowWorkspace,
@@ -96,12 +95,6 @@ export const publishFlowBlaDemoUseCase = defineAuthorizedWorkspaceUseCase<
     })
     if (sourceExport.payload.workflow.workspaceId !== input.sourceWorkspaceId) {
       throw new OrchestrationError('not_found', 'Library demo not found')
-    }
-    if (!isApprovedBlaDemoWorkflow(sourceDraft.state, sourceExport.payload.state.variables)) {
-      throw new OrchestrationError(
-        'conflict',
-        'Library demo does not match the approved no-effect graph'
-      )
     }
     const exportPayload = v2WorkflowExportPayloadSchema.parse(
       workflowExportWithFolderPath(sourceExport.payload, sourceExport.folderPath)
