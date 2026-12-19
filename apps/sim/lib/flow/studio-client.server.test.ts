@@ -15,6 +15,7 @@ import {
 } from '@/lib/flow/contracts'
 import {
   requestFlowBlaPackagePreview,
+  requestFlowBlaWorkbench,
   requestFlowConversationDetail,
   requestFlowConversationList,
   requestFlowConversationTurns,
@@ -22,6 +23,7 @@ import {
   requestFlowModelLabRollback,
   requestFlowModelLabSave,
   requestFlowModelLabSnapshot,
+  requestFlowUsageSummary,
   requestFlowWorkspaceInitialization,
   requestFlowWorkspaceSummary,
 } from '@/lib/flow/studio-client.server'
@@ -748,6 +750,79 @@ describe('Flow Studio conversation evidence client', () => {
     })
   })
 
+  it('preserves exact persisted model evidence and rejects incomplete evidence', async () => {
+    const modelEvidence = {
+      executionId: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+      status: 'completed',
+      nativeExecutionIdAttested: 'native-execution-1',
+      attemptCount: 1,
+      attempts: [
+        {
+          attemptIndex: 1,
+          provider: 'fixture-provider',
+          model: 'fixture-model',
+          status: 'completed',
+          reportedCost: '0',
+          estimatedCost: null,
+          estimatedCostBasis: null,
+        },
+      ],
+    }
+    const page = { workspaceId, dialogueId, items: [{ ...turn, modelEvidence }], nextAfter: null }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(page))))
+
+    await expect(
+      requestFlowConversationTurns({ ...assertion, dialogueId, limit: 1, after: null })
+    ).resolves.toEqual(page)
+
+    const invalidPage = {
+      ...page,
+      items: [{ ...turn, modelEvidence: { ...modelEvidence, attemptCount: 2 } }],
+    }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(invalidPage))))
+    await expect(
+      requestFlowConversationTurns({ ...assertion, dialogueId, limit: 1, after: null })
+    ).rejects.toMatchObject({ name: 'FlowStudioUnavailableError' })
+  })
+
+  it('keeps Usage scope and known-unconfigured status in the typed response', async () => {
+    const input = {
+      fromAt: '2026-12-12T00:00:00.000000Z',
+      toAt: '2026-12-13T00:00:00.000000Z',
+    }
+    const result = {
+      workspaceId,
+      status: 'unconfigured',
+      scope: 'tenant',
+      workflowId: null,
+      summary: null,
+    }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(result)))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(requestFlowUsageSummary({ ...assertion, ...input })).resolves.toEqual(result)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://flow.internal/internal/studio/usage-summary')
+    expect(JSON.parse(String(init.body))).toEqual({
+      assertion: { ...assertion, requestId: expect.any(String) },
+      ...input,
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects an overlong Usage window before opening the transport', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(
+      requestFlowUsageSummary({
+        ...assertion,
+        fromAt: '2026-12-01T00:00:00.000000Z',
+        toAt: '2027-01-02T00:00:00.000000Z',
+      })
+    ).rejects.toMatchObject({ name: 'FlowStudioUnavailableError' })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it.each([
     { workspaceId: 'other-workspace', status: 'ready', items: [dialogue], nextBefore: null },
     {
@@ -1441,6 +1516,165 @@ describe('Flow Studio global Model Lab client', () => {
       code: 'unavailable',
       message: 'Flow Studio is unavailable',
     })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Flow Studio scripted Workbench transport', () => {
+  const corpus = 'e7c60062513c60ba307543e2a920e37a5ac9f060a043890e791c03b249a097f6'
+  const input = {
+    fixtureId: 'product-demo',
+    expectedCorpusSemanticHash: corpus,
+    mode: 'scripted',
+  } as const
+
+  function fixtureResponse() {
+    return {
+      workspaceId,
+      fixtureId: 'product-demo',
+      mode: 'scripted',
+      corpusSemanticHash: corpus,
+      packageSha256: '79a05edcd223971a56aad39fd9bc622384feb67e3890fbabfa6c2d3602a5be4f',
+      suiteSha256: '79853c73a49d69790eab6de692d0f69c16118cbceb5c79f403a97fdee3e73a02',
+      noEffect: true,
+      snapshots: Array.from({ length: 5 }, (_, index) => ({
+        boundary: index === 4 ? 'idle' : 'wait_user',
+        activeFlowId: 'product_demo',
+        activeStepId: 'fixture-step',
+        activeStatus: index === 4 ? 'completed' : 'active',
+      })),
+      actions: Array.from({ length: 10 }, (_, index) => ({
+        semanticActionName: 'fixture-action',
+        semanticActionVersion: 1,
+        executionMode: index % 2 === 0 ? 'fixture' : 'virtualized',
+        resultCode: 'ok',
+      })),
+    }
+  }
+
+  function run(overrides: Partial<Parameters<typeof requestFlowBlaWorkbench>[0]> = {}) {
+    return requestFlowBlaWorkbench({
+      organizationId: 'operator-org',
+      workspaceId,
+      actorUserId: 'actor-user',
+      ...input,
+      ...overrides,
+    })
+  }
+
+  beforeEach(() => {
+    resetIdMock()
+    getFlowStudioEnabledConfigMock.mockReturnValue({
+      enabled: true,
+      organizationId: 'operator-org',
+      adminToken: 'server-admin-token',
+      baseUrl: 'https://flow.internal/',
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('admits the exact fixture with a server-derived assertion and no retry', async () => {
+    const fixture = fixtureResponse()
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(fixture)))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(run()).resolves.toEqual(fixture)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://flow.internal/internal/studio/bla-workbench-run')
+    expect(init).toMatchObject({ method: 'POST', redirect: 'error' })
+    expect(new Headers(init.headers).get('authorization')).toBe('Bearer server-admin-token')
+    expect(JSON.parse(String(init.body))).toEqual({
+      assertion: {
+        organizationId: 'operator-org',
+        workspaceId,
+        actorUserId: 'actor-user',
+        requestId: expect.any(String),
+      },
+      ...input,
+    })
+    expect(String(init.body)).not.toContain('server-admin-token')
+  })
+
+  it('refuses foreign organization before opening the transport', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(run({ organizationId: 'other-org' })).rejects.toMatchObject({
+      name: 'FlowStudioUnavailableError',
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['workspace mismatch', { workspaceId: 'other-workspace' }],
+    ['unapproved corpus', { corpusSemanticHash: 'a'.repeat(64) }],
+    ['unapproved package', { packageSha256: 'b'.repeat(64) }],
+    ['unapproved suite', { suiteSha256: 'c'.repeat(64) }],
+    ['real effects', { noEffect: false }],
+    ['unknown response property', { privatePayload: 'not-public' }],
+    ['truncated snapshots', { snapshots: fixtureResponse().snapshots.slice(0, 4) }],
+    ['truncated actions', { actions: fixtureResponse().actions.slice(0, 9) }],
+    [
+      'nonterminal final snapshot',
+      {
+        snapshots: fixtureResponse().snapshots.map((snapshot) => ({
+          ...snapshot,
+          boundary: 'wait_user',
+          activeStatus: 'active',
+        })),
+      },
+    ],
+    [
+      'real action mode',
+      {
+        actions: fixtureResponse().actions.map((action) => ({
+          ...action,
+          executionMode: 'real',
+        })),
+      },
+    ],
+  ])('refuses %s rather than exposing the result', async (_label, changes) => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ ...fixtureResponse(), ...changes })))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(run()).rejects.toMatchObject({ name: 'FlowStudioUnavailableError' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    [404, 'workspace_not_found', 'FlowStudioWorkspaceNotFoundError'],
+    [409, 'reconciliation_required', 'FlowStudioReconciliationConflictError'],
+    [409, 'bla_workbench_fixture_mismatch', 'FlowStudioBlaWorkbenchFixtureMismatchError'],
+    [400, 'bla_workbench_request_invalid', 'FlowStudioBlaWorkbenchInvalidRequestError'],
+    [413, 'bla_workbench_request_too_large', 'FlowStudioBlaWorkbenchRequestTooLargeError'],
+    [500, 'bla_workbench_unavailable', 'FlowStudioInternalError'],
+    [503, 'bla_workbench_unavailable', 'FlowStudioUnavailableError'],
+    [401, 'unauthorized', 'FlowStudioUnavailableError'],
+    [409, 'private-unknown-error', 'FlowStudioUnavailableError'],
+  ])('maps only admitted status/detail pairs (%s, %s)', async (status, detail, name) => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ detail }), { status }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(run()).rejects.toMatchObject({ name })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects an oversized response before interpreting fixture content', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(' '.repeat(65537)))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(run()).rejects.toMatchObject({ name: 'FlowStudioUnavailableError' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects invalid UTF-8 without exposing replacement characters', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(new Uint8Array([0xc3, 0x28])))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(run()).rejects.toMatchObject({ name: 'FlowStudioUnavailableError' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

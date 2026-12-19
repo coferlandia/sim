@@ -4,6 +4,8 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   flowBlaPackagePreviewInputSchema,
   flowBlaPackagePreviewResponseSchema,
+  flowBlaWorkbenchInputSchema,
+  flowBlaWorkbenchResponseSchema,
   flowCanonicalUuidSchema,
   flowConversationDetailResponseSchema,
   flowConversationListResponseSchema,
@@ -19,6 +21,8 @@ import {
   flowModelLabVersionSchema,
   flowOpaqueIdSchema,
   flowTurnCursorSchema,
+  flowUsageSummaryInputSchema,
+  flowUsageSummaryResponseSchema,
   flowWorkspaceSummarySchema,
   readyWorkspaceSummarySchema,
 } from '@/lib/flow/contracts'
@@ -55,6 +59,18 @@ export const previewFlowBlaPackageContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: flowBlaPackagePreviewResponseSchema,
+  },
+})
+
+export const runFlowBlaWorkbenchContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/flow/workspaces/[workspaceId]/bla-workbench-run',
+  params: z.strictObject({ workspaceId: flowOpaqueIdSchema }),
+  query: noInputSchema,
+  body: flowBlaWorkbenchInputSchema,
+  response: {
+    mode: 'json',
+    schema: flowBlaWorkbenchResponseSchema,
   },
 })
 
@@ -110,6 +126,18 @@ export const readFlowConversationTurnsContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: flowConversationTurnsResponseSchema,
+  },
+})
+
+export const readFlowUsageSummaryContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/flow/workspaces/[workspaceId]/usage-summary',
+  params: z.strictObject({ workspaceId: flowOpaqueIdSchema }),
+  query: noInputSchema,
+  body: flowUsageSummaryInputSchema,
+  response: {
+    mode: 'json',
+    schema: flowUsageSummaryResponseSchema,
   },
 })
 

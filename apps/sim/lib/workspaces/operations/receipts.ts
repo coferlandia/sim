@@ -31,6 +31,13 @@ export interface WorkspaceOperationIssue {
   subBlockKey?: string
 }
 
+export interface ImportedWorkflowEvidence {
+  version: 2
+  previewFingerprint: string
+  mappingSha256: string
+  destinationDraftSha256: string
+}
+
 export interface WorkspaceOperationReport {
   operationId: string
   requestId: string
@@ -56,6 +63,8 @@ export interface WorkspaceOperationReport {
   backgroundWorkId?: string
   contentOutboxEventId?: string
   copyProgress?: { status: 'pending' | 'completed' | 'failed'; copied: number; failed: number }
+  /** Missing evidence is not proof; legacy imports remain unverified. */
+  importEvidence?: ImportedWorkflowEvidence
   forkResult?: Omit<CreateForkResult, 'operation' | 'replayed'>
   syncResult?: Omit<PromoteForkResult, 'operation' | 'replayed'>
   importedWorkflow?: {
@@ -71,6 +80,14 @@ export interface WorkspaceOperationReport {
     /** Absent only on receipts written before block summaries were persisted. */
     blocks?: ImportedWorkflowBlock[]
   }
+}
+
+/** The verifier reads receipt evidence from storage; operation API responses retain their old shape. */
+export function presentWorkspaceOperationReport(
+  report: WorkspaceOperationReport
+): WorkspaceOperationReport {
+  const { importEvidence: _importEvidence, ...presented } = report
+  return presented
 }
 
 export class WorkspaceOperationConflict extends OrchestrationError {

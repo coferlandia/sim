@@ -16,6 +16,8 @@ async function loadRuntime() {
     initialization,
     preview,
     conversations,
+    workbench,
+    usage,
   ] = await Promise.all([
     import('@sim/db'),
     import('@sim/db/schema'),
@@ -25,6 +27,8 @@ async function loadRuntime() {
     import('@/lib/flow/application/initialize-workspace'),
     import('@/lib/flow/application/preview-bla-package'),
     import('@/lib/flow/application/read-conversations'),
+    import('@/lib/flow/application/run-bla-workbench'),
+    import('@/lib/flow/application/read-usage-summary'),
   ])
 
   return {
@@ -37,6 +41,8 @@ async function loadRuntime() {
     ...initialization,
     ...preview,
     ...conversations,
+    ...workbench,
+    ...usage,
   }
 }
 
@@ -47,6 +53,8 @@ describe.each([
   'conversationList',
   'conversationDetail',
   'conversationTurns',
+  'workbench',
+  'usage',
 ] as const)('Flow %s authorization', (operation) => {
   let runtime: Awaited<ReturnType<typeof loadRuntime>>
   let operatorOrganizationId: string
@@ -284,10 +292,14 @@ describe.each([
     for (const key of ['FLOW_OPERATOR_BOOTSTRAP_EMAIL', 'INSTANCE_ORG_NAME']) {
       delete process.env[key]
     }
-  }, 30_000)
+  }, 90_000)
 
   beforeEach(() => {
     setEnvFlags({ isHosted: true, isBillingEnabled: true, isAuthDisabled: false })
+    process.env.FLOW_STUDIO_ENABLED = 'true'
+    process.env.FLOW_OPERATOR_ORG_ID = operatorOrganizationId
+    process.env.FLOW_STUDIO_ADMIN_TOKEN = 'integration-only-admin-token'
+    process.env.FLOW_STUDIO_BASE_URL = 'https://flow.integration.test/'
     process.env.FLOW_OPERATOR_ADMISSION_ENABLED = 'false'
     fetchMock = vi.fn().mockImplementation(async (url, init: RequestInit) => {
       const requestBody = JSON.parse(String(init.body))
@@ -335,6 +347,71 @@ describe.each([
             flows: [],
             declaredActions: [],
             slotCount: 0,
+          }),
+          { status: 200 }
+        )
+      }
+      if (String(url).endsWith('/bla-workbench-run')) {
+        return new Response(
+          JSON.stringify({
+            workspaceId: requestBody.assertion.workspaceId,
+            fixtureId: 'product-demo',
+            mode: 'scripted',
+            corpusSemanticHash: 'e7c60062513c60ba307543e2a920e37a5ac9f060a043890e791c03b249a097f6',
+            packageSha256: '79a05edcd223971a56aad39fd9bc622384feb67e3890fbabfa6c2d3602a5be4f',
+            suiteSha256: '79853c73a49d69790eab6de692d0f69c16118cbceb5c79f403a97fdee3e73a02',
+            noEffect: true,
+            snapshots: Array.from({ length: 5 }, (_, index) => ({
+              boundary: index === 4 ? 'idle' : 'wait_user',
+              activeFlowId: 'product_demo',
+              activeStepId: 'fixture-step',
+              activeStatus: index === 4 ? 'completed' : 'active',
+            })),
+            actions: Array.from({ length: 10 }, () => ({
+              semanticActionName: 'fixture-action',
+              semanticActionVersion: 1,
+              executionMode: 'fixture',
+              resultCode: 'ok',
+            })),
+          }),
+          { status: 200 }
+        )
+      }
+      if (String(url).endsWith('/usage-summary')) {
+        const workflowId = requestBody.workflowId ?? null
+        const total = {
+          attemptCount: 2,
+          executionCount: 1,
+          completedCount: 1,
+          ongoingCount: 0,
+          knownCostCount: 1,
+          unknownCostCount: 1,
+          reportedCostSum: '0',
+          estimatedCostSum: null,
+          knownEffectiveCostSum: '0',
+          reportedCostCount: 1,
+          estimatedCostCount: 0,
+          estimatedCatalogCount: 0,
+          estimatedCatalogSum: null,
+          estimatedPaidEquivalentCount: 0,
+          estimatedPaidEquivalentSum: null,
+          estimatedUnclassifiedCount: 0,
+          estimatedUnclassifiedSum: null,
+          unknownEstimatedCostCount: 1,
+          matchingAttemptCount: 1,
+          otherKnownAttemptCount: 0,
+          unassignedAttemptCount: 1,
+          matchingExecutionCount: 1,
+          otherKnownExecutionCount: 0,
+          unassignedExecutionCount: 0,
+        }
+        return new Response(
+          JSON.stringify({
+            workspaceId: requestBody.assertion.workspaceId,
+            status: 'ready',
+            scope: workflowId ? 'workflow' : 'tenant',
+            workflowId,
+            summary: { total, groups: [] },
           }),
           { status: 200 }
         )
@@ -450,6 +527,30 @@ describe.each([
         input: { workspaceId, dialogueId, limit: 1, after: null },
       })
     }
+    if (operation === 'workbench') {
+      return runtime.runFlowBlaWorkbenchUseCase.execute({
+        principal,
+        input: {
+          workspaceId,
+          fixtureId: 'product-demo',
+          expectedCorpusSemanticHash:
+            'e7c60062513c60ba307543e2a920e37a5ac9f060a043890e791c03b249a097f6',
+          mode: 'scripted',
+        },
+      })
+    }
+    if (operation === 'usage') {
+      return runtime.readFlowUsageSummaryUseCase.execute({
+        principal,
+        input: {
+          workspaceId,
+          fromAt: '2026-12-12T00:00:00.000000Z',
+          toAt: '2026-12-13T00:00:00.000000Z',
+          provider: 'fixture-provider',
+          workflowId: 'workflow-integration',
+        },
+      })
+    }
     return runtime.previewFlowBlaPackageUseCase.execute({
       principal,
       input: { workspaceId, payload: previewPayload },
@@ -487,6 +588,30 @@ describe.each([
         input: { workspaceId, dialogueId, limit: 1, after: null },
       })
     }
+    if (operation === 'workbench') {
+      return runtime.runFlowBlaWorkbenchUseCase.authorize({
+        principal,
+        input: {
+          workspaceId,
+          fixtureId: 'product-demo',
+          expectedCorpusSemanticHash:
+            'e7c60062513c60ba307543e2a920e37a5ac9f060a043890e791c03b249a097f6',
+          mode: 'scripted',
+        },
+      })
+    }
+    if (operation === 'usage') {
+      return runtime.readFlowUsageSummaryUseCase.authorize({
+        principal,
+        input: {
+          workspaceId,
+          fromAt: '2026-12-12T00:00:00.000000Z',
+          toAt: '2026-12-13T00:00:00.000000Z',
+          provider: 'fixture-provider',
+          workflowId: 'workflow-integration',
+        },
+      })
+    }
     return runtime.previewFlowBlaPackageUseCase.authorize({
       principal,
       input: { workspaceId, payload: previewPayload },
@@ -521,6 +646,21 @@ describe.each([
       })
     } else if (operation === 'conversationTurns') {
       expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, dialogueId })
+    } else if (operation === 'workbench') {
+      expect(result).toMatchObject({
+        workspaceId: operatorWorkspaceId,
+        fixtureId: 'product-demo',
+        mode: 'scripted',
+        noEffect: true,
+      })
+    } else if (operation === 'usage') {
+      expect(result).toMatchObject({
+        workspaceId: operatorWorkspaceId,
+        status: 'ready',
+        scope: 'workflow',
+        workflowId: 'workflow-integration',
+        summary: { total: { attemptCount: 2 } },
+      })
     } else {
       expect(result).toMatchObject({ workspaceId: operatorWorkspaceId, status: 'ready' })
     }
@@ -536,7 +676,11 @@ describe.each([
             ? 'conversation-detail'
             : operation === 'conversationTurns'
               ? 'conversation-turns'
-              : `workspace-${operation}`
+              : operation === 'workbench'
+                ? 'bla-workbench-run'
+                : operation === 'usage'
+                  ? 'usage-summary'
+                  : `workspace-${operation}`
     expect(url).toBe(`https://flow.integration.test/internal/studio/${expectedPath}`)
     expect(init.method).toBe('POST')
     const requestBody = JSON.parse(String(init.body))
@@ -544,7 +688,9 @@ describe.each([
       operation === 'preview' ||
       operation === 'conversationList' ||
       operation === 'conversationDetail' ||
-      operation === 'conversationTurns'
+      operation === 'conversationTurns' ||
+      operation === 'workbench' ||
+      operation === 'usage'
     ) {
       expect(requestBody).toMatchObject({
         assertion: {
@@ -562,6 +708,15 @@ describe.each([
       }
       if (operation === 'conversationTurns') {
         expect(requestBody).toMatchObject({ dialogueId, limit: 1, after: null })
+      }
+      if (operation === 'usage') {
+        expect(requestBody).toMatchObject({
+          fromAt: '2026-12-12T00:00:00.000000Z',
+          toAt: '2026-12-13T00:00:00.000000Z',
+          provider: 'fixture-provider',
+          workflowId: 'workflow-integration',
+        })
+        expect(requestBody).not.toHaveProperty('tenantId')
       }
     } else {
       expect(requestBody).toMatchObject({

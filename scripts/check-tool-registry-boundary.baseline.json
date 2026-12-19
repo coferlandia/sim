@@ -211,6 +211,18 @@
       "modules": 27,
       "gateways": {}
     },
+    "app/workspace/[workspaceId]/flow/usage/loading.tsx": {
+      "modules": 1,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/flow/usage/page.tsx": {
+      "modules": 29,
+      "gateways": {}
+    },
+    "app/workspace/[workspaceId]/flow/workbench/page.tsx": {
+      "modules": 27,
+      "gateways": {}
+    },
     "app/workspace/[workspaceId]/home/error.tsx": {
       "modules": 3,
       "gateways": {}

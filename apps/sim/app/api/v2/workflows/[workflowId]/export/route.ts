@@ -3,6 +3,7 @@ import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/
 import { v2WorkflowErrorPolicies } from '@/lib/workflows/api'
 import { exportWorkflow } from '@/lib/workflows/application/import-export'
 import { workflowOperations } from '@/lib/workflows/application/operations'
+import { workflowExportWithFolderPath } from '@/lib/workflows/operations/export-workflow'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -26,15 +27,6 @@ export const GET = defineV2JsonRoute({
   }),
   useCase: exportWorkflow,
   present: ({ payload, folderPath }) => ({
-    data: {
-      ...payload,
-      workflow: {
-        id: payload.workflow.id,
-        name: payload.workflow.name,
-        description: payload.workflow.description,
-        workspaceId: payload.workflow.workspaceId,
-        folderPath,
-      },
-    },
+    data: workflowExportWithFolderPath(payload, folderPath),
   }),
 })

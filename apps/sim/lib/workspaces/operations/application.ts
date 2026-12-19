@@ -9,7 +9,10 @@ import {
   resolveActiveWorkspaceApplicationContext,
 } from '@/lib/workspaces/application/context'
 import { workspaceOperations } from '@/lib/workspaces/operations/operations'
-import type { WorkspaceOperationReport } from '@/lib/workspaces/operations/receipts'
+import {
+  presentWorkspaceOperationReport,
+  type WorkspaceOperationReport,
+} from '@/lib/workspaces/operations/receipts'
 import { refreshWorkspaceOperation } from '@/lib/workspaces/operations/refresh'
 
 export const getWorkspaceOperation = defineAuthorizedWorkspaceUseCase<
@@ -27,7 +30,7 @@ export const getWorkspaceOperation = defineAuthorizedWorkspaceUseCase<
   async execute({ input, context }) {
     const report = await refreshWorkspaceOperation(context.workspaceId, input.operationId)
     if (!report) throw new OrchestrationError('not_found', 'Operation not found')
-    return report
+    return presentWorkspaceOperationReport(report)
   },
 })
 
@@ -114,7 +117,9 @@ export const listWorkspaceOperations = defineAuthorizedWorkspaceUseCase({
       : []
     const last = selected.at(-1)
     return {
-      operations: rows.map((row) => row.report as WorkspaceOperationReport),
+      operations: rows.map((row) =>
+        presentWorkspaceOperationReport(row.report as WorkspaceOperationReport)
+      ),
       nextCursor:
         last && candidates.length > selected.length
           ? Buffer.from(
