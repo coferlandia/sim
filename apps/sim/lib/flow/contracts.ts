@@ -132,6 +132,38 @@ const flowRevisionSchema = z
   .regex(flowRevisionPattern)
   .refine((value) => !flowRevisionPattern.test(value) || BigInt(value) <= FLOW_POSTGRES_BIGINT_MAX)
 
+const flowModelCostSchema = z
+  .string()
+  .max(256)
+  .regex(/^-?(0|[1-9]\d*)(\.\d+)?$/)
+const flowUsageCountSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)
+const flowModelAttemptEvidenceSchema = z.strictObject({
+  attemptIndex: z.number().int().min(1).max(FLOW_POSTGRES_INT_MAX),
+  provider: flowCodePointStringSchema(80),
+  model: flowCodePointStringSchema(240),
+  status: flowCodePointStringSchema(40),
+  reportedCost: flowModelCostSchema.nullable(),
+  estimatedCost: flowModelCostSchema.nullable(),
+  estimatedCostBasis: z.enum(['catalog_price', 'paid_equivalent', 'unclassified']).nullable(),
+})
+const flowTurnModelEvidenceSchema = z
+  .strictObject({
+    executionId: flowCanonicalUuidSchema,
+    status: flowCodePointStringSchema(40),
+    nativeExecutionIdAttested: z.string().max(200).nullable(),
+    attemptCount: flowUsageCountSchema,
+    attempts: z.array(flowModelAttemptEvidenceSchema).max(1),
+  })
+  .superRefine((evidence, ctx) => {
+    if (evidence.attemptCount !== evidence.attempts.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['attemptCount'],
+        message: 'Persisted attempt count does not match the complete attempt projection',
+      })
+    }
+  })
+
 const flowDialogueEvidenceSchema = z
   .strictObject({
     dialogueId: flowCanonicalUuidSchema,
@@ -172,6 +204,7 @@ const flowTurnEvidenceSchema = z
     stateRevisionBefore: flowRevisionSchema,
     stateRevisionAfter: flowRevisionSchema,
     createdAt: flowUtcMicrosecondSchema,
+    modelEvidence: flowTurnModelEvidenceSchema.nullable().optional(),
   })
   .superRefine((turn, ctx) => {
     if (
@@ -215,11 +248,96 @@ export const flowConversationTurnsResponseSchema = z.strictObject({
   nextAfter: flowTurnCursorSchema.nullable(),
 })
 
+const flowUsageTotalsSchema = z.strictObject({
+  attemptCount: flowUsageCountSchema,
+  executionCount: flowUsageCountSchema,
+  completedCount: flowUsageCountSchema,
+  ongoingCount: flowUsageCountSchema,
+  knownCostCount: flowUsageCountSchema,
+  unknownCostCount: flowUsageCountSchema,
+  reportedCostSum: flowModelCostSchema.nullable(),
+  estimatedCostSum: flowModelCostSchema.nullable(),
+  knownEffectiveCostSum: flowModelCostSchema.nullable(),
+  reportedCostCount: flowUsageCountSchema,
+  estimatedCostCount: flowUsageCountSchema,
+  estimatedCatalogCount: flowUsageCountSchema,
+  estimatedCatalogSum: flowModelCostSchema.nullable(),
+  estimatedPaidEquivalentCount: flowUsageCountSchema,
+  estimatedPaidEquivalentSum: flowModelCostSchema.nullable(),
+  estimatedUnclassifiedCount: flowUsageCountSchema,
+  estimatedUnclassifiedSum: flowModelCostSchema.nullable(),
+  unknownEstimatedCostCount: flowUsageCountSchema,
+  matchingAttemptCount: flowUsageCountSchema,
+  otherKnownAttemptCount: flowUsageCountSchema,
+  unassignedAttemptCount: flowUsageCountSchema,
+  matchingExecutionCount: flowUsageCountSchema,
+  otherKnownExecutionCount: flowUsageCountSchema,
+  unassignedExecutionCount: flowUsageCountSchema,
+})
+
+const flowUsageGroupSchema = flowUsageTotalsSchema.extend({
+  provider: flowCodePointStringSchema(80),
+  model: flowCodePointStringSchema(240),
+})
+
+const flowUsageSummarySchema = z.strictObject({
+  total: flowUsageTotalsSchema,
+  groups: z.array(flowUsageGroupSchema).max(10_000),
+})
+
+function flowUsageFilterSchema(maxCodePoints: number) {
+  return flowCodePointStringSchema(maxCodePoints).refine(
+    (value) => value.trim().length > 0 && value === value.trim()
+  )
+}
+
+export const flowUsageSummaryInputSchema = z
+  .strictObject({
+    fromAt: flowUtcMicrosecondSchema,
+    toAt: flowUtcMicrosecondSchema,
+    provider: flowUsageFilterSchema(80).optional(),
+    model: flowUsageFilterSchema(240).optional(),
+    workflowId: flowOpaqueIdSchema.optional(),
+  })
+  .superRefine((input, ctx) => {
+    const fromAt = Date.parse(input.fromAt)
+    const toAt = Date.parse(input.toAt)
+    const micros = (value: string) => Number(value.slice(20, 26))
+    const durationMicros =
+      (toAt - fromAt) * 1000 + (micros(input.toAt) % 1000) - (micros(input.fromAt) % 1000)
+    if (durationMicros <= 0 || durationMicros > 31 * 24 * 60 * 60 * 1_000_000) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['toAt'],
+        message: 'Usage window must be at most 31 days',
+      })
+    }
+  })
+
+export const flowUsageSummaryResponseSchema = z
+  .strictObject({
+    workspaceId: flowOpaqueIdSchema,
+    status: z.enum(['ready', 'unconfigured']),
+    scope: z.enum(['tenant', 'workflow']),
+    workflowId: flowConversationOpaque160Schema.nullable(),
+    summary: flowUsageSummarySchema.nullable(),
+  })
+  .superRefine((response, ctx) => {
+    if ((response.status === 'unconfigured') !== (response.summary === null)) {
+      ctx.addIssue({ code: 'custom', path: ['summary'], message: 'Usage summary status mismatch' })
+    }
+    if ((response.scope === 'workflow') !== (response.workflowId !== null)) {
+      ctx.addIssue({ code: 'custom', path: ['workflowId'], message: 'Usage scope mismatch' })
+    }
+  })
+
 export type FlowDialogueCursor = z.infer<typeof flowDialogueCursorSchema>
 export type FlowTurnCursor = z.infer<typeof flowTurnCursorSchema>
 export type FlowConversationList = z.infer<typeof flowConversationListResponseSchema>
 export type FlowConversationDetail = z.infer<typeof flowConversationDetailResponseSchema>
 export type FlowConversationTurns = z.infer<typeof flowConversationTurnsResponseSchema>
+export type FlowUsageSummaryInput = z.infer<typeof flowUsageSummaryInputSchema>
+export type FlowUsageSummary = z.infer<typeof flowUsageSummaryResponseSchema>
 
 export const flowBlaPackagePreviewInputSchema = z.strictObject({
   payload: z.string(),
@@ -253,6 +371,51 @@ export const flowBlaPackagePreviewResponseSchema = z.strictObject({
 export type FlowBlaPackagePreview = z.infer<typeof flowBlaPackagePreviewResponseSchema>
 export type FlowBlaPackagePreviewInput = z.infer<typeof flowBlaPackagePreviewInputSchema>
 export type FlowBlaPackagePreviewRequest = FlowWorkspaceSummaryRequest & FlowBlaPackagePreviewInput
+
+const FLOW_WORKBENCH_CORPUS = 'e7c60062513c60ba307543e2a920e37a5ac9f060a043890e791c03b249a097f6'
+const FLOW_WORKBENCH_PACKAGE = '79a05edcd223971a56aad39fd9bc622384feb67e3890fbabfa6c2d3602a5be4f'
+const FLOW_WORKBENCH_SUITE = '79853c73a49d69790eab6de692d0f69c16118cbceb5c79f403a97fdee3e73a02'
+
+export const flowBlaWorkbenchInputSchema = z.strictObject({
+  fixtureId: z.literal('product-demo'),
+  expectedCorpusSemanticHash: z.literal(FLOW_WORKBENCH_CORPUS),
+  mode: z.literal('scripted'),
+})
+
+const flowWorkbenchSnapshotSchema = z.strictObject({
+  boundary: flowTurnBoundarySchema,
+  activeFlowId: flowConversationOpaque160Schema,
+  activeStepId: flowConversationOpaque160Schema,
+  activeStatus: flowConversationOpaque160Schema,
+})
+
+const flowWorkbenchActionSchema = z.strictObject({
+  semanticActionName: flowConversationOpaque160Schema,
+  semanticActionVersion: flowSafeIntegerSchema.min(1),
+  executionMode: z.enum(['fixture', 'virtualized']),
+  resultCode: flowConversationOpaque160Schema,
+})
+
+export const flowBlaWorkbenchResponseSchema = z
+  .strictObject({
+    workspaceId: flowOpaqueIdSchema,
+    fixtureId: z.literal('product-demo'),
+    mode: z.literal('scripted'),
+    corpusSemanticHash: z.literal(FLOW_WORKBENCH_CORPUS),
+    packageSha256: z.literal(FLOW_WORKBENCH_PACKAGE),
+    suiteSha256: z.literal(FLOW_WORKBENCH_SUITE),
+    noEffect: z.literal(true),
+    snapshots: z.array(flowWorkbenchSnapshotSchema).length(5),
+    actions: z.array(flowWorkbenchActionSchema).length(10),
+  })
+  .refine((result) => {
+    const last = result.snapshots.at(-1)
+    return last?.boundary === 'idle' && last.activeStatus === 'completed'
+  }, 'Workbench must complete at an idle boundary')
+
+export type FlowBlaWorkbench = z.infer<typeof flowBlaWorkbenchResponseSchema>
+export type FlowBlaWorkbenchInput = z.infer<typeof flowBlaWorkbenchInputSchema>
+export type FlowBlaWorkbenchRequest = FlowWorkspaceSummaryRequest & FlowBlaWorkbenchInput
 
 export const flowModelLabAssertionSchema = z.strictObject({
   organizationId: flowOpaqueIdSchema,

@@ -58,6 +58,24 @@ export const flowWorkspaceOperations = {
     principalKinds: ['session'],
     capability: 'none',
   }),
+  // permission-group-exempt: operator-owned scripted fixture has no module capability.
+  blaWorkbenchRun: defineWorkspaceOperation({
+    id: 'flow.workspace.bla.workbench.run',
+    minimumRole: 'admin',
+    workspaceApiKey: 'deny',
+    // principal-kind-parity-exempt: Workbench is a native operator session action only.
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
+  // permission-group-exempt: operator-only usage evidence follows workspace administration.
+  usageSummary: defineWorkspaceOperation({
+    id: 'flow.workspace.usage.summary.read',
+    minimumRole: 'admin',
+    workspaceApiKey: 'deny',
+    // principal-kind-parity-exempt: usage evidence is a native operator session action only.
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
 } as const
 
 export const flowModelLabOperations = {

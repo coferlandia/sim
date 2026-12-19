@@ -100,12 +100,24 @@ export function FlowWorkspaceSummary({ workspaceId }: FlowWorkspaceSummaryProps)
         </div>
 
         {data.status === 'ready' && (
-          <div className='mt-5'>
+          <div className='mt-5 flex flex-wrap gap-2'>
             <Link
               href={`/workspace/${workspaceId}/flow/conversations`}
               className='inline-flex rounded-md border border-[var(--border)] px-3 py-2 text-[var(--text-primary)] text-sm transition-colors hover:bg-[var(--surface-2)]'
             >
               Conversations
+            </Link>
+            <Link
+              href={`/workspace/${workspaceId}/flow/workbench`}
+              className='inline-flex rounded-md border border-[var(--border)] px-3 py-2 text-[var(--text-primary)] text-sm transition-colors hover:bg-[var(--surface-2)]'
+            >
+              Workbench
+            </Link>
+            <Link
+              href={`/workspace/${workspaceId}/flow/usage`}
+              className='inline-flex rounded-md border border-[var(--border)] px-3 py-2 text-[var(--text-primary)] text-sm transition-colors hover:bg-[var(--surface-2)]'
+            >
+              Usage
             </Link>
           </div>
         )}

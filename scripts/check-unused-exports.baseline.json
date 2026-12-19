@@ -3703,7 +3703,6 @@
   "apps/sim/lib/api/contracts/v2/workflows.ts#v2WorkflowDeploymentSchema",
   "apps/sim/lib/api/contracts/v2/workflows.ts#v2WorkflowDetailSchema",
   "apps/sim/lib/api/contracts/v2/workflows.ts#v2WorkflowEdgeSchema",
-  "apps/sim/lib/api/contracts/v2/workflows.ts#v2WorkflowExportPayloadSchema",
   "apps/sim/lib/api/contracts/v2/workflows.ts#v2WorkflowFolderSchema",
   "apps/sim/lib/api/contracts/v2/workflows.ts#v2WorkflowListItemSchema",
   "apps/sim/lib/api/contracts/v2/workflows.ts#v2WorkflowOperationSchema",

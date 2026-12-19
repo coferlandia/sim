@@ -666,11 +666,12 @@ async function migrateCredentialIds(
  */
 export async function loadWorkflowFromNormalizedTables(
   workflowId: string,
-  externalTx?: DbOrTx
+  externalTx?: DbOrTx,
+  options: { persistMigrations?: boolean } = {}
 ): Promise<NormalizedWorkflowData | null> {
   const raw = await loadWorkflowFromNormalizedTablesRaw(workflowId, externalTx)
   if (!raw) return null
-  return fromRawNormalized(workflowId, raw, externalTx ?? db)
+  return fromRawNormalized(workflowId, raw, externalTx ?? db, options)
 }
 
 /**
@@ -705,26 +706,29 @@ export async function loadWorkflowsFromNormalizedTables(
 export async function fromRawNormalized(
   workflowId: string,
   raw: RawNormalizedWorkflow,
-  executor: DbOrTx
+  executor: DbOrTx,
+  options: { persistMigrations?: boolean } = {}
 ): Promise<NormalizedWorkflowData> {
   return migrateRawNormalized(
     workflowId,
     raw,
-    readCredentialIdsByAccount(executor, raw.workspaceId)
+    readCredentialIdsByAccount(executor, raw.workspaceId),
+    options
   )
 }
 
 async function migrateRawNormalized(
   workflowId: string,
   raw: RawNormalizedWorkflow,
-  credentialIdsByAccount: CredentialIdsByAccount
+  credentialIdsByAccount: CredentialIdsByAccount,
+  options: { persistMigrations?: boolean } = {}
 ): Promise<NormalizedWorkflowData> {
   const { blocks: finalBlocks, migrated } = await applyBlockMigrations(
     raw.blocks,
     credentialIdsByAccount
   )
 
-  if (migrated) {
+  if (migrated && options.persistMigrations !== false) {
     // Deliberate fire-and-forget persistence on the global pool: it must not
     // join (or block) a read transaction this load may be running inside, so
     // it escapes the transaction context instead of tripping the wire.
@@ -1193,7 +1197,8 @@ export async function findPreviousDeploymentVersion(
  */
 export async function getWorkflowDeploymentVersion(
   workflowId: string,
-  version: number | 'active'
+  version: number | 'active',
+  executor: DbOrTx = db
 ): Promise<{
   id: string
   version: number
@@ -1207,7 +1212,7 @@ export async function getWorkflowDeploymentVersion(
     version === 'active'
       ? eq(workflowDeploymentVersion.isActive, true)
       : eq(workflowDeploymentVersion.version, version)
-  const [row] = await db
+  const [row] = await executor
     .select({
       id: workflowDeploymentVersion.id,
       version: workflowDeploymentVersion.version,

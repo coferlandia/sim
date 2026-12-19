@@ -18,7 +18,12 @@ vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
 import { ApiClientError } from '@/lib/api/client/errors'
 import { FlowWorkspaceSummary } from '@/app/workspace/[workspaceId]/flow/flow-workspace-summary'
-import { useFlowWorkspaceSummary, useInitializeFlowWorkspace } from '@/hooks/queries/flow'
+import {
+  useFlowBlaWorkbench,
+  useFlowUsageSummary,
+  useFlowWorkspaceSummary,
+  useInitializeFlowWorkspace,
+} from '@/hooks/queries/flow'
 
 const mockRequestJson = apiClientRequestMockFns.mockRequestJson
 
@@ -70,6 +75,54 @@ async function flush() {
 afterEach(() => {
   mockRequestJson.mockReset()
   authClientMockFns.mockUseSession.mockReset()
+})
+
+describe('Flow Usage and Workbench session isolation', () => {
+  it('reads Usage again on a session change without exposing the prior result', async () => {
+    let userId = 'user-1'
+    const input = { fromAt: '2026-12-01T00:00:00Z', toAt: '2026-12-02T00:00:00Z' }
+    const ready = { workspaceId: 'workspace-a', status: 'ready' }
+    const unconfigured = { workspaceId: 'workspace-a', status: 'unconfigured' }
+    mockRequestJson.mockResolvedValueOnce(ready).mockResolvedValueOnce(unconfigured)
+    const hook = renderHookWithClient(() => useFlowUsageSummary('workspace-a', userId, input))
+    try {
+      await flush()
+      expect(hook.result().data).toEqual(ready)
+      userId = 'user-2'
+      hook.rerender()
+      expect(hook.result().data).toBeUndefined()
+      await flush()
+      expect(hook.result().data).toEqual(unconfigured)
+    } finally {
+      hook.unmount()
+    }
+  })
+
+  it('keeps a late Workbench result within the session that ran it', async () => {
+    let userId = 'user-1'
+    let resolveRun: ((result: unknown) => void) | undefined
+    mockRequestJson.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRun = resolve
+        })
+    )
+    const hook = renderHookWithClient(() => useFlowBlaWorkbench('workspace-a', userId))
+    try {
+      act(() => hook.result().run())
+      await flush()
+      expect(hook.result().isPending).toBe(true)
+      userId = 'user-2'
+      hook.rerender()
+      await flush()
+      expect(hook.result().isPending).toBe(false)
+      resolveRun?.({ workspaceId: 'workspace-a', noEffect: true })
+      await flush()
+      expect(hook.result().result).toBeUndefined()
+    } finally {
+      hook.unmount()
+    }
+  })
 })
 
 describe('useFlowWorkspaceSummary', () => {
