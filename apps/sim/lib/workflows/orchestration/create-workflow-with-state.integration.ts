@@ -263,6 +263,7 @@ describe('createWorkflowWithState against PostgreSQL', () => {
     expect(blocks.map(({ name }) => name).sort()).toEqual(['Imported function', 'Imported start'])
     const edges = await db
       .select({
+        id: workflowEdges.id,
         sourceBlockId: workflowEdges.sourceBlockId,
         targetBlockId: workflowEdges.targetBlockId,
         sourceHandle: workflowEdges.sourceHandle,
@@ -277,7 +278,7 @@ describe('createWorkflowWithState against PostgreSQL', () => {
       sourceHandle: null,
       targetHandle: null,
     })
-    expect(edges[0]?.sourceBlockId).not.toBe('legacy-edge')
+    expect(edges[0]?.id).not.toBe('legacy-edge')
   })
 
   for (const failure of ['graph', 'variables'] as const) {
