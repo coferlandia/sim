@@ -22,14 +22,13 @@ vi.mock('@/blocks/registry-maps', async () => {
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
 import { requestJson } from '@/lib/api/client/request'
-import type { WorkflowStateContractInput } from '@/lib/api/contracts/workflows'
 import {
   parseWorkflowJson,
   persistImportedWorkflow,
   sanitizePathSegment,
 } from '@/lib/workflows/operations/import-export'
 
-apiClientRequestMockFns.mockRequestJson.mockResolvedValue({})
+apiClientRequestMockFns.mockRequestJson.mockResolvedValue({ id: 'wf-1', name: 'Imported Workflow' })
 
 function createLegacyState() {
   return {
@@ -148,17 +147,9 @@ it('preserves variable permissions and the dormant selector through import', asy
       },
     },
   })
-  const createWorkflow = vi.fn().mockResolvedValue({ id: 'imported-workflow' })
-  await expect(
-    persistImportedWorkflow({
-      content,
-      filename: 'workflow.json',
-      workspaceId: 'ws-1',
-      createWorkflow,
-    })
-  ).resolves.toMatchObject({ workflowId: 'imported-workflow' })
-  const written = vi.mocked(requestJson).mock.calls.at(-1)?.[1].body as WorkflowStateContractInput
-  expect(Object.values(written.blocks)).toContainEqual(
+  const { data, errors } = parseWorkflowJson(content)
+  expect(errors).toEqual([])
+  expect(Object.values(data?.blocks ?? {})).toContainEqual(
     expect.objectContaining({
       type: 'agent',
       subBlocks: expect.objectContaining({ tools }),
@@ -183,28 +174,26 @@ describe('persistImportedWorkflow description handling', () => {
   }
 
   async function importWithContent(content: string, descriptionOverride?: string) {
-    const createWorkflow = vi.fn().mockResolvedValue({ id: 'wf-1' })
     await persistImportedWorkflow({
       content,
       filename: 'imported-workflow.json',
       workspaceId: 'ws-1',
       descriptionOverride,
-      createWorkflow,
     })
-    return createWorkflow.mock.calls[0][0].description as string
+    return vi.mocked(requestJson).mock.calls.at(-1)?.[1].body
   }
 
   it('scrubs placeholder metadata descriptions to an empty string', async () => {
-    expect(await importWithContent(buildContent('New workflow'))).toBe('')
+    expect(await importWithContent(buildContent('New workflow'))).toMatchObject({ description: '' })
     expect(
       await importWithContent(buildContent('Your first workflow - start building here!'))
-    ).toBe('')
+    ).toMatchObject({ description: '' })
   })
 
   it('falls back to meaningful metadata when the override is a placeholder', async () => {
-    expect(await importWithContent(buildContent('Metadata description'), 'New workflow')).toBe(
-      'Metadata description'
-    )
+    expect(
+      await importWithContent(buildContent('Metadata description'), 'New workflow')
+    ).toMatchObject({ description: 'Metadata description' })
   })
 })
 

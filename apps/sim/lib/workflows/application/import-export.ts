@@ -33,6 +33,8 @@ export interface ImportWorkflowInput extends MappedImportOptions {
   previewFingerprint?: string
   workspaceId: string
   folderPath?: string
+  folderId?: string
+  sortOrder?: number
   name?: string
   description?: string
   workflow: string | Record<string, unknown>
@@ -91,7 +93,18 @@ export const importWorkflow = defineAuthorizedWorkflowUseCase({
       const result = await applyMappedWorkflowImport(principal, input, context)
       return { ...result, warnings: [] }
     }
-    const resolution = await resolveWorkflowFolderPath(context.workspaceId, input.folderPath ?? '/')
+    const resolution = input.folderId
+      ? {
+          folderId: input.folderId,
+          index: await loadActiveFolderPathIndex(context.workspaceId, 'workflow', undefined, {
+            maxRows: MAX_FOLDERS_PER_WORKSPACE,
+          }),
+        }
+      : await resolveWorkflowFolderPath(context.workspaceId, input.folderPath ?? '/')
+    if (input.folderId && !resolution.index.pathById.has(input.folderId)) {
+      throw new OrchestrationError('validation', 'Target folder not found')
+    }
+    const folderPath = workflowFolderPathForId(resolution.index, resolution.folderId)
 
     const attribution = resolvePrincipalAttribution(principal, {
       workspaceBillingOwnerUserId: context.billedAccountUserId,
@@ -99,6 +112,7 @@ export const importWorkflow = defineAuthorizedWorkflowUseCase({
     const result = await importWorkflowIntoWorkspaceTransition({
       workspaceId: context.workspaceId,
       folderId: resolution.folderId ?? undefined,
+      sortOrder: input.sortOrder,
       name: input.name,
       description: input.description,
       workflow: input.workflow,
@@ -111,7 +125,7 @@ export const importWorkflow = defineAuthorizedWorkflowUseCase({
     }
     return {
       workflow: result.workflow,
-      folderPath: workflowFolderPathForId(resolution.index, result.workflow.folderId),
+      folderPath,
       warnings: result.warnings,
     }
   },

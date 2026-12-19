@@ -16,6 +16,7 @@ import {
 } from '@/lib/api/contracts/v1/workflows'
 import { workflowStateSchema } from '@/lib/api/contracts/workflows'
 import { serializeZodIssues } from '@/lib/api/server'
+import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { collectStrippedWorkspaceBindings } from '@/lib/workflows/credentials/extractor'
 import { parseWorkflowJson } from '@/lib/workflows/operations/import-export'
 import {
@@ -40,7 +41,7 @@ const logger = createLogger('WorkflowImportOperation')
  * Server-only import orchestration shared by the v1 and v2 import routes: both
  * surfaces must land byte-identical data for the same payload, so the whole
  * pipeline — payload parse, state validation, normalization, transactional
- * persistence with rollback, custom-tool extraction — lives here and the routes
+ * persistence, custom-tool extraction — lives here and the routes
  * only authenticate and render their own envelopes.
  */
 
@@ -58,6 +59,7 @@ const TRUNCATION_SUFFIX = '...'
 export interface ImportWorkflowParams {
   workspaceId: string
   folderId?: string
+  sortOrder?: number
   /** Explicit name override; wins over payload metadata. */
   name?: string
   /** Explicit description override; wins over payload metadata. */
@@ -284,7 +286,17 @@ async function executeImportWorkflowIntoWorkspace(
   const stateValidation = workflowStateSchema.safeParse({ ...parsedState, variables })
   if (!stateValidation.success) {
     const issue = stateValidation.error.issues[0]
-    const path = issue?.path.join('.')
+    const path = issue?.path
+      .map((part, index, parts) => {
+        const parent = parts[index - 1]
+        return parent === 'subBlocks' ||
+          parent === 'variables' ||
+          parent === 'outputs' ||
+          parent === 'canonicalModes'
+          ? '*'
+          : part
+      })
+      .join('.')
     return {
       success: false,
       status: 400,
@@ -341,83 +353,56 @@ async function executeImportWorkflowIntoWorkspace(
     params.description
   )
 
-  const created = await createWorkflow({
-    name,
-    description,
-    workspaceId,
-    folderId,
-    deduplicate: true,
-    userId,
-    requestId,
-  })
-
-  if (!created.success || !created.workflow) {
-    const status =
-      created.errorCode === 'conflict' ? 409 : created.errorCode === 'validation' ? 400 : 500
-    return { success: false, status, error: created.error ?? 'Failed to create workflow' }
-  }
-
-  const workflowId = created.workflow.id
-
-  /**
-   * The graph and the variables are written in one transaction so an import
-   * can never half-land, and any failure deletes the shell row created above
-   * — a caller that receives an error must not be left with a partially
-   * imported workflow in their workspace.
-   */
+  let created: PerformCreateWorkflowResult
   try {
-    await db.transaction(async (tx) => {
-      const saveResult = await saveWorkflowToNormalizedTables(
-        workflowId,
-        workflowState,
-        /**
-         * The same subject the pre-check above used. The pre-check stays because
-         * it renders this door's own 403 before the shell workflow row is
-         * created — a refusal after that point would have to roll the row back —
-         * and the two agree by construction: both read `capabilityUserId`, and
-         * an import with no governed user passes `null` to both.
-         */
-        { workspaceId, subjectUserId: capabilityUserId ?? null },
-        tx
-      )
-      if (!saveResult.success) {
-        throw new Error(saveResult.error || 'Failed to save workflow state')
-      }
-
-      if (Object.keys(variables).length > 0) {
-        await tx
-          .update(workflow)
-          .set({ variables, updatedAt: new Date() })
-          .where(eq(workflow.id, workflowId))
-      }
+    created = await createWorkflow({
+      name,
+      description,
+      workspaceId,
+      folderId,
+      sortOrder: params.sortOrder,
+      deduplicate: true,
+      userId,
+      requestId,
+      async writeGraph(tx, workflowId) {
+        await assertFolderMutable(folderId ?? null, tx)
+        const saved = await saveWorkflowToNormalizedTables(
+          workflowId,
+          workflowState,
+          { workspaceId, subjectUserId: capabilityUserId ?? null },
+          tx
+        )
+        if (!saved.success) throw new Error(saved.error ?? 'Failed to save workflow state')
+        if (Object.keys(variables).length > 0) {
+          await tx
+            .update(workflow)
+            .set({ variables, updatedAt: new Date() })
+            .where(eq(workflow.id, workflowId))
+        }
+      },
     })
   } catch (error) {
-    logger.error('Failed to persist imported workflow, rolling back', {
-      requestId,
-      workflowId,
-      error: getErrorMessage(error, 'Unknown error'),
-    })
-    /**
-     * The rollback runs under the same conditions that just failed the write,
-     * so it can fail too. Losing it must not turn into an unlogged orphan:
-     * the caller still gets a 500, but the id is recorded loudly enough to
-     * clean up.
-     */
-    try {
-      await db.delete(workflow).where(eq(workflow.id, workflowId))
-    } catch (rollbackError) {
-      logger.error(
-        `Rollback failed, workflow ${workflowId} is orphaned in workspace ${workspaceId}`,
-        {
-          requestId,
-          workflowId,
-          workspaceId,
-          error: getErrorMessage(rollbackError, 'Unknown error'),
-        }
-      )
+    if (error instanceof FolderLockedError) {
+      return { success: false, status: error.status, error: error.message }
+    }
+    const classified = asOrchestrationError(error)
+    if (classified && classified.code !== 'internal') throw classified
+    logger.error('Failed to persist imported workflow', { requestId, error })
+    return { success: false, status: 500, error: 'Failed to save workflow state' }
+  }
+
+  if (!created.success || !created.workflow) {
+    if (created.errorCode === 'conflict' || created.errorCode === 'validation') {
+      return {
+        success: false,
+        status: created.errorCode === 'conflict' ? 409 : 400,
+        error: created.error ?? 'Failed to create workflow',
+      }
     }
     return { success: false, status: 500, error: 'Failed to save workflow state' }
   }
+
+  const workflowId = created.workflow.id
 
   /**
    * Matches the canonical state-write path: agent blocks may carry inline

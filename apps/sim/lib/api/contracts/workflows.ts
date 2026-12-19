@@ -801,6 +801,26 @@ export const putWorkflowNormalizedStateContract = defineRouteContract({
   },
 })
 
+export const importWorkflowContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/workflows/import',
+  body: z.object({
+    workflow: z.string().min(1),
+    workspaceId: z.string().min(1),
+    folderId: z.string().min(1).optional(),
+    sortOrder: z.number().int().optional(),
+    name: requiredFieldSchema('Name is required'),
+    description: z.string(),
+  }),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      id: z.string(),
+      name: z.string(),
+    }),
+  },
+})
+
 export const createWorkflowContract = defineRouteContract({
   method: 'POST',
   path: '/api/workflows',
