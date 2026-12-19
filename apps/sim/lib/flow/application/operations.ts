@@ -67,6 +67,15 @@ export const flowWorkspaceOperations = {
     principalKinds: ['session'],
     capability: 'none',
   }),
+  // permission-group-exempt: fixture-only Flow demo publication is operator administration.
+  blaDemoPublish: defineWorkspaceOperation({
+    id: 'flow.workspace.bla.demo.publish',
+    minimumRole: 'admin',
+    workspaceApiKey: 'deny',
+    // principal-kind-parity-exempt: publication requires a fresh native operator session.
+    principalKinds: ['session'],
+    capability: 'none',
+  }),
   // permission-group-exempt: operator-only usage evidence follows workspace administration.
   usageSummary: defineWorkspaceOperation({
     id: 'flow.workspace.usage.summary.read',
