@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { noInputSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
+  flowBlaDemoPublicationInputSchema,
+  flowBlaDemoPublicationResponseSchema,
   flowBlaPackagePreviewInputSchema,
   flowBlaPackagePreviewResponseSchema,
   flowBlaWorkbenchInputSchema,
@@ -71,6 +73,18 @@ export const runFlowBlaWorkbenchContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: flowBlaWorkbenchResponseSchema,
+  },
+})
+
+export const publishFlowBlaDemoContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/flow/workspaces/[workspaceId]/bla-demo-publication',
+  params: z.strictObject({ workspaceId: flowOpaqueIdSchema }),
+  query: noInputSchema,
+  body: flowBlaDemoPublicationInputSchema,
+  response: {
+    mode: 'json',
+    schema: flowBlaDemoPublicationResponseSchema,
   },
 })
 

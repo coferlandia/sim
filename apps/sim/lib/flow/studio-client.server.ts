@@ -3,6 +3,8 @@ import { generateId } from '@sim/utils/id'
 import { readResponseToBufferWithLimit } from '@/lib/core/utils/stream-limits'
 import { getFlowStudioEnabledConfig } from '@/lib/flow/config.server'
 import {
+  type FlowBlaDemoPublication,
+  type FlowBlaDemoPublicationInput,
   type FlowBlaPackagePreview,
   type FlowBlaPackagePreviewRequest,
   type FlowBlaWorkbench,
@@ -22,6 +24,7 @@ import {
   type FlowWorkspaceReady,
   type FlowWorkspaceSummary,
   type FlowWorkspaceSummaryRequest,
+  flowBlaDemoPublicationResponseSchema,
   flowBlaPackagePreviewResponseSchema,
   flowBlaWorkbenchInputSchema,
   flowBlaWorkbenchResponseSchema,
@@ -39,6 +42,7 @@ import {
   flowModelLabSnapshotInputSchema,
   flowModelLabSnapshotSchema,
   flowModelLabVersionSchema,
+  flowNativeInstallProvenanceSchema,
   flowTurnCursorSchema,
   flowUsageSummaryInputSchema,
   flowUsageSummaryResponseSchema,
@@ -62,10 +66,12 @@ import {
   FlowStudioUnavailableError,
   FlowStudioWorkspaceNotFoundError,
 } from '@/lib/flow/errors'
+import type { VerifiedNativeImportEvidence } from '@/lib/workflows/application/verify-mapped-import-evidence'
 
 const FLOW_STUDIO_SUMMARY_PATH = '/internal/studio/workspace-summary'
 const FLOW_STUDIO_INITIALIZE_PATH = '/internal/studio/workspace-initialize'
 const FLOW_STUDIO_BLA_PREVIEW_PATH = '/internal/studio/bla-package-preview'
+const FLOW_STUDIO_BLA_DEMO_PUBLICATION_PATH = '/internal/studio/bla-demo-publication'
 const FLOW_STUDIO_BLA_WORKBENCH_PATH = '/internal/studio/bla-workbench-run'
 const FLOW_STUDIO_CONVERSATION_LIST_PATH = '/internal/studio/conversation-list'
 const FLOW_STUDIO_CONVERSATION_DETAIL_PATH = '/internal/studio/conversation-detail'
@@ -77,6 +83,13 @@ const FLOW_BLA_PACKAGE_MAX_PAYLOAD_BYTES = 1024 * 1024
 const FLOW_BLA_PREVIEW_WIRE_MAX_BYTES = 6 * 1024 * 1024 + 4096
 const FLOW_CONVERSATION_REQUEST_MAX_BYTES = 8192
 const FLOW_CONVERSATION_RESPONSE_MAX_BYTES = 512 * 1024
+
+interface FlowBlaDemoPublicationRequest
+  extends FlowWorkspaceSummaryRequest,
+    FlowBlaDemoPublicationInput {
+  destinationWorkflowId: string
+  provenance: VerifiedNativeImportEvidence
+}
 
 function statusError(status: number): Error {
   if (status === 404) return new FlowStudioWorkspaceNotFoundError()
@@ -359,6 +372,122 @@ export async function requestFlowBlaPackagePreview(
     return parsed.data
   } catch (error) {
     if (isSanitizedFlowBlaPreviewError(error)) throw error
+    throw new FlowStudioInternalError()
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+/** Publishes only provenance produced by Sim's native mapped-import verifier. */
+export async function requestFlowBlaDemoPublication(
+  request: FlowBlaDemoPublicationRequest
+): Promise<FlowBlaDemoPublication> {
+  const config = getFlowStudioEnabledConfig()
+  if (request.organizationId !== config.organizationId) throw new FlowStudioUnavailableError()
+
+  const assertion = flowWorkspaceAssertionSchema.safeParse({
+    organizationId: request.organizationId,
+    workspaceId: request.workspaceId,
+    actorUserId: request.actorUserId,
+    requestId: generateId(),
+  })
+  const provenance = flowNativeInstallProvenanceSchema.safeParse({
+    sourceWorkspaceId: request.provenance.sourceWorkspaceId,
+    sourceWorkflowId: request.provenance.sourceWorkflowId,
+    sourceVersion: request.provenance.sourceVersion,
+    sourceExportSha256: request.provenance.sourceExportSha256,
+    destinationWorkspaceId: request.provenance.destinationWorkspaceId,
+    destinationWorkflowId: request.provenance.destinationWorkflowId,
+    requestId: request.provenance.requestId,
+    requestHash: request.provenance.requestHash,
+    operationId: request.provenance.operationId,
+    previewFingerprint: request.provenance.previewFingerprint,
+    mappingSha256: request.provenance.mappingSha256,
+    destinationDraftFingerprint: request.provenance.destinationDraftSha256,
+  })
+  const routeVersionId = flowCanonicalUuidSchema.safeParse(request.expectedRouteVersionId)
+  if (
+    !assertion.success ||
+    !provenance.success ||
+    !routeVersionId.success ||
+    provenance.data.destinationWorkspaceId !== request.workspaceId ||
+    provenance.data.destinationWorkflowId !== request.destinationWorkflowId
+  ) {
+    throw new FlowStudioUnavailableError()
+  }
+
+  const controller = new AbortController()
+  const timeout = setTimeout(
+    () => controller.abort(new Error('Flow Studio request timed out')),
+    FLOW_STUDIO_TIMEOUT_MS
+  )
+
+  try {
+    const url = new URL(FLOW_STUDIO_BLA_DEMO_PUBLICATION_PATH, config.baseUrl).toString()
+    let response: Response
+    try {
+      // egress-direct: Flow Studio is operator-owned Sim infrastructure, not tenant-routed egress.
+      response = await fetch(url, {
+        method: 'POST',
+        redirect: 'error',
+        signal: controller.signal,
+        headers: {
+          accept: 'application/json',
+          authorization: `Bearer ${config.adminToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          assertion: assertion.data,
+          provenance: {
+            sourceWorkspaceId: provenance.data.sourceWorkspaceId,
+            sourceWorkflowId: provenance.data.sourceWorkflowId,
+            sourceVersion: provenance.data.sourceVersion,
+            sourceExportSha256: provenance.data.sourceExportSha256,
+            destinationWorkspaceId: provenance.data.destinationWorkspaceId,
+            destinationWorkflowId: provenance.data.destinationWorkflowId,
+            requestId: provenance.data.requestId,
+            requestHash: provenance.data.requestHash,
+            operationId: provenance.data.operationId,
+            previewFingerprint: provenance.data.previewFingerprint,
+            mappingSha256: provenance.data.mappingSha256,
+            destinationDraftFingerprint: provenance.data.destinationDraftFingerprint,
+          },
+          expectedRouteVersionId: routeVersionId.data,
+        }),
+      })
+    } catch {
+      throw new FlowStudioUnavailableError()
+    }
+
+    if (!response.ok) {
+      await discardResponseBody(response, controller.signal)
+      throw statusError(response.status)
+    }
+
+    let body: Buffer
+    try {
+      body = await readResponseToBufferWithLimit(response, {
+        maxBytes: FLOW_STUDIO_MAX_RESPONSE_BYTES,
+        label: 'Flow Studio BLA publication response',
+        signal: controller.signal,
+        requestMethod: 'POST',
+      })
+    } catch {
+      throw new FlowStudioUnavailableError()
+    }
+
+    const parsed = flowBlaDemoPublicationResponseSchema.safeParse(decodeFlowStudioJson(body))
+    if (
+      !parsed.success ||
+      parsed.data.workspaceId !== request.workspaceId ||
+      parsed.data.workflowId !== request.destinationWorkflowId ||
+      parsed.data.routeVersionId !== request.expectedRouteVersionId
+    ) {
+      throw new FlowStudioUnavailableError()
+    }
+    return parsed.data
+  } catch (error) {
+    if (isSanitizedFlowStudioError(error)) throw error
     throw new FlowStudioInternalError()
   } finally {
     clearTimeout(timeout)

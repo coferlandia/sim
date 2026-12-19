@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { v2ImportWorkflowBaseBodySchema } from '@/lib/api/contracts/v2/workflows'
 
 /** Flow 306-A OpaqueId: printable non-space ASCII, bounded for the private assertion boundary. */
 export const flowOpaqueIdSchema = z
@@ -371,6 +372,45 @@ export const flowBlaPackagePreviewResponseSchema = z.strictObject({
 export type FlowBlaPackagePreview = z.infer<typeof flowBlaPackagePreviewResponseSchema>
 export type FlowBlaPackagePreviewInput = z.infer<typeof flowBlaPackagePreviewInputSchema>
 export type FlowBlaPackagePreviewRequest = FlowWorkspaceSummaryRequest & FlowBlaPackagePreviewInput
+
+export const flowBlaDemoPublicationInputSchema = z.strictObject({
+  sourceWorkspaceId: flowOpaqueIdSchema,
+  sourceWorkflowId: flowOpaqueIdSchema,
+  requestId: z.enum(['h1-bla-product-demo-v1-client-a', 'h1-bla-product-demo-v1-client-b']),
+  expectedRouteVersionId: flowCanonicalUuidSchema,
+  ...v2ImportWorkflowBaseBodySchema.pick({
+    mappings: true,
+    bindings: true,
+    dependentValues: true,
+  }).shape,
+})
+
+export const flowNativeInstallProvenanceSchema = z.strictObject({
+  sourceWorkspaceId: flowOpaqueIdSchema,
+  sourceWorkflowId: flowOpaqueIdSchema,
+  sourceVersion: flowSafeIntegerSchema.min(1),
+  sourceExportSha256: flowDigestSchema,
+  destinationWorkspaceId: flowOpaqueIdSchema,
+  destinationWorkflowId: flowOpaqueIdSchema,
+  requestId: flowOpaqueIdSchema,
+  requestHash: flowDigestSchema,
+  operationId: flowOpaqueIdSchema,
+  previewFingerprint: flowDigestSchema,
+  mappingSha256: flowDigestSchema,
+  destinationDraftFingerprint: flowDigestSchema,
+})
+
+export const flowBlaDemoPublicationResponseSchema = z.strictObject({
+  workspaceId: flowOpaqueIdSchema,
+  workflowId: flowOpaqueIdSchema,
+  publicationId: flowCanonicalUuidSchema,
+  publicationVersion: z.literal(1),
+  status: z.literal('active'),
+  routeVersionId: flowCanonicalUuidSchema,
+})
+
+export type FlowBlaDemoPublicationInput = z.infer<typeof flowBlaDemoPublicationInputSchema>
+export type FlowBlaDemoPublication = z.infer<typeof flowBlaDemoPublicationResponseSchema>
 
 const FLOW_WORKBENCH_CORPUS = 'e7c60062513c60ba307543e2a920e37a5ac9f060a043890e791c03b249a097f6'
 const FLOW_WORKBENCH_PACKAGE = '79a05edcd223971a56aad39fd9bc622384feb67e3890fbabfa6c2d3602a5be4f'

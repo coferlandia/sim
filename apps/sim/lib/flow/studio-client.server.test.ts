@@ -12,8 +12,10 @@ vi.mock('@/lib/flow/config.server', () => ({
 import {
   flowConversationListResponseSchema,
   flowConversationTurnsResponseSchema,
+  flowNativeInstallProvenanceSchema,
 } from '@/lib/flow/contracts'
 import {
+  requestFlowBlaDemoPublication,
   requestFlowBlaPackagePreview,
   requestFlowBlaWorkbench,
   requestFlowConversationDetail,
@@ -358,6 +360,145 @@ describe('Flow Studio workspace summary client', () => {
       code: 'unavailable',
       message: 'Flow Studio is unavailable',
     })
+  })
+})
+
+describe('Flow Studio BLA demo publication client', () => {
+  beforeEach(() => {
+    resetIdMock()
+    getFlowStudioEnabledConfigMock.mockReturnValue({
+      enabled: true,
+      organizationId: 'operator-org',
+      adminToken: 'server-admin-token',
+      baseUrl: 'https://flow.internal/',
+    })
+  })
+
+  it('sends only verified native import facts to the fixed private publication endpoint', async () => {
+    const response = {
+      workspaceId,
+      workflowId: 'destination-workflow',
+      publicationId: '7be6d84b-636f-447e-b2ab-6c1226c0c775',
+      publicationVersion: 1,
+      status: 'active',
+      routeVersionId: '23fb2276-65fc-45fa-8da7-064e4e49e0f3',
+    }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify(response), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const provenance = {
+      verified: true,
+      sourceWorkspaceId: 'library-workspace',
+      sourceWorkflowId: 'library-workflow',
+      sourceDeploymentVersionId: 'internal-deployment-id',
+      sourceVersion: 1,
+      sourceExportSha256: 'a'.repeat(64),
+      destinationWorkspaceId: workspaceId,
+      destinationWorkflowId: response.workflowId,
+      requestId: 'h1-bla-product-demo-v1-client-a',
+      requestHash: 'b'.repeat(64),
+      operationId: 'operation-id',
+      previewFingerprint: 'c'.repeat(64),
+      mappingSha256: 'd'.repeat(64),
+      destinationDraftSha256: 'e'.repeat(64),
+    }
+    expect(
+      flowNativeInstallProvenanceSchema.safeParse({
+        sourceWorkspaceId: provenance.sourceWorkspaceId,
+        sourceWorkflowId: provenance.sourceWorkflowId,
+        sourceVersion: provenance.sourceVersion,
+        sourceExportSha256: provenance.sourceExportSha256,
+        destinationWorkspaceId: provenance.destinationWorkspaceId,
+        destinationWorkflowId: provenance.destinationWorkflowId,
+        requestId: provenance.requestId,
+        requestHash: provenance.requestHash,
+        operationId: provenance.operationId,
+        previewFingerprint: provenance.previewFingerprint,
+        mappingSha256: provenance.mappingSha256,
+        destinationDraftFingerprint: provenance.destinationDraftSha256,
+      }).success
+    ).toBe(true)
+
+    await expect(
+      requestFlowBlaDemoPublication({
+        organizationId: 'operator-org',
+        workspaceId,
+        actorUserId: 'actor-user',
+        sourceWorkspaceId: 'library-workspace',
+        sourceWorkflowId: 'library-workflow',
+        requestId: provenance.requestId,
+        destinationWorkflowId: response.workflowId,
+        expectedRouteVersionId: response.routeVersionId,
+        provenance,
+      })
+    ).resolves.toEqual(response)
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://flow.internal/internal/studio/bla-demo-publication')
+    expect(init).toMatchObject({ method: 'POST', redirect: 'error' })
+    expect(new Headers(init.headers).get('authorization')).toBe('Bearer server-admin-token')
+    expect(JSON.parse(String(init.body))).toEqual({
+      assertion: {
+        organizationId: 'operator-org',
+        workspaceId,
+        actorUserId: 'actor-user',
+        requestId: expect.any(String),
+      },
+      provenance: {
+        sourceWorkspaceId: 'library-workspace',
+        sourceWorkflowId: 'library-workflow',
+        sourceVersion: 1,
+        sourceExportSha256: 'a'.repeat(64),
+        destinationWorkspaceId: workspaceId,
+        destinationWorkflowId: response.workflowId,
+        requestId: 'h1-bla-product-demo-v1-client-a',
+        requestHash: 'b'.repeat(64),
+        operationId: 'operation-id',
+        previewFingerprint: 'c'.repeat(64),
+        mappingSha256: 'd'.repeat(64),
+        destinationDraftFingerprint: 'e'.repeat(64),
+      },
+      expectedRouteVersionId: response.routeVersionId,
+    })
+    expect(String(init.body)).not.toContain('internal-deployment-id')
+    expect(String(init.body)).not.toContain('server-admin-token')
+  })
+
+  it('refuses an invalid route pin before opening the private transport', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      requestFlowBlaDemoPublication({
+        organizationId: 'operator-org',
+        workspaceId,
+        actorUserId: 'actor-user',
+        sourceWorkspaceId: 'library-workspace',
+        sourceWorkflowId: 'library-workflow',
+        requestId: 'h1-bla-product-demo-v1-client-a',
+        destinationWorkflowId: 'destination-workflow',
+        expectedRouteVersionId: 'caller-selected-route',
+        provenance: {
+          verified: true,
+          sourceWorkspaceId: 'library-workspace',
+          sourceWorkflowId: 'library-workflow',
+          sourceDeploymentVersionId: 'internal-deployment-id',
+          sourceVersion: 1,
+          sourceExportSha256: 'a'.repeat(64),
+          destinationWorkspaceId: workspaceId,
+          destinationWorkflowId: 'destination-workflow',
+          requestId: 'h1-bla-product-demo-v1-client-a',
+          requestHash: 'b'.repeat(64),
+          operationId: 'operation-id',
+          previewFingerprint: 'c'.repeat(64),
+          mappingSha256: 'd'.repeat(64),
+          destinationDraftSha256: 'e'.repeat(64),
+        },
+      })
+    ).rejects.toMatchObject({ name: 'FlowStudioUnavailableError' })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
 
