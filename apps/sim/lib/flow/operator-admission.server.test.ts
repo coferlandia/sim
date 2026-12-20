@@ -1,4 +1,4 @@
-import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
+import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import {
   invitationsCoreMock,
   invitationsCoreMockFns,
@@ -16,7 +16,6 @@ import {
 } from '@/lib/flow/operator-admission.server'
 
 vi.mock('@/lib/invitations/core', () => invitationsCoreMock)
-vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
 
 const mockAcceptInvitation = invitationsCoreMockFns.mockAcceptInvitation
 
@@ -115,7 +114,6 @@ const pendingAdminInvitation = {
 }
 
 afterEach(() => {
-  vi.unstubAllEnvs()
   resetEnvFlagsMock()
 })
 

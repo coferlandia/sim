@@ -1,15 +1,16 @@
+import {
+  organizationAuthorizationMock,
+  organizationAuthorizationMockFns,
+} from '@sim/testing/mocks/organization-authorization.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  requireOrganizationMembership: vi.fn(),
   isFlowOperatorCredentialFreshForMembership: vi.fn(),
   requireFlowOperatorOrganizationAdmission: vi.fn(),
   getFlowStudioConfig: vi.fn(),
 }))
 
-vi.mock('@/lib/core/application/organization-authorization', () => ({
-  requireOrganizationMembership: mocks.requireOrganizationMembership,
-}))
+vi.mock('@/lib/core/application/organization-authorization', () => organizationAuthorizationMock)
 vi.mock('@/lib/flow/config.server', () => ({ getFlowStudioConfig: mocks.getFlowStudioConfig }))
 vi.mock('@/lib/flow/operator-admission.server', () => ({
   isFlowOperatorCredentialFreshForMembership: mocks.isFlowOperatorCredentialFreshForMembership,
@@ -30,7 +31,7 @@ describe('authorizeFlowWorkspace', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     mocks.getFlowStudioConfig.mockReturnValue({ enabled: true, organizationId: 'organization-1' })
-    mocks.requireOrganizationMembership.mockResolvedValue(undefined)
+    organizationAuthorizationMockFns.mockRequireOrganizationMembership.mockResolvedValue(undefined)
     mocks.isFlowOperatorCredentialFreshForMembership.mockResolvedValue(true)
   })
 

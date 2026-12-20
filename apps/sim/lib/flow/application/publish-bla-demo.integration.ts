@@ -149,7 +149,7 @@ const referenceWorkflow = {
   loops: {},
   parallels: {},
   variables: {},
-// double-cast-allowed: serialized block values in this integration fixture exceed editor state types.
+  // double-cast-allowed: serialized block values in this integration fixture exceed editor state types.
 } as unknown as WorkflowState
 
 describe('Flow BLA demo publication integration', () => {

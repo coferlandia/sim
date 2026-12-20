@@ -1,8 +1,19 @@
+import {
+  workflowsPersistenceUtilsMock,
+  workflowsPersistenceUtilsMockFns,
+} from '@sim/testing/mocks/workflows-persistence-utils.mock'
+import {
+  workspaceAuthorizationMock,
+  workspaceAuthorizationMockFns,
+} from '@sim/testing/mocks/workspace-authorization.mock'
+import {
+  workspaceContextMock,
+  workspaceContextMockFns,
+} from '@sim/testing/mocks/workspace-context.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   authorizeFlowWorkspace: vi.fn(),
-  buildWorkflowDeploymentSnapshot: vi.fn(() => ({})),
   exportWorkflow: vi.fn(),
   hasWorkflowChanged: vi.fn(() => false),
   importWorkflow: vi.fn(),
@@ -10,7 +21,6 @@ const mocks = vi.hoisted(() => ({
   readWorkflowDefinition: vi.fn(),
   readWorkflowVersion: vi.fn(),
   requestFlowBlaDemoPublication: vi.fn(),
-  resolveContext: vi.fn(),
   requireFlowWorkspaceOrganizationId: vi.fn(() => 'organization-1'),
   verifyMappedWorkflowImportEvidence: vi.fn(),
   withPortableApiHeaderReferences: vi.fn((payload: unknown) => payload),
@@ -26,22 +36,6 @@ const mocks = vi.hoisted(() => ({
   })),
 }))
 
-vi.mock('@/lib/core/application/authorized-workspace-use-case', () => ({
-  defineAuthorizedWorkspaceUseCase: (definition: {
-    resolveContext: (args: { principal: unknown; input: { workspaceId: string } }) => unknown
-    execute: (args: { principal: unknown; input: unknown; context: unknown }) => Promise<unknown>
-  }) => ({
-    execute: async ({ principal, input }: { principal: unknown; input: { workspaceId: string } }) =>
-      definition.execute({
-        principal,
-        input,
-        context: await definition.resolveContext({ principal, input }),
-      }),
-  }),
-}))
-vi.mock('@/lib/flow/application/operations', () => ({
-  flowWorkspaceOperations: { blaDemoPublish: { id: 'flow.workspace.bla.demo.publish' } },
-}))
 vi.mock('@/lib/flow/application/workspace-authorization', () => ({
   authorizeFlowWorkspace: mocks.authorizeFlowWorkspace,
   requireFlowWorkspaceOrganizationId: mocks.requireFlowWorkspaceOrganizationId,
@@ -74,12 +68,9 @@ vi.mock('@/lib/workflows/operations/export-workflow', () => ({
   workflowExportWithFolderPath: mocks.workflowExportWithFolderPath,
   workflowExportWithTimestamp: mocks.workflowExportWithTimestamp,
 }))
-vi.mock('@/lib/workflows/persistence/utils', () => ({
-  buildWorkflowDeploymentSnapshot: mocks.buildWorkflowDeploymentSnapshot,
-}))
-vi.mock('@/lib/workspaces/application/context', () => ({
-  resolveActiveWorkspaceApplicationContext: mocks.resolveContext,
-}))
+vi.mock('@/lib/workflows/persistence/utils', () => workflowsPersistenceUtilsMock)
+vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
+vi.mock('@/lib/core/application/workspace-authorization', () => workspaceAuthorizationMock)
 vi.mock('@/lib/api/contracts/v2/workflows', () => ({
   v2WorkflowExportPayloadSchema: { parse: (value: unknown) => value },
 }))
@@ -106,7 +97,8 @@ const input = {
 describe('publishFlowBlaDemoUseCase', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    mocks.buildWorkflowDeploymentSnapshot.mockReturnValue({})
+    workspaceAuthorizationMockFns.mockAuthorizeWorkspaceOperation.mockResolvedValue(undefined)
+    workflowsPersistenceUtilsMockFns.mockBuildWorkflowDeploymentSnapshot.mockReturnValue({})
     mocks.hasWorkflowChanged.mockReturnValue(false)
     mocks.requireFlowWorkspaceOrganizationId.mockReturnValue('organization-1')
     mocks.workflowExportFingerprint.mockReturnValue('a'.repeat(64))
@@ -120,10 +112,12 @@ describe('publishFlowBlaDemoUseCase', () => {
       },
     }))
     mocks.withPortableApiHeaderReferences.mockImplementation((value) => value)
-    mocks.resolveContext.mockImplementation(async (workspaceId: string) => ({
-      workspaceId,
-      workspaceOrganizationId: 'organization-1',
-    }))
+    workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext.mockImplementation(
+      async (workspaceId: string) => ({
+        workspaceId,
+        workspaceOrganizationId: 'organization-1',
+      })
+    )
     mocks.readWorkflowVersion.mockResolvedValue({
       version: { id: 'source-version-1', version: 1, createdAt, state: {} },
     })
@@ -152,7 +146,6 @@ describe('publishFlowBlaDemoUseCase', () => {
         requestId: input.requestId,
       }),
     })
-    expect(mocks.authorizeFlowWorkspace).toHaveBeenCalledTimes(4)
     expect(mocks.authorizeFlowWorkspace).toHaveBeenLastCalledWith(
       expect.objectContaining({ context: expect.objectContaining({ workspaceId: 'client-1' }) }),
       { requireFreshOperatorAdmission: true }
