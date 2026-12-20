@@ -1,19 +1,22 @@
+import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import {
   invitationsCoreMock,
   invitationsCoreMockFns,
 } from '@sim/testing/mocks/invitations-core.mock'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DbOrTx } from '@/lib/db/types'
 import {
   assertFlowOperatorUserCreationAllowed,
   captureFlowOperatorGoogleIdentity,
   enforceFlowOperatorSessionAdmission,
   isFlowOperatorCredentialFreshForMembership,
+  requireFlowOperatorOrganizationAdmission,
   requiresVerifiedLocalEmailForFlowOperatorLinking,
   resolveFlowOperatorAdmissionConfig,
 } from '@/lib/flow/operator-admission.server'
 
 vi.mock('@/lib/invitations/core', () => invitationsCoreMock)
+vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
 
 const mockAcceptInvitation = invitationsCoreMockFns.mockAcceptInvitation
 
@@ -111,6 +114,11 @@ const pendingAdminInvitation = {
   expiresAt: new Date('2026-12-12T03:00:00.000Z'),
 }
 
+afterEach(() => {
+  vi.unstubAllEnvs()
+  resetEnvFlagsMock()
+})
+
 describe('Flow operator admission configuration', () => {
   it.each([undefined, '', 'false', '0'])('is opt-in and defaults disabled for %j', (enabled) => {
     expect(resolveFlowOperatorAdmissionConfig({ ...validSource, enabled })).toEqual({
@@ -172,6 +180,32 @@ describe('Flow operator credential boundary', () => {
   const membershipCreatedAt = new Date('2026-12-11T02:00:00.000Z')
   const staleCreatedAt = new Date('2026-12-11T01:59:59.000Z')
   const freshCreatedAt = new Date('2026-12-11T02:00:01.000Z')
+
+  it('requires configured organization admission for publication-sensitive operations', () => {
+    setEnvFlags({
+      isAuthDisabled: false,
+      isGoogleAuthDisabled: false,
+      isInvitationsDisabled: false,
+      isOrganizationsEnabled: true,
+      registrationMode: 'no-email',
+    })
+    vi.stubEnv('FLOW_OPERATOR_ADMISSION_ENABLED', 'true')
+    vi.stubEnv('FLOW_OPERATOR_ORG_ID', 'operator-org')
+    vi.stubEnv('FLOW_OPERATOR_BOOTSTRAP_EMAIL', '')
+    vi.stubEnv('GOOGLE_CLIENT_ID', 'google-client')
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', 'google-secret')
+    vi.stubEnv('INSTANCE_ORG_NAME', '')
+
+    expect(() => requireFlowOperatorOrganizationAdmission('operator-org')).not.toThrow()
+    expect(() => requireFlowOperatorOrganizationAdmission('another-org')).toThrow(
+      'Flow Studio is unavailable'
+    )
+
+    vi.stubEnv('FLOW_OPERATOR_ADMISSION_ENABLED', 'false')
+    expect(() => requireFlowOperatorOrganizationAdmission('operator-org')).toThrow(
+      'Flow Studio is unavailable'
+    )
+  })
 
   it('tightens implicit linking only while Flow operator admission is enabled', () => {
     expect(requiresVerifiedLocalEmailForFlowOperatorLinking('true')).toBe(true)

@@ -4,6 +4,7 @@ import {
   member,
   organization,
   permissions,
+  session as sessionTable,
   user,
   workflow,
   workflowDeploymentVersion,
@@ -14,8 +15,9 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
 import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { importWorkflow } from '@/lib/workflows/application/import-export'
+import * as mappedImportEvidence from '@/lib/workflows/application/verify-mapped-import-evidence'
 import { loadWorkflowDeploymentSnapshot } from '@/lib/workflows/persistence/utils'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
@@ -25,11 +27,14 @@ import { publishFlowBlaDemoUseCase } from '@/lib/flow/application/publish-bla-de
 
 const organizationId = generateId()
 const userId = generateId()
+const unscopedMemberId = generateId()
 const libraryWorkspaceId = generateId()
 const destinationWorkspaceId = generateId()
 const libraryPermissionId = generateId()
 const destinationPermissionId = generateId()
 const sessionId = generateId()
+const staleSessionId = generateId()
+const unscopedMemberSessionId = generateId()
 const destinationEnvironmentId = generateId()
 const deploymentVersionId = generateId()
 const principal: Principal = { kind: 'session', userId, sessionId }
@@ -67,7 +72,7 @@ const referenceWorkflow = {
         url: {
           id: 'url',
           type: 'short-input',
-          value: 'https://example.com/write',
+          value: '{{COFERLANDIA_FLOW_BASE_URL}}/write',
         },
         method: { id: 'method', type: 'dropdown', value: 'POST' },
         params: { id: 'params', type: 'table', value: [] },
@@ -144,6 +149,7 @@ const referenceWorkflow = {
   loops: {},
   parallels: {},
   variables: {},
+// double-cast-allowed: serialized block values in this integration fixture exceed editor state types.
 } as unknown as WorkflowState
 
 describe('Flow BLA demo publication integration', () => {
@@ -158,26 +164,56 @@ describe('Flow BLA demo publication integration', () => {
       registrationMode: 'no-email',
     })
     const now = new Date()
-    await db.insert(user).values({
-      id: userId,
-      name: 'Flow BLA publication fixture',
-      email: `${userId}@flow.test`,
-      emailVerified: true,
-      createdAt: now,
-      updatedAt: now,
-    })
+    await db.insert(user).values(
+      [userId, unscopedMemberId].map((id) => ({
+        id,
+        name: 'Flow BLA publication fixture',
+        email: `${id}@flow.test`,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
     await db.insert(organization).values({
       id: organizationId,
       name: 'Flow BLA publication fixture',
       slug: organizationId,
     })
-    await db.insert(member).values({
-      id: generateId(),
-      userId,
-      organizationId,
-      role: 'admin',
-      createdAt: now,
-    })
+    await db.insert(member).values(
+      [userId, unscopedMemberId].map((id) => ({
+        id: generateId(),
+        userId: id,
+        organizationId,
+        role: (id === userId ? 'admin' : 'member') as 'admin' | 'member',
+        createdAt: now,
+      }))
+    )
+    await db.insert(sessionTable).values([
+      {
+        id: sessionId,
+        userId,
+        token: generateId(),
+        createdAt: now,
+        updatedAt: now,
+        expiresAt: new Date(now.getTime() + 60_000),
+      },
+      {
+        id: staleSessionId,
+        userId,
+        token: generateId(),
+        createdAt: new Date(now.getTime() - 1_000),
+        updatedAt: new Date(now.getTime() - 1_000),
+        expiresAt: new Date(now.getTime() + 60_000),
+      },
+      {
+        id: unscopedMemberSessionId,
+        userId: unscopedMemberId,
+        token: generateId(),
+        createdAt: now,
+        updatedAt: now,
+        expiresAt: new Date(now.getTime() + 60_000),
+      },
+    ])
     await insertWorkspaceFixture(db, [
       {
         id: libraryWorkspaceId,
@@ -223,7 +259,9 @@ describe('Flow BLA demo publication integration', () => {
       FLOW_OPERATOR_ORG_ID: organizationId,
       FLOW_STUDIO_ADMIN_TOKEN: 'integration-only-admin-token',
       FLOW_STUDIO_BASE_URL: 'https://flow.integration.test/',
-      FLOW_OPERATOR_ADMISSION_ENABLED: 'false',
+      FLOW_OPERATOR_ADMISSION_ENABLED: 'true',
+      GOOGLE_CLIENT_ID: 'flow-bla-publication-integration-client',
+      GOOGLE_CLIENT_SECRET: 'flow-bla-publication-integration-secret',
     })) {
       oldEnv.set(key, process.env[key])
       process.env[key] = value
@@ -270,6 +308,74 @@ describe('Flow BLA demo publication integration', () => {
     await deleteWorkspaceFixture(db, eq(workspace.id, libraryWorkspaceId))
     await db.delete(organization).where(eq(organization.id, organizationId))
     await db.delete(user).where(eq(user.id, userId))
+    await db.delete(user).where(eq(user.id, unscopedMemberId))
+  }, 30_000)
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  function makeInput() {
+    return {
+      workspaceId: destinationWorkspaceId,
+      sourceWorkspaceId: libraryWorkspaceId,
+      sourceWorkflowId,
+      requestId: 'h1-bla-product-demo-v1-client-a' as const,
+      expectedRouteVersionId,
+      mappings: [
+        {
+          kind: 'env-var' as const,
+          sourceId: 'COFERLANDIA_FLOW_BASE_URL',
+          targetId: 'COFERLANDIA_FLOW_BASE_URL',
+        },
+        {
+          kind: 'env-var' as const,
+          sourceId: 'COFERLANDIA_FLOW_AUTH_HEADER',
+          targetId: 'COFERLANDIA_FLOW_AUTH_HEADER',
+        },
+      ],
+    }
+  }
+
+  it('denies a stale operator session before import or Flow transport', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      publishFlowBlaDemoUseCase.execute({
+        principal: { kind: 'session', userId, sessionId: staleSessionId },
+        input: makeInput(),
+      })
+    ).rejects.toMatchObject({ code: 'forbidden' })
+    expect(fetchMock).not.toHaveBeenCalled()
+    const drafts = await db
+      .select({ id: workflow.id })
+      .from(workflow)
+      .where(eq(workflow.workspaceId, destinationWorkspaceId))
+    expect(drafts).toEqual([])
+  }, 30_000)
+
+  it('denies an organization member without access to the selected workspaces', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      publishFlowBlaDemoUseCase.execute({
+        principal: {
+          kind: 'session',
+          userId: unscopedMemberId,
+          sessionId: unscopedMemberSessionId,
+        },
+        input: makeInput(),
+      })
+    ).rejects.toBeDefined()
+    expect(fetchMock).not.toHaveBeenCalled()
+    const drafts = await db
+      .select({ id: workflow.id })
+      .from(workflow)
+      .where(eq(workflow.workspaceId, destinationWorkspaceId))
+    expect(drafts).toEqual([])
   }, 30_000)
 
   it('publishes the selected Library workflow and reuses the committed import after a Flow outage', async () => {
@@ -297,25 +403,7 @@ describe('Flow BLA demo publication integration', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
 
-    const input = {
-      workspaceId: destinationWorkspaceId,
-      sourceWorkspaceId: libraryWorkspaceId,
-      sourceWorkflowId,
-      requestId: 'h1-bla-product-demo-v1-client-a' as const,
-      expectedRouteVersionId,
-      mappings: [
-        {
-          kind: 'env-var' as const,
-          sourceId: 'COFERLANDIA_FLOW_BASE_URL',
-          targetId: 'COFERLANDIA_FLOW_BASE_URL',
-        },
-        {
-          kind: 'env-var' as const,
-          sourceId: 'COFERLANDIA_FLOW_AUTH_HEADER',
-          targetId: 'COFERLANDIA_FLOW_AUTH_HEADER',
-        },
-      ],
-    }
+    const input = makeInput()
     await expect(publishFlowBlaDemoUseCase.execute({ principal, input })).rejects.toMatchObject({
       code: 'unavailable',
       message: expect.stringContaining(requestId),
@@ -340,5 +428,21 @@ describe('Flow BLA demo publication integration', () => {
       .where(eq(workflow.workspaceId, destinationWorkspaceId))
     expect(retriedDrafts).toEqual(firstDrafts)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    const verifierRefusal = vi
+      .spyOn(mappedImportEvidence, 'verifyMappedWorkflowImportEvidence')
+      .mockRejectedValue(new Error('simulated verifier refusal'))
+    const refusedTransport = vi.fn()
+    vi.stubGlobal('fetch', refusedTransport)
+    await expect(publishFlowBlaDemoUseCase.execute({ principal, input })).rejects.toThrow(
+      'simulated verifier refusal'
+    )
+    expect(verifierRefusal).toHaveBeenCalledTimes(1)
+    expect(refusedTransport).not.toHaveBeenCalled()
+    const draftsAfterRefusal = await db
+      .select({ id: workflow.id })
+      .from(workflow)
+      .where(eq(workflow.workspaceId, destinationWorkspaceId))
+    expect(draftsAfterRefusal).toEqual(firstDrafts)
   }, 30_000)
 })

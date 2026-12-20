@@ -16,6 +16,7 @@ import {
 } from '@/lib/api/contracts/v1/workflows'
 import { workflowStateSchema } from '@/lib/api/contracts/workflows'
 import { serializeZodIssues } from '@/lib/api/server'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { collectStrippedWorkspaceBindings } from '@/lib/workflows/credentials/extractor'
 import { parseWorkflowJson } from '@/lib/workflows/operations/import-export'
 import {
@@ -24,13 +25,9 @@ import {
   performCreateWorkflow,
   performCreateWorkflowTransition,
 } from '@/lib/workflows/orchestration'
-import {
-  findWithheldBlockType,
-  withheldBlockTypeMessage,
-} from '@/lib/workflows/persistence/block-access-guard'
 import { extractAndPersistCustomTools } from '@/lib/workflows/persistence/custom-tools-persistence'
 import { prepareWorkflowStateForPersistence } from '@/lib/workflows/persistence/prepare-state'
-import { saveWorkflowToNormalizedTables } from '@/lib/workflows/persistence/utils'
+import { admitWorkflowState, saveAdmittedWorkflowState } from '@/lib/workflows/persistence/utils'
 import { normalizeImportedVariables } from '@/lib/workflows/variables/parse'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
@@ -304,26 +301,23 @@ async function executeImportWorkflowIntoWorkspace(
   }
 
   const workflowState: WorkflowState = { ...parsedState, ...preparedState }
-
   /**
    * Nothing has been written yet, which is why the check sits here: an import
    * carries blocks the caller never added through the editing operations, so
    * this is the only place the workspace's integration allowlist is consulted
    * before the graph becomes a stored workflow.
    */
-  const withheldBlockType = capabilityUserId
-    ? await findWithheldBlockType({
-        userId: capabilityUserId,
-        workspaceId,
-        blocks: Object.values(workflowState.blocks),
-      })
-    : null
-  if (withheldBlockType) {
-    return {
-      success: false,
-      status: 403,
-      error: withheldBlockTypeMessage(withheldBlockType),
+  let admittedState
+  try {
+    admittedState = await admitWorkflowState(workflowState, {
+      workspaceId,
+      subjectUserId: capabilityUserId ?? null,
+    })
+  } catch (error) {
+    if (error instanceof OrchestrationError && error.code === 'forbidden') {
+      return { success: false, status: 403, error: error.message }
     }
+    throw error
   }
 
   let parsedPayload: unknown = rawWorkflow
@@ -367,19 +361,7 @@ async function executeImportWorkflowIntoWorkspace(
    */
   try {
     await db.transaction(async (tx) => {
-      const saveResult = await saveWorkflowToNormalizedTables(
-        workflowId,
-        workflowState,
-        /**
-         * The same subject the pre-check above used. The pre-check stays because
-         * it renders this door's own 403 before the shell workflow row is
-         * created — a refusal after that point would have to roll the row back —
-         * and the two agree by construction: both read `capabilityUserId`, and
-         * an import with no governed user passes `null` to both.
-         */
-        { workspaceId, subjectUserId: capabilityUserId ?? null },
-        tx
-      )
+      const saveResult = await saveAdmittedWorkflowState(tx, workflowId, admittedState)
       if (!saveResult.success) {
         throw new Error(saveResult.error || 'Failed to save workflow state')
       }

@@ -25,6 +25,7 @@ import { hasWorkflowChanged } from '@/lib/workflows/comparison/compare'
 import {
   workflowExportFingerprint,
   workflowExportWithFolderPath,
+  workflowExportWithTimestamp,
 } from '@/lib/workflows/operations/export-workflow'
 import { buildWorkflowDeploymentSnapshot } from '@/lib/workflows/persistence/utils'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
@@ -44,12 +45,14 @@ export const publishFlowBlaDemoUseCase = defineAuthorizedWorkspaceUseCase<
   authorizationOptions: {},
   authorizeResource: authorizeFlowWorkspace,
   async execute({ principal, input, context }) {
+    const freshOperatorAdmission = { requireFreshOperatorAdmission: true }
+    await authorizeFlowWorkspace({ principal, context }, freshOperatorAdmission)
     if (input.sourceWorkspaceId === context.workspaceId) {
       throw new OrchestrationError('validation', 'Choose a separate Library workspace')
     }
 
     const sourceContext = await resolveActiveWorkspaceApplicationContext(input.sourceWorkspaceId)
-    await authorizeFlowWorkspace({ principal, context: sourceContext })
+    await authorizeFlowWorkspace({ principal, context: sourceContext }, freshOperatorAdmission)
 
     const sourceVersionInput = {
       workflowId: input.sourceWorkflowId,
@@ -99,8 +102,12 @@ export const publishFlowBlaDemoUseCase = defineAuthorizedWorkspaceUseCase<
     const exportPayload = v2WorkflowExportPayloadSchema.parse(
       workflowExportWithFolderPath(sourceExport.payload, sourceExport.folderPath)
     )
-    const importWorkflowPayload = withPortableApiHeaderReferences(
+    const stableExportPayload = workflowExportWithTimestamp(
       exportPayload,
+      activeVersion.version.createdAt
+    )
+    const importWorkflowPayload = withPortableApiHeaderReferences(
+      stableExportPayload,
       sourceDraft.state.blocks
     )
     const sourceExportSha256 = workflowExportFingerprint(importWorkflowPayload)
@@ -144,10 +151,26 @@ export const publishFlowBlaDemoUseCase = defineAuthorizedWorkspaceUseCase<
       import: { ...importInput, previewFingerprint: preview.previewFingerprint },
     })
 
+    const [admittedSourceContext, admittedDestinationContext] = await Promise.all([
+      resolveActiveWorkspaceApplicationContext(input.sourceWorkspaceId),
+      resolveActiveWorkspaceApplicationContext(context.workspaceId),
+    ])
+    await Promise.all([
+      authorizeFlowWorkspace({ principal, context: admittedSourceContext }, freshOperatorAdmission),
+      authorizeFlowWorkspace(
+        { principal, context: admittedDestinationContext },
+        freshOperatorAdmission
+      ),
+    ])
+    const organizationId = requireFlowWorkspaceOrganizationId(admittedDestinationContext)
+    if (requireFlowWorkspaceOrganizationId(admittedSourceContext) !== organizationId) {
+      throw new OrchestrationError('not_found', 'Workspace not found')
+    }
+
     try {
       return await requestFlowBlaDemoPublication({
-        organizationId: requireFlowWorkspaceOrganizationId(context),
-        workspaceId: context.workspaceId,
+        organizationId,
+        workspaceId: admittedDestinationContext.workspaceId,
         actorUserId: principal.userId,
         sourceWorkspaceId: input.sourceWorkspaceId,
         sourceWorkflowId: input.sourceWorkflowId,

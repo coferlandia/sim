@@ -78,6 +78,21 @@ export function workflowExportWithFolderPath(payload: WorkflowExportPayload, fol
   return { ...payload, workflow: { ...workflow, folderPath } }
 }
 
+/** Reconstructs the same portable import when an unchanged deployment is retried. */
+export function workflowExportWithTimestamp<
+  T extends { exportedAt: string; state: { metadata?: object } },
+>(payload: T, timestamp: Date) {
+  const exportedAt = timestamp.toISOString()
+  return {
+    ...payload,
+    exportedAt,
+    state: {
+      ...payload.state,
+      metadata: { ...payload.state.metadata, exportedAt },
+    },
+  }
+}
+
 function wellFormedUnicode(value: string): boolean {
   for (let index = 0; index < value.length; index++) {
     const codeUnit = value.charCodeAt(index)
