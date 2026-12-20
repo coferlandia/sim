@@ -7,6 +7,7 @@ import {
   workspaceAuthorizationMockFns,
 } from '@sim/testing/mocks/workspace-authorization.mock'
 import {
+  createMockWorkspaceApplicationContext,
   workspaceContextMock,
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
@@ -114,8 +115,10 @@ describe('publishFlowBlaDemoUseCase', () => {
     mocks.withPortableApiHeaderReferences.mockImplementation((value) => value)
     workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext.mockImplementation(
       async (workspaceId: string) => ({
-        workspaceId,
-        workspaceOrganizationId: 'organization-1',
+        ...createMockWorkspaceApplicationContext({
+          workspaceId,
+          workspaceOrganizationId: 'organization-1',
+        }),
       })
     )
     mocks.readWorkflowVersion.mockResolvedValue({

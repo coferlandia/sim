@@ -10,6 +10,9 @@ import {
 import { workflowsPersistenceUtilsMock } from '@sim/testing/mocks/workflows-persistence-utils.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { parsePermissionGroupConfig } from '@/lib/permission-groups/fields'
+import type { WorkflowPersistGovernance } from '@/lib/workflows/persistence/block-access-guard'
+import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const hoisted = vi.hoisted(() => ({
   extractAndPersistCustomTools: vi.fn(),
@@ -86,24 +89,28 @@ describe('importWorkflowIntoWorkspace block access', () => {
         updatedAt: new Date(),
       },
     })
-    hoisted.admitWorkflowState.mockImplementation(async (state, governance) => {
-      const permissionConfig = governance.subjectUserId
-        ? await mockGetUserPermissionConfig(governance.subjectUserId, governance.workspaceId)
-        : null
-      const allowed = permissionConfig?.allowedIntegrations
-      if (Array.isArray(allowed)) {
-        const denied = Object.values(state.blocks).find(
-          (entry) => entry.type && !allowed.includes(entry.type.toLowerCase())
-        )
-        if (denied) {
-          throw new OrchestrationError(
-            'forbidden',
-            `Block type "${denied.type}" is not allowed by your organization's permission group`
+    hoisted.admitWorkflowState.mockImplementation(
+      async (state: WorkflowState, governance: WorkflowPersistGovernance) => {
+        const permissionConfig = governance.subjectUserId
+          ? parsePermissionGroupConfig(
+              await mockGetUserPermissionConfig(governance.subjectUserId, governance.workspaceId)
+            )
+          : null
+        const allowed = permissionConfig?.allowedIntegrations
+        if (Array.isArray(allowed)) {
+          const denied = Object.values(state.blocks).find(
+            (entry) => entry.type && !allowed.includes(entry.type.toLowerCase())
           )
+          if (denied) {
+            throw new OrchestrationError(
+              'forbidden',
+              `Block type "${denied.type}" is not allowed by your organization's permission group`
+            )
+          }
         }
+        return { state }
       }
-      return { state }
-    })
+    )
     hoisted.saveAdmittedWorkflowState.mockResolvedValue({ success: true })
     mocks.extractAndPersistCustomTools.mockResolvedValue({ saved: 0, errors: [] })
   })
