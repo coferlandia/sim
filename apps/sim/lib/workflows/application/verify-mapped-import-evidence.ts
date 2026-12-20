@@ -77,7 +77,7 @@ const WHOLE_ENV_REFERENCE =
   /^\{\{[\t-\r\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*[A-Za-z_][A-Za-z0-9_]*[\t-\r\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*\}\}(?![\s\S])/
 
 /** Reproduce Flow's portable header projection for the verifier's digest. */
-function withPortableApiHeaderReferences(
+export function withPortableApiHeaderReferences(
   payload: z.output<typeof v2WorkflowExportPayloadSchema>,
   sourceBlocks: WorkflowExportPayload['state']['blocks']
 ): unknown {

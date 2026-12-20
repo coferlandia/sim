@@ -7,19 +7,26 @@ import {
   workflowsOrchestrationMock,
   workflowsOrchestrationMockFns,
 } from '@sim/testing/mocks/workflows-orchestration.mock'
-import {
-  workflowsPersistenceUtilsMock,
-  workflowsPersistenceUtilsMockFns,
-} from '@sim/testing/mocks/workflows-persistence-utils.mock'
+import { workflowsPersistenceUtilsMock } from '@sim/testing/mocks/workflows-persistence-utils.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { parsePermissionGroupConfig } from '@/lib/permission-groups/fields'
+import type { WorkflowPersistGovernance } from '@/lib/workflows/persistence/block-access-guard'
+import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const hoisted = vi.hoisted(() => ({
   extractAndPersistCustomTools: vi.fn(),
+  admitWorkflowState: vi.fn(),
+  saveAdmittedWorkflowState: vi.fn(),
 }))
 
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@/lib/workflows/orchestration', () => workflowsOrchestrationMock)
-vi.mock('@/lib/workflows/persistence/utils', () => workflowsPersistenceUtilsMock)
+vi.mock('@/lib/workflows/persistence/utils', () => ({
+  ...workflowsPersistenceUtilsMock,
+  admitWorkflowState: hoisted.admitWorkflowState,
+  saveAdmittedWorkflowState: hoisted.saveAdmittedWorkflowState,
+}))
 vi.mock('@/lib/workflows/persistence/custom-tools-persistence', () => ({
   extractAndPersistCustomTools: hoisted.extractAndPersistCustomTools,
 }))
@@ -34,9 +41,6 @@ const mocks = {
 }
 
 const mockGetUserPermissionConfig = permissionGroupsResolveMockFns.mockGetUserPermissionConfig
-const mockSaveWorkflowToNormalizedTables =
-  workflowsPersistenceUtilsMockFns.mockSaveWorkflowToNormalizedTables
-
 function block(id: string, type: string) {
   return {
     id,
@@ -85,7 +89,29 @@ describe('importWorkflowIntoWorkspace block access', () => {
         updatedAt: new Date(),
       },
     })
-    mockSaveWorkflowToNormalizedTables.mockResolvedValue({ success: true })
+    hoisted.admitWorkflowState.mockImplementation(
+      async (state: WorkflowState, governance: WorkflowPersistGovernance) => {
+        const permissionConfig = governance.subjectUserId
+          ? parsePermissionGroupConfig(
+              await mockGetUserPermissionConfig(governance.subjectUserId, governance.workspaceId)
+            )
+          : null
+        const allowed = permissionConfig?.allowedIntegrations
+        if (Array.isArray(allowed)) {
+          const denied = Object.values(state.blocks).find(
+            (entry) => entry.type && !allowed.includes(entry.type.toLowerCase())
+          )
+          if (denied) {
+            throw new OrchestrationError(
+              'forbidden',
+              `Block type "${denied.type}" is not allowed by your organization's permission group`
+            )
+          }
+        }
+        return { state }
+      }
+    )
+    hoisted.saveAdmittedWorkflowState.mockResolvedValue({ success: true })
     mocks.extractAndPersistCustomTools.mockResolvedValue({ saved: 0, errors: [] })
   })
 
@@ -112,7 +138,7 @@ describe('importWorkflowIntoWorkspace block access', () => {
     await importWorkflowIntoWorkspace(params(payload(block('b1', 'gmail'))))
 
     expect(mocks.performCreateWorkflow).not.toHaveBeenCalled()
-    expect(mockSaveWorkflowToNormalizedTables).not.toHaveBeenCalled()
+    expect(hoisted.saveAdmittedWorkflowState).not.toHaveBeenCalled()
   })
 
   /**

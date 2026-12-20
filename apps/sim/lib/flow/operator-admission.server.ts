@@ -17,6 +17,7 @@ import {
 } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
 import { flowOpaqueIdSchema } from '@/lib/flow/contracts'
+import { FlowStudioUnavailableError } from '@/lib/flow/errors'
 import { acceptInvitation } from '@/lib/invitations/core'
 
 const FLOW_OPERATOR_DENIED_MESSAGE = 'Flow operator access denied'
@@ -169,6 +170,18 @@ function getFlowOperatorAdmissionConfig(): FlowOperatorAdmissionConfig {
     registrationMode: getRegistrationMode(),
     instanceOrganizationName: getEnv('INSTANCE_ORG_NAME'),
   })
+}
+
+/** Require the explicit organization admission mode for publication operations. */
+export function requireFlowOperatorOrganizationAdmission(organizationId: string): void {
+  const config = getFlowOperatorAdmissionConfig()
+  if (
+    !config.enabled ||
+    config.mode !== 'organization' ||
+    config.organizationId !== organizationId
+  ) {
+    throw new FlowStudioUnavailableError()
+  }
 }
 
 /**
