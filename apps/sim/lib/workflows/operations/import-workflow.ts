@@ -31,7 +31,7 @@ import {
 } from '@/lib/workflows/persistence/block-access-guard'
 import { extractAndPersistCustomTools } from '@/lib/workflows/persistence/custom-tools-persistence'
 import { prepareWorkflowStateForPersistence } from '@/lib/workflows/persistence/prepare-state'
-import { saveWorkflowToNormalizedTables } from '@/lib/workflows/persistence/utils'
+import { admitWorkflowState, saveAdmittedWorkflowState } from '@/lib/workflows/persistence/utils'
 import { normalizeImportedVariables } from '@/lib/workflows/variables/parse'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
@@ -355,6 +355,10 @@ async function executeImportWorkflowIntoWorkspace(
 
   let created: PerformCreateWorkflowResult
   try {
+    const admittedState = await admitWorkflowState(workflowState, {
+      workspaceId,
+      subjectUserId: capabilityUserId ?? null,
+    })
     created = await createWorkflow({
       name,
       description,
@@ -366,12 +370,7 @@ async function executeImportWorkflowIntoWorkspace(
       requestId,
       async writeGraph(tx, workflowId) {
         await assertFolderMutable(folderId ?? null, tx)
-        const saved = await saveWorkflowToNormalizedTables(
-          workflowId,
-          workflowState,
-          { workspaceId, subjectUserId: capabilityUserId ?? null },
-          tx
-        )
+        const saved = await saveAdmittedWorkflowState(tx, workflowId, admittedState)
         if (!saved.success) throw new Error(saved.error ?? 'Failed to save workflow state')
         if (Object.keys(variables).length > 0) {
           await tx
