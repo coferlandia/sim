@@ -15,7 +15,6 @@ import {
 import { useCreateFolder } from '@/hooks/queries/folders'
 import { folderKeys } from '@/hooks/queries/utils/folder-keys'
 import { invalidateWorkflowLists } from '@/hooks/queries/utils/invalidate-workflow-lists'
-import { useCreateWorkflow } from '@/hooks/queries/workflows'
 import { useWorkflowDiffStore } from '@/stores/workflow-diff/store'
 
 const logger = createLogger('useImportWorkflow')
@@ -36,7 +35,6 @@ interface UseImportWorkflowProps {
  */
 export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
   const router = useRouter()
-  const { mutateAsync: createWorkflow } = useCreateWorkflow()
   const queryClient = useQueryClient()
   const { mutateAsync: createFolder } = useCreateFolder()
   const clearDiff = useWorkflowDiffStore((state) => state.clearDiff)
@@ -57,24 +55,11 @@ export function useImportWorkflow({ workspaceId }: UseImportWorkflowProps) {
         workspaceId,
         folderId,
         sortOrder,
-        createWorkflow: async ({ name, description, workspaceId, folderId, sortOrder }) =>
-          createWorkflow({
-            name,
-            description,
-            workspaceId,
-            folderId,
-            sortOrder,
-            deduplicate: true,
-          }),
       })
-
-      if (!result) {
-        throw new Error('The file does not contain valid workflow JSON.')
-      }
 
       return result.workflowId
     },
-    [clearDiff, createWorkflow, workspaceId]
+    [clearDiff, workspaceId]
   )
 
   /**

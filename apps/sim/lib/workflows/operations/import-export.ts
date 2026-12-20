@@ -1,14 +1,11 @@
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   getWorkflowStateContract,
   getWorkflowVariablesContract,
-  putWorkflowNormalizedStateContract,
-  type WorkflowStateContractInput,
-  workflowVariablesContract,
+  importWorkflowContract,
 } from '@/lib/api/contracts/workflows'
 import { getMeaningfulWorkflowDescription } from '@/lib/mcp/workflow-tool-schema'
 import { migrateSubblockIds } from '@/lib/workflows/migrations/subblock-migrations'
@@ -17,7 +14,6 @@ import {
   sanitizeForExport,
 } from '@/lib/workflows/sanitization/json-sanitizer'
 import { sanitizeMalformedSubBlocks } from '@/lib/workflows/sanitization/subblocks'
-import { normalizeImportedVariables } from '@/lib/workflows/variables/parse'
 import { regenerateWorkflowIds } from '@/stores/workflows/utils'
 import type { Variable, WorkflowState } from '@/stores/workflows/workflow/types'
 
@@ -497,8 +493,8 @@ export function parseWorkflowJson(
     let data: any
     try {
       data = JSON.parse(jsonContent)
-    } catch (parseError) {
-      errors.push(`Invalid JSON: ${getErrorMessage(parseError, 'Parse error')}`)
+    } catch {
+      errors.push('Invalid JSON syntax')
       return { data: null, errors }
     }
 
@@ -537,24 +533,24 @@ export function parseWorkflowJson(
     }
 
     // Validate blocks have required fields
-    Object.entries(workflowData.blocks).forEach(([blockId, block]: [string, any]) => {
+    Object.values(workflowData.blocks).forEach((block: any, index) => {
       if (!block || typeof block !== 'object') {
-        errors.push(`Invalid block ${blockId}: must be an object`)
+        errors.push(`Invalid block ${index + 1}: must be an object`)
         return
       }
 
       if (!block.id) {
-        errors.push(`Block ${blockId} missing required field: id`)
+        errors.push(`Block ${index + 1} missing required field: id`)
       }
       if (!block.type) {
-        errors.push(`Block ${blockId} missing required field: type`)
+        errors.push(`Block ${index + 1} missing required field: type`)
       }
       if (
         !block.position ||
         typeof block.position.x !== 'number' ||
         typeof block.position.y !== 'number'
       ) {
-        errors.push(`Block ${blockId} missing or invalid position`)
+        errors.push(`Block ${index + 1} missing or invalid position`)
       }
     })
 
@@ -620,21 +616,9 @@ export function parseWorkflowJson(
     return { data: workflowState, errors: [] }
   } catch (error) {
     logger.error('Failed to parse workflow JSON:', error)
-    errors.push(`Unexpected error: ${getErrorMessage(error, 'Unknown error')}`)
+    errors.push('Could not read workflow data')
     return { data: null, errors }
   }
-}
-
-interface CreateImportedWorkflowInput {
-  name: string
-  description: string
-  workspaceId: string
-  folderId?: string
-  sortOrder?: number
-}
-
-interface CreatedImportedWorkflow {
-  id: string
 }
 
 interface PersistImportedWorkflowOptions {
@@ -645,9 +629,9 @@ interface PersistImportedWorkflowOptions {
   sortOrder?: number
   nameOverride?: string
   descriptionOverride?: string
-  createWorkflow: (input: CreateImportedWorkflowInput) => Promise<CreatedImportedWorkflow>
 }
 
+/** Imports the graph and variables with one authorized mutation. */
 export async function persistImportedWorkflow({
   content,
   filename,
@@ -656,79 +640,17 @@ export async function persistImportedWorkflow({
   sortOrder,
   nameOverride,
   descriptionOverride,
-  createWorkflow,
-}: PersistImportedWorkflowOptions): Promise<{ workflowId: string; workflowName: string } | null> {
-  const { data: workflowData, errors: parseErrors } = parseWorkflowJson(content)
-
-  if (!workflowData || parseErrors.length > 0) {
-    logger.warn(`Failed to parse imported workflow ${filename}:`, parseErrors)
-    return null
-  }
-
-  const workflowName = nameOverride || extractWorkflowName(content, filename)
-
-  const createdWorkflow = await createWorkflow({
-    name: workflowName,
-    description:
-      getMeaningfulWorkflowDescription(descriptionOverride, workflowName) ??
-      getMeaningfulWorkflowDescription(workflowData.metadata?.description, workflowName) ??
-      '',
-    workspaceId,
-    folderId,
-    sortOrder,
+}: PersistImportedWorkflowOptions): Promise<{ workflowId: string; workflowName: string }> {
+  const name = nameOverride || extractWorkflowName(content, filename)
+  const { data } = parseWorkflowJson(content, false)
+  const description =
+    getMeaningfulWorkflowDescription(descriptionOverride, name) ??
+    getMeaningfulWorkflowDescription(data?.metadata?.description, name) ??
+    ''
+  const imported = await requestJson(importWorkflowContract, {
+    body: { workflow: content, workspaceId, folderId, sortOrder, name, description },
   })
-
-  const newWorkflowId = createdWorkflow.id
-
-  type ContractEdgeInput = WorkflowStateContractInput['edges'][number]
-
-  // Imported workflow JSON may carry nullable sourceHandle / targetHandle
-  // values from older exports. The contract input schema rejects nulls
-  // (it expects `string | undefined`), so drop nullish handles before
-  // sending. Pre-validation by `parseWorkflowJson` already ensures the
-  // shape is otherwise contract-compatible.
-  const sanitizedEdges: ContractEdgeInput[] = (workflowData.edges || []).map((edge) => {
-    const { sourceHandle, targetHandle, ...rest } = edge
-    const sanitized: ContractEdgeInput = { ...rest } as ContractEdgeInput
-    if (typeof sourceHandle === 'string' && sourceHandle.length > 0) {
-      sanitized.sourceHandle = sourceHandle
-    }
-    if (typeof targetHandle === 'string' && targetHandle.length > 0) {
-      sanitized.targetHandle = targetHandle
-    }
-    return sanitized
-  })
-
-  const stateBody: WorkflowStateContractInput = {
-    ...workflowData,
-    loops: workflowData.loops || {},
-    parallels: workflowData.parallels || {},
-    edges: sanitizedEdges,
-  }
-
-  try {
-    await requestJson(putWorkflowNormalizedStateContract, {
-      params: { id: newWorkflowId },
-      body: stateBody,
-    })
-  } catch {
-    throw new Error(`Failed to save workflow state for ${newWorkflowId}`)
-  }
-
-  const variablesRecord = normalizeImportedVariables(workflowData.variables)
-  if (Object.keys(variablesRecord).length > 0) {
-    try {
-      await requestJson(workflowVariablesContract, {
-        params: { id: newWorkflowId },
-        body: { variables: variablesRecord },
-      })
-    } catch {
-      throw new Error(`Failed to save variables for ${newWorkflowId}`)
-    }
-  }
-
-  logger.info(`Imported workflow: ${workflowName}`)
-  return { workflowId: newWorkflowId, workflowName }
+  return { workflowId: imported.id, workflowName: imported.name }
 }
 
 export interface GenerateWorkflowJsonOptions {
