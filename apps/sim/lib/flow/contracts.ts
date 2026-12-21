@@ -470,8 +470,9 @@ export const flowModelLabSnapshotInputSchema = z.strictObject({
 export const flowModelLabSaveInputSchema = flowModelLabSnapshotInputSchema.extend({
   candidateProfileIds: z
     .array(flowCanonicalUuidSchema)
-    .length(3)
-    .refine((ids) => new Set(ids).size === 3, 'Three distinct ordered candidates are required'),
+    .min(1)
+    .max(3)
+    .refine((ids) => new Set(ids).size === ids.length, 'Candidate profiles must be distinct'),
   enableSelectedForProduction: z.boolean(),
 })
 

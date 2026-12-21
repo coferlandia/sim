@@ -74,7 +74,7 @@ function ModelLabSession({
           <label className='flex flex-col gap-2'>
             Capability
             <select
-              className={control}
+              className={`${control} w-full min-w-0 max-w-full truncate`}
               value={selectedCapability.capability_definition_id}
               disabled={blocked}
               onChange={(event) => setSelected(event.target.value)}
@@ -140,7 +140,7 @@ function CapabilityLab({
       const currentIds = snapshot.explicit_route?.candidate_profile_ids ?? []
       setDraft({
         routeIdentity,
-        ids: currentIds.length === 3 ? [...currentIds] : ['', '', ''],
+        ids: [...currentIds, '', '', ''].slice(0, 3),
         enable: false,
         rollback: '',
       })
@@ -269,11 +269,16 @@ function RouteEditor({
 }) {
   const { ids, enable, rollback } = draft
   const profileFor = (id: string) => snapshot.profiles.find((profile) => profile.profile_id === id)
+  const populated = ids.filter(Boolean)
+  const contiguous = ids.join('|').replace(/\|+$/, '').split('|').every(Boolean)
   const valid =
+    populated.length >= 1 &&
+    contiguous &&
     ids.every((id) => {
+      if (!id) return true
       const profile = profileFor(id)
       return Boolean(profile?.compatible && (profile.production_eligible || enable))
-    }) && new Set(ids).size === 3
+    }) && new Set(populated).size === populated.length
   const policy = snapshot.capability.attempt_policy
   return (
     <div className='grid gap-4 lg:grid-cols-2'>
@@ -305,21 +310,22 @@ function RouteEditor({
       </section>
       <section className={card}>
         <h2 className='font-semibold text-[var(--text-primary)]'>
-          Configure three ordered candidates
+          Configure one to three ordered candidates
         </h2>
         <fieldset disabled={disabled} className='mt-3 flex flex-col gap-3'>
           {['Primary', 'Fallback 1', 'Fallback 2'].map((label, index) => (
             <label key={label} className='flex flex-col gap-1'>
               {label}
               <select
-                className={control}
+                className={`${control} w-full min-w-0 max-w-full truncate`}
                 value={ids[index] ?? ''}
-                onChange={(event) =>
-                  onDraftChange({
-                    ...draft,
-                    ids: ids.map((id, i) => (i === index ? event.target.value : id)),
-                  })
-                }
+                disabled={index > 0 && !ids[index - 1]}
+                onChange={(event) => {
+                  const nextIds = [...ids]
+                  nextIds[index] = event.target.value
+                  if (!event.target.value) nextIds.fill('', index + 1)
+                  onDraftChange({ ...draft, ids: nextIds })
+                }}
               >
                 <option value=''>Select profile</option>
                 {snapshot.profiles.map((profile) => (
@@ -353,7 +359,7 @@ function RouteEditor({
             type='button'
             className={control}
             disabled={!valid || disabled}
-            onClick={() => onSave(ids, enable)}
+            onClick={() => onSave(populated, enable)}
           >
             Save global route
           </button>
