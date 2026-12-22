@@ -403,7 +403,7 @@ describe('Flow Studio BLA demo publication client', () => {
       previewFingerprint: 'c'.repeat(64),
       mappingSha256: 'd'.repeat(64),
       destinationDraftSha256: 'e'.repeat(64),
-    }
+    } as const
     expect(
       flowNativeInstallProvenanceSchema.safeParse({
         sourceWorkspaceId: provenance.sourceWorkspaceId,
@@ -1549,6 +1549,23 @@ describe('Flow Studio global Model Lab client', () => {
       })
     ).rejects.toBeDefined()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('accepts one, two, or three ordered route candidates', async () => {
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body))
+      return new Response(
+        JSON.stringify({ ...version, candidate_profile_ids: body.candidateProfileIds })
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    for (const count of [1, 2, 3]) {
+      const ids = candidateProfileIds.slice(0, count)
+      await expect(
+        requestFlowModelLabSave({ ...save, candidateProfileIds: ids })
+      ).resolves.toMatchObject({ candidate_profile_ids: ids })
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
   it('accepts only valid optional E06 attempt policy and the requested capability', async () => {
