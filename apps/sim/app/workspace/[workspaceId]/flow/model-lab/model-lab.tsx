@@ -278,7 +278,8 @@ function RouteEditor({
       if (!id) return true
       const profile = profileFor(id)
       return Boolean(profile?.compatible && (profile.production_eligible || enable))
-    }) && new Set(populated).size === populated.length
+    }) &&
+    new Set(populated).size === populated.length
   const policy = snapshot.capability.attempt_policy
   return (
     <div className='grid gap-4 lg:grid-cols-2'>
