@@ -403,7 +403,7 @@ describe('Flow Studio BLA demo publication client', () => {
       previewFingerprint: 'c'.repeat(64),
       mappingSha256: 'd'.repeat(64),
       destinationDraftSha256: 'e'.repeat(64),
-    }
+    } as const
     expect(
       flowNativeInstallProvenanceSchema.safeParse({
         sourceWorkspaceId: provenance.sourceWorkspaceId,
