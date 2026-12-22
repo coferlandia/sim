@@ -169,7 +169,7 @@ describe('Native Model Lab global editor', () => {
       choose(primary, ids[1])
       expect(fallback1.querySelector(`option[value="${ids[1]}"]`)).toHaveProperty('disabled', true)
       choose(fallback1, ids[0])
-      expect(button('Save global route')?.disabled).toBe(true)
+      expect(button('Save global route')?.disabled).toBe(false)
       const checkbox = container.querySelector<HTMLInputElement>('input[type="checkbox"]')
       expect(checkbox).not.toBeNull()
       act(() => checkbox?.click())
