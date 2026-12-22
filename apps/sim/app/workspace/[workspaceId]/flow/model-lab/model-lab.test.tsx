@@ -158,7 +158,9 @@ describe('Native Model Lab global editor', () => {
       )
       expect(button('Restore selected version')).toBeUndefined()
       const [, primary, fallback1, fallback2] = [...container.querySelectorAll('select')]
-      expect(primary.value).toBe(ids[0])
+      expect(primary.value).toBe('')
+      expect(button('Save global route')?.disabled).toBe(true)
+      choose(primary, ids[0])
       expect(button('Save global route')?.disabled).toBe(false)
       expect(primary.className).toContain('min-w-0')
       expect(primary.className).toContain('max-w-full')
